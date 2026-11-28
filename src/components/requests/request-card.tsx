@@ -44,7 +44,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
     <article className="grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5">
       {/* Pictures of all accepted forms with a "wanted" band (decision of 2026-11-28, preview Gesuch:B): same frame as
           the offer card, but the band says the material is sought, not available. */}
-      <FormPhotos forms={request.forms.map((form) => form.key)} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid">
+      <FormPhotos forms={request.forms.map((form) => form.key)} category={request.category?.key} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid">
         <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1 bg-brand py-0.5 text-[13px] font-semibold text-white">
           <SearchIcon size={13} strokeWidth={2.2} />
           {c.wanted}

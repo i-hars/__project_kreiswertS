@@ -2,7 +2,7 @@
 
 Platform prototype for circular material exchange between businesses in and around Kamp-Lintfort: a verified company site publishes material it no longer needs, other sites find it in their own industrial park or in a wider radius, read the details and contact the supplier.
 
-**Level 1 is a clickable prototype of an offers-first marketplace**, starting with plastics. It is a proof of concept, not an operational marketplace: all companies, sites and listings in it are fictional demo data, and no payment, contract or logistics booking takes place.
+**Level 1 is a clickable prototype of an offers-first marketplace**, starting with plastics, metals, wood and paper/cardboard. It is a proof of concept, not an operational marketplace: all companies, sites and listings in it are fictional demo data, and no payment, contract or logistics booking takes place.
 
 What is built and why: [`docs/FEATURES.md`](docs/FEATURES.md) · architecture at a glance: [`docs/architecture.html`](docs/architecture.html).
 

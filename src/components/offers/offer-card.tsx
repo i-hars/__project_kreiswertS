@@ -48,7 +48,7 @@ export function OfferCard({ offer, t, locale, format, href, showDistance = true,
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
     >
-      <MaterialPhoto form={offer.form?.key} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid" />
+      <MaterialPhoto form={offer.form?.key} category={offer.category?.key} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid" />
       {/* row: the three blocks below become columns of the article */}
       <div className={`grid min-w-0 gap-3 ${row ? "lg:contents" : split ? "lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start lg:gap-x-7" : ""}`}>
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">

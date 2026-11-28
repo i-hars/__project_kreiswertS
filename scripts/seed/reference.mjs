@@ -13,7 +13,10 @@ const text = (key, nameEn, nameDe, extra = {}) => ({ key, nameEn, nameDe, dataTy
 const number = (key, nameEn, nameDe, unit, extra = {}) => ({ key, nameEn, nameDe, dataType: "number", unit, ...extra });
 const range = (key, nameEn, nameDe, unit, extra = {}) => ({ key, nameEn, nameDe, dataType: "range", unit, minValue: 0, ...extra });
 
-/** Only `plastics` is enabled in Level 1. `metals` is configured but disabled: proof that a category is data only. */
+/**
+ * Enabled: plastics (Level 1) and – since 2026-11-28, for the prototype – metals, wood, paper and cardboard. The other
+ * categories are listed but disabled: a category is data only (rows here + `npm run db:seed`), no code change.
+ */
 export const CATEGORIES = [
   {
     key: "plastics",
@@ -90,25 +93,113 @@ export const CATEGORIES = [
     key: "metals",
     nameEn: "Metals",
     nameDe: "Metalle",
-    enabled: false,
+    enabled: true,
     units: ["kg", "t"],
     types: [
-      ["aluminium", "Aluminium", "Aluminium"],
       ["steel", "Steel", "Stahl"],
+      ["stainless_steel", "Stainless steel", "Edelstahl"],
+      ["aluminium", "Aluminium", "Aluminium"],
       ["copper", "Copper", "Kupfer"],
+      ["brass", "Brass", "Messing"],
+      ["mixed", "Mixed metals", "Gemischte Metalle"],
+      ["unknown", "Unknown", "Unbekannt"],
     ],
     forms: [
       ["sheet", "Sheets / offcuts", "Bleche / Abschnitte"],
       ["swarf", "Swarf", "Späne"],
+      ["profile", "Profiles / bars", "Profile / Stangen"],
+      ["component", "Components", "Bauteile"],
+      ["mixed", "Mixed scrap", "Mischschrott"],
+      ["other", "Other form", "Andere Form"],
     ],
     attributes: [
-      text("alloy", "Alloy", "Legierung", { critical: true }),
+      text("alloy", "Alloy / grade", "Legierung / Werkstoff", { critical: true }),
+      text("coating", "Coating / surface", "Beschichtung / Oberfläche"),
+      number("contamination", "Foreign material", "Fremdanteil", "%", { minValue: 0, maxValue: 100 }),
       range("thickness", "Thickness", "Dicke", "mm", { forms: ["sheet"] }),
-      text("oil_residue", "Oil or coolant residue", "Öl- oder Kühlmittelreste", { forms: ["swarf"] }),
+      text("dimensions", "Dimensions", "Abmessungen", { forms: ["profile", "component"] }),
+      text("oil_residue", "Oil or coolant residue", "Öl- oder Kühlmittelreste", { forms: ["swarf"], critical: true }),
+      text("composition", "Composition", "Zusammensetzung", { forms: ["mixed"], critical: true }),
     ],
   },
-  { key: "wood", nameEn: "Wood", nameDe: "Holz", enabled: false },
-  { key: "paper", nameEn: "Paper and cardboard", nameDe: "Papier und Karton", enabled: false },
+  {
+    key: "wood",
+    nameEn: "Wood",
+    nameDe: "Holz",
+    enabled: true,
+    units: ["kg", "t", "m3", "item"],
+    types: [
+      ["softwood", "Softwood, solid", "Nadelholz, massiv"],
+      ["hardwood", "Hardwood, solid", "Laubholz, massiv"],
+      ["particleboard", "Particleboard", "Spanplatte"],
+      ["mdf", "MDF / fibreboard", "MDF / Faserplatte"],
+      ["plywood", "Plywood", "Sperrholz"],
+      ["mixed", "Mixed wood", "Gemischtes Holz"],
+    ],
+    forms: [
+      ["offcuts", "Offcuts / trimmings", "Abschnitte / Zuschnittreste"],
+      ["panels", "Panel residues", "Plattenreste"],
+      ["pallets", "Pallets", "Paletten"],
+      ["chips", "Chips / shavings", "Hackschnitzel / Späne"],
+      ["sawdust", "Sawdust", "Sägemehl"],
+      ["other", "Other form", "Andere Form"],
+    ],
+    attributes: [
+      {
+        // German waste wood classes (Altholzverordnung, AltholzV): decide whether the wood may be reused or recycled.
+        key: "waste_wood_class",
+        nameEn: "Waste wood class (AltholzV)",
+        nameDe: "Altholzkategorie (AltholzV)",
+        dataType: "enum",
+        critical: true,
+        options: [
+          { value: "a1", en: "A I – untreated natural wood", de: "A I – naturbelassen" },
+          { value: "a2", en: "A II – glued, painted, coated (no halogens, no preservatives)", de: "A II – verleimt, gestrichen, beschichtet (ohne Halogen, ohne Holzschutzmittel)" },
+          { value: "a3", en: "A III – halogenated coating, no preservatives", de: "A III – halogenorganisch beschichtet, ohne Holzschutzmittel" },
+          { value: "a4", en: "A IV – treated with wood preservatives", de: "A IV – mit Holzschutzmitteln behandelt" },
+        ],
+      },
+      number("moisture", "Moisture", "Feuchte", "%", { minValue: 0, maxValue: 100 }),
+      text("coating", "Coating / surface", "Beschichtung / Oberfläche", { forms: ["offcuts", "panels"] }),
+      text("dimensions", "Dimensions", "Abmessungen", { forms: ["offcuts", "panels", "pallets"] }),
+      range("thickness", "Thickness", "Dicke", "mm", { forms: ["panels"] }),
+      text("pallet_type", "Pallet type", "Palettentyp", { forms: ["pallets"] }),
+      { key: "unit_count", nameEn: "Number of pieces", nameDe: "Stückzahl", dataType: "integer", minValue: 1, forms: ["pallets"] },
+      range("particle_size", "Particle size", "Korngröße", "mm", { forms: ["chips", "sawdust"] }),
+    ],
+  },
+  {
+    key: "paper",
+    nameEn: "Paper and cardboard",
+    nameDe: "Papier und Karton",
+    enabled: true,
+    units: ["kg", "t"],
+    types: [
+      ["corrugated", "Corrugated board", "Wellpappe"],
+      ["cardboard", "Folding boxboard", "Faltschachtelkarton"],
+      ["office", "Office paper", "Büropapier"],
+      ["print", "Newspapers and print", "Zeitungen und Druckerzeugnisse"],
+      ["coated", "Coated / composite paper", "Beschichtetes Papier / Verbund"],
+      ["mixed", "Mixed paper and board", "Gemischtes Altpapier"],
+    ],
+    forms: [
+      ["bales", "Bales", "Ballen"],
+      ["loose", "Loose", "Lose"],
+      ["rolls", "Rolls / reel ends", "Rollen / Rollenreste"],
+      ["sheets", "Sheets / trimmings", "Bogen / Schnittreste"],
+      ["packaging", "Used packaging", "Gebrauchte Verpackungen"],
+      ["other", "Other form", "Andere Form"],
+    ],
+    attributes: [
+      // European list of standard grades of paper and board for recycling (EN 643), e.g. 1.04 or 1.05.
+      text("en643_grade", "Grade (EN 643)", "Sorte (EN 643)", { critical: true }),
+      number("moisture", "Moisture", "Feuchte", "%", { minValue: 0, maxValue: 100 }),
+      number("contamination", "Non-paper components", "Fremdstoffanteil", "%", { minValue: 0, maxValue: 100 }),
+      text("coating", "Coating / printing", "Beschichtung / Druck"),
+      number("bale_weight", "Bale weight", "Ballengewicht", "kg", { minValue: 0, forms: ["bales"] }),
+      text("dimensions", "Dimensions", "Abmessungen", { forms: ["rolls", "sheets"] }),
+    ],
+  },
   { key: "glass", nameEn: "Glass", nameDe: "Glas", enabled: false },
   { key: "textiles", nameEn: "Textiles", nameDe: "Textilien", enabled: false },
   { key: "minerals", nameEn: "Mineral materials", nameDe: "Mineralische Stoffe", enabled: false },

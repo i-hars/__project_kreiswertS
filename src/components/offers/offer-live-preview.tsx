@@ -61,7 +61,7 @@ export function OfferLivePreview({ state, catalogue, site, t, locale, format }: 
       <h2 id="live-preview" className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em]">
         {f.previewTitle}
       </h2>
-      <MaterialPhoto form={form?.key} sizes="320px" className="h-28 w-full" />
+      <MaterialPhoto form={form?.key} category={category?.key} sizes="320px" className="h-28 w-full" />
       {heading ? (
         <>
           <div>

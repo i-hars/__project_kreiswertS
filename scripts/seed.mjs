@@ -148,7 +148,13 @@ async function seedDemo(db, password, adminPassword) {
   }
   const passwordHash = await hashPassword(password);
   const lookup = async (table, where, params) => (await db.query(`select id from ${table} where ${where}`, params)).rows[0]?.id;
-  const plastics = await lookup("material_categories", "key = 'plastics'", []);
+  // Demo listings name their category (default plastics). A category the demo uses is switched on here: a listing in a
+  // disabled category would be invisible, and an existing database keeps its earlier switch on a plain re-seed.
+  const categoryKeys = [...new Set([...OFFERS, ...REQUESTS].map((entry) => entry.category ?? "plastics"))];
+  const switched = await db.query(`update material_categories set enabled = true where key = any($1) and not enabled returning key`, [categoryKeys]);
+  if (switched.rowCount > 0) console.log(`Enabled for the demo data: ${switched.rows.map((row) => row.key).join(", ")}`);
+  const categoryIds = {};
+  for (const key of categoryKeys) categoryIds[key] = await lookup("material_categories", "key = $1", [key]);
   // The administrator verifies sites: knowing a site's demo password must not be enough to log in as administrator.
   const adminId = await createLogin(db, {
     username: ADMIN.username, name: ADMIN.name, email: `admin@${DEMO_EMAIL_DOMAIN}`, passwordHash: await hashPassword(adminPassword), siteId: null, role: "admin", companyName: null, vatId: null,
@@ -192,8 +198,9 @@ async function seedDemo(db, password, adminPassword) {
   const now = new Date();
   const expiresAt = new Date(now.getTime() + VALIDITY_DAYS * 24 * 60 * 60 * 1000);
   for (const offer of OFFERS) {
-    const typeId = await lookup("material_types", "category_id = $1 and key = $2", [plastics, offer.type]);
-    const formId = await lookup("material_forms", "category_id = $1 and key = $2", [plastics, offer.form]);
+    const categoryId = categoryIds[offer.category ?? "plastics"];
+    const typeId = await lookup("material_types", "category_id = $1 and key = $2", [categoryId, offer.type]);
+    const formId = await lookup("material_forms", "category_id = $1 and key = $2", [categoryId, offer.form]);
     const amount = offer.priceMode === "free" ? 0 : (offer.priceAmount ?? null);
     const payer = offer.priceMode === "paid_recovery" ? "offerer" : ["fixed", "negotiable"].includes(offer.priceMode) ? "requester" : null;
     const { rows } = await db.query(
@@ -203,7 +210,7 @@ async function seedDemo(db, password, adminPassword) {
          evidence_status, datasheet_available, datasheet_access, photos_available, sample_available, provenance, published_at)
        values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, current_date, $16, $17, $18, $19, $20, 'net', $21,
          $22, $23, $24, $25, $26, $27, 'on_enquiry', true, $28, 'synthetic', $29) returning id`,
-      [siteIds[offer.site], offer.title, offer.description, plastics, typeId, formId, offer.origin, offer.legalStatus, offer.wasteCode ?? null,
+      [siteIds[offer.site], offer.title, offer.description, categoryId, typeId, formId, offer.origin, offer.legalStatus, offer.wasteCode ?? null,
         offer.quantity, offer.unit, offer.minLot ?? null, offer.frequency, offer.period ?? null, offer.recurrenceQuantity ?? null,
         VALIDITY_DAYS, expiresAt, offer.priceMode, amount, amount ? offer.priceUnit : null, payer,
         offer.deliveryPricing ?? null, offer.maxDistance ?? null, offer.packaging, offer.loadingEquipment,
@@ -221,7 +228,7 @@ async function seedDemo(db, password, adminPassword) {
       );
     }
     for (const [key, value] of Object.entries(offer.attributes)) {
-      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [plastics, key]);
+      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
       await db.query(
         `insert into offer_attribute_values (offer_id, attribute_id, value_min, value_max, comparator, value_text) values ($1, $2, $3, $4, $5, $6)`,
         [offerId, attributeId, value.min ?? null, value.max ?? null, value.comparator ?? null, value.text ?? null],
@@ -242,25 +249,26 @@ async function seedDemo(db, password, adminPassword) {
   }
   const requestIds = {};
   for (const request of REQUESTS) {
+    const categoryId = categoryIds[request.category ?? "plastics"];
     const { rows } = await db.query(
       `insert into requests (site_id, status, title, description, category_id, origins, quantity, unit_key, min_lot, frequency,
          recurrence_period, validity_days, expires_at, max_price_amount, max_price_unit_key, delivery_terms, evidence_status,
          sample_required, provenance, published_at)
        values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'synthetic', $18) returning id`,
-      [siteIds[request.site], request.title, request.description, plastics, json(request.origins), request.quantity, request.unit, request.minLot,
+      [siteIds[request.site], request.title, request.description, categoryId, json(request.origins), request.quantity, request.unit, request.minLot,
         request.frequency, request.period, VALIDITY_DAYS, expiresAt, request.maxPrice, request.maxPriceUnit, json(request.delivery),
         request.evidence, request.sampleRequired, now],
     );
     const requestId = rows[0].id;
     requestIds[request.key] = requestId;
     for (const type of request.types) {
-      await db.query(`insert into request_types (request_id, type_id) values ($1, $2)`, [requestId, await lookup("material_types", "category_id = $1 and key = $2", [plastics, type])]);
+      await db.query(`insert into request_types (request_id, type_id) values ($1, $2)`, [requestId, await lookup("material_types", "category_id = $1 and key = $2", [categoryId, type])]);
     }
     for (const form of request.forms) {
-      await db.query(`insert into request_forms (request_id, form_id) values ($1, $2)`, [requestId, await lookup("material_forms", "category_id = $1 and key = $2", [plastics, form])]);
+      await db.query(`insert into request_forms (request_id, form_id) values ($1, $2)`, [requestId, await lookup("material_forms", "category_id = $1 and key = $2", [categoryId, form])]);
     }
     for (const [key, value] of Object.entries(request.criteria)) {
-      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [plastics, key]);
+      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
       await db.query(
         `insert into request_criteria (request_id, attribute_id, kind, value_min, value_max, value_text) values ($1, $2, $3, $4, $5, $6)`,
         [requestId, attributeId, value.kind, value.min ?? null, value.max ?? null, value.text ?? null],

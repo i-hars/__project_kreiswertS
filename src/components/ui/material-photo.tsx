@@ -51,9 +51,18 @@ export function StockPhoto({ photo, sizes, className = "" }: { photo: PhotoKey; 
   return <Image src={src} alt="" width={width} height={height} sizes={sizes} className={`block rounded-xl bg-map object-cover ${className}`} />;
 }
 
+/**
+ * Picture of a listing: the form picture for plastics (the form renders show plastics), the category picture for every
+ * other category – a metal sheet must not look like a plastic one. Unknown category → the form picture.
+ */
+export function photoOfMaterial(form: string | null | undefined, category?: string | null): PhotoKey | undefined {
+  if (category && category !== "plastics" && CATEGORY_PHOTOS[category]) return CATEGORY_PHOTOS[category];
+  return FORM_PHOTOS[form ?? ""];
+}
+
 /** Example photo of a material form; forms without a photo get a neutral tile with an icon. */
-export function MaterialPhoto({ form, sizes, className = "" }: { form: string | null | undefined; sizes: string; className?: string }) {
-  const photo = FORM_PHOTOS[form ?? ""];
+export function MaterialPhoto({ form, category, sizes, className = "" }: { form: string | null | undefined; category?: string | null; sizes: string; className?: string }) {
+  const photo = photoOfMaterial(form, category);
   if (photo) return <StockPhoto photo={photo} sizes={sizes} className={className} />;
   return (
     <span aria-hidden="true" className={`grid place-items-center rounded-xl bg-mint ${className}`}>
@@ -64,8 +73,8 @@ export function MaterialPhoto({ form, sizes, className = "" }: { form: string | 
 
 /** Several form pictures side by side in one frame (a request accepting more than one form); `children` overlays
  *  the frame, e.g. the "wanted" band. Forms without a picture are left out; none left → neutral tile. */
-export function FormPhotos({ forms, sizes, className = "", children }: { forms: (string | null | undefined)[]; sizes: string; className?: string; children?: ReactNode }) {
-  const photos = [...new Set(forms.map((form) => FORM_PHOTOS[form ?? ""]).filter(Boolean))].slice(0, 3);
+export function FormPhotos({ forms, category, sizes, className = "", children }: { forms: (string | null | undefined)[]; category?: string | null; sizes: string; className?: string; children?: ReactNode }) {
+  const photos = [...new Set((forms.length > 0 ? forms : [null]).map((form) => photoOfMaterial(form, category)).filter((photo): photo is PhotoKey => Boolean(photo)))].slice(0, 3);
   return (
     <span aria-hidden="true" className={`relative grid overflow-hidden rounded-xl bg-mint ${className}`} style={{ gridTemplateColumns: `repeat(${Math.max(photos.length, 1)}, minmax(0, 1fr))` }}>
       {photos.length === 0 && <PackageIcon size={28} className="flex-none place-self-center" />}
