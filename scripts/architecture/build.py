@@ -982,7 +982,7 @@ COMPONENTS = [
      [("(platform)/layout.tsx · gate.tsx", "Frame of the company platform and the access decision per page: redirect, notice or page"),
       ("OfferForm · OfferLivePreview", "Create / edit an offer: sections, fields per material form, live preview"),
       ("OfferCard · OfferDetailView", "The same card and detail in search, map, profile, preview"),
-      ("LiveMap · geo.ts", "Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers"),
+      ("LiveMap · geo.ts · region.ts", "Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers; home district with BKG VG250 boundary, level bar and name tags"),
       ("SearchFilters", "Plain GET form – the URL carries the whole search, so “wider area” keeps every filter"),
       ("messages.ts · platform.ts", "All texts in German and English; language from the <code>locale</code> cookie, default German")],
      ["Guests are sent to /login, accounts without a site to /register/site.",

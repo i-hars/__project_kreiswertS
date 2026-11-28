@@ -881,7 +881,7 @@
 "Exchange": "Austausch",
 "ACCEPT": "ANNEHMEN",
 "WITHDRAW": "ZURÜCKZIEHEN",
-"Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers": "Interaktive Karte (MapLibre + OpenFreeMap-Kacheln): Zoom, Vollbild, Popups; Gewerbegebiete, Umkreis und Wege als Ebenen",
+"Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers; home district with BKG VG250 boundary, level bar and name tags": "Interaktive Karte (MapLibre + OpenFreeMap-Kacheln): Zoom, Vollbild, Popups; Gewerbegebiete, Umkreis und Wege als Ebenen; Heimatkreis mit BKG-VG250-Grenze, Ebenen-Leiste und Namensschildern",
 "Requests on the industrial map": "Gesuche auf der Gewerbekarte",
 "L2-002 · Open requests of the same area and material filters as square markers": "L2-002 · Offene Gesuche mit denselben Gebiets- und Materialfiltern als eckige Marker",
 "Volume aggregation": "Mengenbündelung",
