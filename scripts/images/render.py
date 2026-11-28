@@ -153,11 +153,25 @@ def group(parts, loc, rz=0.0):
 def pick(seq): return random.choice(seq)
 
 # ---------- motifs: plastics ----------
+def bead(name, r, flat, material=None):
+    """Lens-shaped pellet (underwater pelletising): flattened sphere."""
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=r)
+    bmesh.ops.scale(bm, vec=(1, 1, flat), verts=bm.verts)
+    return mesh_obj(name, bm, material, True)
+
 def granulate():
-    reset(1); studio(target=(0, 0.3, 0.55), dist=8.0, elev=33, lens=85, fstop=2.2)
-    mats = [mat("p1", (0.012, 0.13, 0.42), rough=0.28, sss=0.25, coat=0.4), mat("p2", (0.016, 0.16, 0.48), rough=0.32, sss=0.25, coat=0.4)]
-    base = [cylinder(f"pel{k}", 0.07, 0.1, seg=18, bevel=0.012, material=mats[k % 2]) for k in range(2)]
-    heap(lambda i: base[i % 2].copy(), 7000, 3.4, 1.35, jitter=0.15)
+    """Three heaps of plastic granulate, each with its own pellet shape, size and colour:
+    blue cylinders (strand pelletising), milky lens beads (underwater), dark green cubes (dicer)."""
+    reset(1); studio(target=(-0.2, -0.15, 0.4), dist=11.5, elev=36, lens=58, fstop=4.0)
+    blue = [mat("p1", (0.012, 0.13, 0.42), rough=0.28, sss=0.25, coat=0.4), mat("p2", (0.016, 0.16, 0.48), rough=0.32, sss=0.25, coat=0.4)]
+    milky = [mat("n1", (0.86, 0.86, 0.82), rough=0.22, trans=0.35, sss=0.5, coat=0.3), mat("n2", (0.8, 0.81, 0.78), rough=0.26, trans=0.3, sss=0.5, coat=0.3)]
+    green = [mat("g1", (0.03, 0.16, 0.08), rough=0.35, coat=0.3), mat("g2", (0.04, 0.2, 0.1), rough=0.4, coat=0.3)]
+    cyl = [cylinder(f"pel{k}", 0.07, 0.11, seg=18, bevel=0.012, material=blue[k]) for k in range(2)]
+    lens = [bead(f"bead{k}", 0.055, 0.62, milky[k]) for k in range(2)]
+    cube = [box(f"cube{k}", 0.13, 0.13, 0.1, bevel=0.018, material=green[k]) for k in range(2)]
+    heap(lambda i: cyl[i % 2].copy(), 3200, 1.8, 1.2, jitter=0.15, center=(-1.5, 1.2))   # large, back left
+    heap(lambda i: cube[i % 2].copy(), 1300, 1.4, 0.85, jitter=0.15, center=(1.9, 1.0))    # medium, right
+    heap(lambda i: lens[i % 2].copy(), 1700, 1.15, 0.6, jitter=0.15, center=(0.1, -1.4))  # small, front
 
 def regrind():
     reset(2); studio(target=(0, 0.3, 0.45), dist=8.0, elev=36, lens=85, fstop=2.4)
