@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 import { AccessError } from "@/server/access";
 import { getCatalogue } from "@/server/dal/catalogue";
 import { getContract, type Signature } from "@/server/dal/contracts";
+import { getTradeJourney } from "@/server/dal/journey";
+import { TradeGuide } from "@/components/negotiations/trade-guide";
 import { idParam } from "@/server/validation/common";
 import { BackLink, Badge, Facts, Notice, PageHeader, Section, buttonSecondary } from "@/components/ui/elements";
 import { CalendarIcon, CheckIcon, FileTextIcon, LayersIcon, ShieldCheckIcon } from "@/components/ui/icons";
@@ -36,7 +38,7 @@ export default async function ContractPage({ params }: Props) {
     if (error instanceof AccessError && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  const catalogue = await getCatalogue();
+  const [catalogue, journey] = await Promise.all([getCatalogue(), getTradeJourney(page.viewer, contract.snapshot.negotiation.id)]);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const { snapshot } = contract;
   const back = <BackLink href={negotiationPath(snapshot.negotiation.id)}>{c.backToNegotiation}</BackLink>;
@@ -51,6 +53,8 @@ export default async function ContractPage({ params }: Props) {
   return (
     <>
       <PageHeader title={`${c.title} ${contract.ref}`} back={back} intro={`${snapshot.offer.title} · ${snapshot.negotiation.ref} · ${g.with}: ${contract.otherSite.companyName} – ${contract.otherSite.name}`} />
+
+      <TradeGuide journey={journey} t={p} locale={page.locale} page="contract" />
 
       <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-labelledby="status">
         <div className="flex flex-wrap items-center gap-3">

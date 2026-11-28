@@ -7,6 +7,8 @@ import { AccessError } from "@/server/access";
 import { getCatalogue } from "@/server/dal/catalogue";
 import { getExchange } from "@/server/dal/exchanges";
 import { getExchangePayment } from "@/server/dal/payments";
+import { getTradeJourney } from "@/server/dal/journey";
+import { TradeGuide } from "@/components/negotiations/trade-guide";
 import { calendarDay } from "@/server/domain/dates";
 import { idParam } from "@/server/validation/common";
 import { BackLink, Badge, Facts, Notice, PageHeader, Section } from "@/components/ui/elements";
@@ -38,7 +40,7 @@ export default async function ExchangePage({ params }: Props) {
     if (error instanceof AccessError && error.code === "NOT_FOUND") notFound();
     throw error;
   }
-  const [catalogue, payment] = await Promise.all([getCatalogue(), getExchangePayment(page.viewer, exchange.id)]);
+  const [catalogue, payment, journey] = await Promise.all([getCatalogue(), getExchangePayment(page.viewer, exchange.id), getTradeJourney(page.viewer, exchange.negotiation.id)]);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const today = calendarDay();
   const units = exchange.permittedUnits.map((key) => ({ key, label: format.unitName(key) || key }));
@@ -53,6 +55,8 @@ export default async function ExchangePage({ params }: Props) {
         back={back}
         intro={`${exchange.ref} · ${exchange.role === "offerer" ? g.youOffer : g.youRequest} · ${g.with}: ${exchange.otherSite.companyName} – ${exchange.otherSite.name}`}
       />
+
+      <TradeGuide journey={journey} t={p} locale={page.locale} page="exchange" />
 
       <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-labelledby="status">
         <div className="flex flex-wrap items-center gap-3">
