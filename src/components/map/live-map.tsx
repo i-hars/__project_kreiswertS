@@ -17,6 +17,10 @@
 // selected or highlighted marker and comets travelling along the pathways (pathway-style.ts). Every motion is off with
 // prefers-reduced-motion; the comets pause off screen and in a hidden tab.
 //
+// `region` (interactive maps, user choice 2026-11-28, preview "Industriekarte nach Vorbild", Karte:C): the boundary of
+// the home district (BKG VG250, region.ts) with a light veil outside, a level bar Germany › state › district that
+// follows the view, name tags next to sites with offers or requests, and pathway labels with letter + material.
+//
 // Texts inside popups come from the database (company and site names): they are always set as textContent, never
 // as HTML.
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -28,6 +32,7 @@ import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, type GeoPoint, ty
 import { markerClass, type MarkerKind } from "./marker-style";
 import { flowAt, materialColour, PATHWAY_WASH, REVEAL, revealProgress, revealTotal, revealWindow, ripple, tipLight, type FlowFeature } from "./pathway-style";
 import { popupContent, type PopupLink, type PopupSpec, type PopupStat } from "./popup-content";
+import { insideRegion, levelAt, outsideRing, parentLevel, REGION_LEVELS, type Region, type RegionLevel } from "./region";
 import { EyeIcon, EyeOffIcon, MapIcon } from "@/components/ui/icons";
 import { buttonQuiet } from "@/components/ui/elements";
 
@@ -69,7 +74,10 @@ export type LiveMapMarker = GeoPoint & {
   highlighted?: boolean;
 };
 /** `material` sets the colour of the line, its letter and its popup; without it the line keeps the pathway orange. */
-export type LiveMapPathway = { code: string; from: GeoPoint; to: GeoPoint | null; title: string; lines: string[]; tags?: string[]; material?: { key: string; name: string } };
+/** `preferences`: wishes of the receiving request met by the offer (matching.ts) – only where a real match lies behind
+ * the line; simulated pathways have none (user decision 2026-11-28: "x of y wishes" instead of a percentage, the
+ * matching has no score). */
+export type LiveMapPathway = { code: string; from: GeoPoint; to: GeoPoint | null; title: string; lines: string[]; tags?: string[]; material?: { key: string; name: string }; preferences?: { met: number; total: number } };
 
 type Props = {
   parks: LiveMapPark[];
@@ -85,7 +93,21 @@ type Props = {
   overlay?: ReactNode;
   /** Layer bar, "show all" and subtle motion (see the header of this file). */
   interactive?: boolean;
+  /** Home district (region.ts, interactive maps only): boundary, veil outside, level bar, name tags on active sites
+   * and material on the pathway labels (user decision 2026-11-28, Karte:C). */
+  region?: Region | null;
 };
+
+/** Ink and the level colour of the map overlays: fixed, because the base map stays light in the dark scheme too. */
+const REGION_LINE = "#1f5f63";
+/** Veil outside the district: light, so neighbouring places stay readable but recede. */
+const OUTSIDE = "#f4f6f4";
+const OUTSIDE_OPACITY = 0.55;
+/** Name tags of the sites; text from the database → set as textContent. */
+const TAG_CLASS =
+  "absolute top-1/2 left-full ml-1.5 max-w-[13rem] -translate-y-1/2 truncate rounded-lg bg-white px-2 py-1 text-[13px] leading-tight font-semibold whitespace-nowrap text-[#1d3127] shadow-[0_0_0_1px_rgb(29_49_39/0.14),0_2px_6px_rgb(0_0_0/0.18)]";
+/** The card style of the level bar and its back button: white on the light map, ink text. */
+const LEVEL_CARD = "rounded-xl bg-white text-[#1d3127] shadow-[0_0_0_1px_rgb(29_49_39/0.14),0_2px_8px_rgb(0_0_0/0.16)]";
 
 type LayerKey = "parks" | "sites" | "flows" | "radius";
 const ALL_LAYERS: Record<LayerKey, boolean> = { parks: true, sites: true, flows: true, radius: true };
@@ -159,7 +181,7 @@ const kind = (k: "trail" | "head" | "ripple"): ExpressionSpecification => ["==",
 
 /** Our sources and layers, added once after the style has loaded; later only their data changes. Every line lies on
  * a translucent white casing, so it never blends into roads or rivers of the base map. */
-function addLayers(map: MapLibreMap) {
+function addLayers(map: MapLibreMap, region: Region | null) {
   const empty = featureCollection([]);
   for (const id of ["kw-parks", "kw-park-labels", "kw-radius", "kw-flow"]) map.addSource(id, { type: "geojson", data: empty });
   map.addSource("kw-pathways", { type: "geojson", data: empty, lineMetrics: true });
@@ -167,6 +189,15 @@ function addLayers(map: MapLibreMap) {
   const firstLabel = map.getStyle().layers.find((layer) => layer.type === "symbol")?.id;
   map.addSource("kw-veil", { type: "geojson", data: polygon([[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]]) });
   map.addLayer({ id: "kw-veil", type: "fill", source: "kw-veil", paint: { "fill-color": CASING, "fill-opacity": VEIL } }, firstLabel);
+  if (region) {
+    // Outside the district a light veil over everything of the base map (names too), then the boundary on a white
+    // casing; both below our own layers, so parks and pathways outside stay visible.
+    map.addSource("kw-region-outside", { type: "geojson", data: { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: outsideRing(region.rings) } } });
+    map.addSource("kw-region", { type: "geojson", data: featureCollection(region.rings.map((ring) => lineString(ring))) });
+    map.addLayer({ id: "kw-region-outside", type: "fill", source: "kw-region-outside", paint: { "fill-color": OUTSIDE, "fill-opacity": OUTSIDE_OPACITY } });
+    map.addLayer({ id: "kw-region-casing", type: "line", source: "kw-region", layout: { "line-join": "round" }, paint: { "line-color": CASING, "line-width": 6, "line-opacity": 0.8 } });
+    map.addLayer({ id: "kw-region-line", type: "line", source: "kw-region", layout: { "line-join": "round" }, paint: { "line-color": REGION_LINE, "line-width": 3 } });
+  }
   map.addLayer({ id: "kw-parks-fill", type: "fill", source: "kw-parks", paint: { "fill-color": PARK, "fill-opacity": ["case", hover, 0.22, 0.12] } });
   // soft glow inside the boundary: the rings run clockwise, so a positive offset points inwards
   map.addLayer({ id: "kw-parks-glow", type: "line", source: "kw-parks", paint: { "line-color": PARK, "line-width": 16, "line-blur": 14, "line-offset": 6, "line-opacity": 0.28 } });
@@ -242,7 +273,12 @@ const pathwayData = (lines: DrawnLine[], drawn?: (index: number) => number) =>
 /** Unique materials of the pathways, for the legend. */
 const materialsOf = (pathways: LiveMapPathway[]) => [...new Map(pathways.flatMap(({ material }) => (material ? [[material.key, material] as const] : []))).values()];
 
-export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[420px] md:h-[520px]", overlay, interactive = false }: Props) {
+/** Air around a fitted view; with the level bar on the map (from 768 px) more at the top, so no marker lies under it. */
+const viewPadding = (withBar: boolean) => (withBar && window.matchMedia("(min-width: 768px)").matches ? { top: 112, bottom: 48, left: 48, right: 48 } : 48);
+
+export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[420px] md:h-[520px]", overlay, interactive = false, region: regionProp = null }: Props) {
+  const region = interactive ? regionProp : null;
+  const [level, setLevel] = useState<RegionLevel>("district");
   const router = useRouter();
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -273,15 +309,16 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           map = new lib.Map({
             container: container.current,
             style: MAP_STYLE,
-            ...(bounds ? { bounds, fitBoundsOptions: { padding: 48, maxZoom: 14 } } : { center: [6.58, 51.48], zoom: 10 }),
-            minZoom: 6,
+            ...(bounds ? { bounds, fitBoundsOptions: { padding: viewPadding(region !== null), maxZoom: 14 } } : { center: [6.58, 51.48], zoom: 10 }),
+            // the level bar steps up to the whole country (≈ zoom 5 in a narrow frame)
+            minZoom: region ? 4 : 6,
             maxZoom: 18,
             cooperativeGestures: true,
             dragRotate: false,
             pitchWithRotate: false,
             touchPitch: false,
             maxPitch: 0,
-            attributionControl: { compact: true },
+            attributionControl: { compact: true, ...(region ? { customAttribution: region.credit } : {}) },
             locale: {
               "NavigationControl.ZoomIn": t.ui.zoomIn,
               "NavigationControl.ZoomOut": t.ui.zoomOut,
@@ -314,7 +351,14 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
         map.on("load", () => {
           window.clearTimeout(timeout);
           if (cancelled || !map) return;
-          addLayers(map);
+          addLayers(map, region);
+          if (region) {
+            // the level follows the view: zooming by hand changes it as well as the level bar
+            const loaded = map;
+            const track = () => setLevel(levelAt(loaded.getBounds().getEast() - loaded.getBounds().getWest()));
+            loaded.on("moveend", track);
+            track();
+          }
           libRef.current = lib;
           mapRef.current = map;
           setState("ready");
@@ -338,8 +382,8 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     const map = mapRef.current;
     const bounds = JSON.parse(viewKey) as [Position, Position] | null;
     if (state !== "ready" || !map || !bounds) return;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: 0 });
-  }, [state, viewKey]);
+    map.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration: 0 });
+  }, [state, viewKey, region]);
 
   // 3. Draw parks, radius, pathways and markers.
   useEffect(() => {
@@ -414,12 +458,33 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       );
       visual.style.color = colour;
       visual.style.borderColor = `${colour}80`; // half transparent rim
+      if (region && pathway.material) {
+        // With the home region: a pill "letter · material" (and the met wishes of a real match) instead of the letter.
+        visual.className = visual.className.replace("grid size-8 place-items-center", "inline-flex h-8 items-center gap-1.5 pr-3 pl-1 whitespace-nowrap");
+        visual.textContent = "";
+        const letter = document.createElement("span");
+        letter.className = "grid size-6 flex-none place-items-center rounded-full text-[13px] text-white";
+        letter.style.backgroundColor = colour;
+        letter.textContent = pathway.code;
+        const name = document.createElement("span");
+        name.className = "text-[13px] font-semibold text-[#1d3127]";
+        name.textContent = pathway.material.name;
+        visual.append(letter, name);
+        if (pathway.preferences) {
+          const wishes = document.createElement("span");
+          wishes.className = "text-[13px] font-bold text-[#047857]";
+          wishes.textContent = `✓ ${t.ui.preferences.replace("{met}", String(pathway.preferences.met)).replace("{total}", String(pathway.preferences.total))}`;
+          visual.append(wishes);
+        }
+      }
       if (enter) {
         visual.classList.add("kw-enter");
         // as its line arrives; a letter without a line with the first line
         visual.style.setProperty("--kw-delay", `${drawnIndex >= 0 ? revealWindow(drawnIndex).end - 200 : REVEAL.leadMs}ms`);
       }
-      const marker = new lib.Marker({ element, offset: middle ? [0, 0] : [(slot % 2 === 0 ? -1 : 1) * Math.ceil(slot / 2) * 32, 34] })
+      // A pill without a receiver hangs right of its sender, several stacked; a letter keeps its place below the park.
+      const pill = region !== null && pathway.material !== undefined;
+      const marker = new lib.Marker({ element, ...(pill && !middle ? { anchor: "left" as const, offset: [22, slot * 36] as [number, number] } : { offset: middle ? [0, 0] : [(slot % 2 === 0 ? -1 : 1) * Math.ceil(slot / 2) * 32, 34] }) })
         .setLngLat(middle ?? [pathway.from.longitude, pathway.from.latitude])
         .setPopup(popupOf({ mark: { kind: "flow", text: pathway.code, colour }, eyebrow: `${t.pathway} ${pathway.code}`, title: pathway.title, tags: pathway.tags, lines: pathway.lines }))
         .addTo(map);
@@ -428,8 +493,25 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
 
     // Sites: focusable buttons; sites that would cover each other on screen are spread on a small circle (spread()).
     const sites: Marker[] = [];
+    const tags: { tag: HTMLSpanElement; visual: HTMLSpanElement }[] = [];
     markers.forEach((entry, index) => {
-      const { element, visual } = markerButton(markerClass(entry.kind, entry.highlighted), entry.label, `${entry.label}: ${entry.title}${entry.subtitle ? ` – ${entry.subtitle}` : ""}`);
+      const outside = region !== null && !insideRegion(entry, region.rings);
+      const { element, visual } = markerButton(
+        markerClass(entry.kind, entry.highlighted),
+        entry.label,
+        `${entry.label}: ${entry.title}${entry.subtitle ? ` – ${entry.subtitle}` : ""}${outside ? ` (${t.ui.outside})` : ""}`,
+      );
+      // Sites outside the home district stay reachable but recede.
+      if (outside) visual.classList.add("opacity-45");
+      // Name tag next to sites with offers or requests (Karte:C); part of the button, so a click on it opens the popup.
+      if (region && entry.kind !== "plain") {
+        const tag = document.createElement("span");
+        tag.className = `${TAG_CLASS}${outside ? " opacity-45" : ""}`;
+        tag.setAttribute("aria-hidden", "true"); // the button label names the site already
+        tag.textContent = entry.title;
+        element.append(tag);
+        tags.push({ tag, visual });
+      }
       if (enter) {
         visual.classList.add("kw-enter");
         visual.style.setProperty("--kw-delay", `${Math.min(index, 8) * 50}ms`); // staggered, at most 8 steps
@@ -489,6 +571,19 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
         return [x, y];
       }), 34);
       sites.forEach((marker, index) => marker.setOffset(offsets[index]));
+      // Name tags only on the district level, placed in list order (sites with matches first): a tag that would
+      // cover an earlier tag or another marker stays hidden – the marker and its popup still name the site.
+      const far = levelAt(map.getBounds().getEast() - map.getBounds().getWest()) !== "district";
+      const markerBoxes = sites.map((marker) => (marker.getElement().firstElementChild as HTMLElement).getBoundingClientRect());
+      const placed: DOMRect[] = [];
+      for (const { tag, visual } of tags) {
+        tag.hidden = false;
+        const box = tag.getBoundingClientRect();
+        const own = visual.getBoundingClientRect();
+        const covers = (other: DOMRect) => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
+        tag.hidden = far || placed.some(covers) || markerBoxes.some((other) => other.x !== own.x || other.y !== own.y ? covers(other) : false);
+        if (!tag.hidden) placed.push(box);
+      }
     };
     spread();
     map.on("zoom", spread);
@@ -508,7 +603,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       setHover(null);
       parkPopup.remove();
     };
-  }, [state, parks, markers, pathways, radius, router, t, interactive]);
+  }, [state, parks, markers, pathways, radius, router, t, interactive, region]);
 
   // 4. Layer toggles.
   useEffect(() => {
@@ -552,8 +647,55 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     const bounds = JSON.parse(viewKey) as [Position, Position] | null;
     if (!map || !bounds) return;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    map.fitBounds(bounds, { padding: 48, maxZoom: 14, duration: reduceMotion ? 0 : 800 });
+    map.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration: reduceMotion ? 0 : 800 });
   };
+  /** Level bar: show the whole district, state or country; the bar itself follows the view (moveend). */
+  const goTo = (target: RegionLevel) => {
+    const map = mapRef.current;
+    if (!map || !region) return;
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    map.fitBounds(region.bounds[target], { padding: viewPadding(true), duration: reduceMotion ? 0 : 800 });
+  };
+  const parent = parentLevel(level);
+  const levelBar = region && (
+    // From 768 px on the map (top left, as in the chosen preview), below in the flow above it, so it covers no
+    // marker on a narrow map; the map credits name the source of the boundary.
+    <nav aria-label={t.ui.levelPath} className="flex flex-wrap items-stretch gap-2 md:absolute md:top-3 md:left-3 md:z-10 md:max-w-[calc(100%-5rem)]">
+      {parent && (
+        <button
+          type="button"
+          onClick={() => goTo(parent)}
+          disabled={state !== "ready"}
+          aria-label={`${t.ui.up} ${t.ui.places[parent]}`}
+          className={`${LEVEL_CARD} inline-flex min-h-11 items-center gap-1 px-3 text-[15px] font-semibold disabled:opacity-60`}
+        >
+          <span aria-hidden="true">‹</span>
+          {t.ui.places[parent]}
+        </button>
+      )}
+      <div className={`${LEVEL_CARD} min-w-0 px-4 py-2`}>
+        <p className="text-[13px] leading-tight font-semibold text-[#4f6156]">
+          {t.ui.level}: {t.ui.levels[level]}
+        </p>
+        <ol className="flex flex-wrap items-center gap-x-2 text-[15px] leading-snug font-semibold">
+          {REGION_LEVELS.map((key, index) => (
+            <li key={key} className="flex items-center gap-2">
+              {index > 0 && <span aria-hidden="true">›</span>}
+              <button
+                type="button"
+                onClick={() => goTo(key)}
+                disabled={state !== "ready"}
+                aria-current={key === level ? "location" : undefined}
+                className={`rounded-sm hover:underline disabled:opacity-60 ${key === level ? "text-[#1f5f63]" : ""}`}
+              >
+                {t.ui.places[key]}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </nav>
+  );
   const available: LayerKey[] = [
     ...(parks.length > 0 ? (["parks"] as const) : []),
     ...(markers.length > 0 ? (["sites"] as const) : []),
@@ -605,7 +747,14 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           {t.ui.fitAll}
         </button>
       </div>
-      {frame}
+      {levelBar ? (
+        <div className="relative grid gap-3">
+          {levelBar}
+          {frame}
+        </div>
+      ) : (
+        frame
+      )}
       {/* Legend of the material colours, in the flow under the map (never on it); the popups name the material too. */}
       {materials.length > 0 && layers.flows && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[14px] leading-snug text-ink">

@@ -13,6 +13,7 @@ import { offerSearchQuery } from "@/server/validation/offers";
 import { Badge, EmptyState, Notice, PageHeader, Section, buttonSecondary, linkClass } from "@/components/ui/elements";
 import { BuildingIcon, LayersIcon, MapIcon, PackageIcon } from "@/components/ui/icons";
 import { ROUTES, offerPath, requestPath, sitePath } from "@/components/layout/links";
+import { HOME_REGION } from "@/components/map/region";
 import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
 import { markerClass, type MarkerKind } from "@/components/map/marker-style";
 import { makeFormatters } from "@/components/offers/format";
@@ -105,7 +106,7 @@ export default async function MapPage({ searchParams }: Props) {
       />
 
       <Section title={`${m.matching}: ${data.search.total} · ${m.requests}: ${data.requests.total}`} icon={<MapIcon size={18} />} id="map">
-        <LiveMap parks={mapParks} markers={markers} radius={radius} label={m.label} t={m} interactive />
+        <LiveMap parks={mapParks} markers={markers} radius={radius} label={m.label} t={m} interactive region={HOME_REGION} />
         <ul className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-[13px]" aria-label={m.legend}>
           {legend
             .filter((entry) => entry.show)

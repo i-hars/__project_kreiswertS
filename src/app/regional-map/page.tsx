@@ -15,6 +15,7 @@ import { BuildingIcon, MapIcon, RecycleIcon, RefreshIcon } from "@/components/ui
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 import { ROUTES } from "@/components/layout/links";
+import { HOME_REGION } from "@/components/map/region";
 import { LiveMap } from "@/components/map/live-map";
 import { materialColour } from "@/components/map/pathway-style";
 import { CategoryTiles } from "@/components/offers/category-tiles";
@@ -68,6 +69,7 @@ export default async function RegionalMapPage() {
                 label={r.mapLabel}
                 t={p.map}
                 interactive
+                region={HOME_REGION}
               />
               <p className="prose-justify mt-3 text-[13px] leading-normal text-muted">
                 {p.map.approx} {p.map.tiles}
