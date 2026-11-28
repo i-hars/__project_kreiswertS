@@ -131,10 +131,15 @@ try {
       return `h1 "${(await page.locator("h1").first().innerText()).slice(0, 60)}"`;
     });
   }
-  await step("client-side navigation via menu link", async () => {
+  await step("client-side navigation via menu link and filter form submit", async () => {
     await open("/dashboard");
     await page.locator(`a[href="${BASE}/offers"]`).first().click();
     await page.waitForURL(/\/offers$/);
+    await page.selectOption('form[method="get"] select[name="sort"]', "quantity");
+    await Promise.all([page.waitForURL(/\/offers\?.*sort=quantity/, { timeout: 30_000 }), page.locator('form[method="get"] button[type="submit"]').first().click()]);
+    await settle();
+    if (await page.locator("dialog[open]").waitFor({ timeout: 5_000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
+    check(page.url().includes(`${BASE}/offers`), `filter form left base path: ${page.url()}`);
   });
   await step("site_a creates and publishes an offer", async () => {
     const catalogue = (await api("GET", "/api/catalogue")).json;
@@ -192,13 +197,16 @@ try {
     check((await open(`/negotiations/${negotiationId}`)).status() === 200, "negotiation page failed");
     return `negotiation ${negotiationId}`;
   });
-  await step("switch back to site_a, accept the proposal", async () => {
+  await step("switch back to site_a, accept the proposal and create contract", async () => {
     await logOut();
     await logIn("site_a", SITE_PASSWORD);
     const accepted = await api("POST", `/api/my/negotiations/${negotiationId}/accept`, { expectedRevision: 1 });
     check(accepted.status === 200, `accept answered ${accepted.status} ${JSON.stringify(accepted.json).slice(0, 200)}`);
     const status = (await api("GET", `/api/my/negotiations/${negotiationId}`)).json?.status;
     check(status === "agreed", `negotiation status is ${status}`);
+    const contract = await api("POST", `/api/my/negotiations/${negotiationId}/contract`, {});
+    check(contract.status === 200 && Number.isInteger(contract.json?.id), `contract answered ${contract.status} ${JSON.stringify(contract.json).slice(0, 200)}`);
+    return `contract ${contract.json.id}`;
   });
   await step("administrator verifies the pending site", async () => {
     await logOut();
