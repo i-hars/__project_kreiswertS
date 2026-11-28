@@ -1055,5 +1055,8 @@
 "as of 2026-11-28. Prototype with fictional demo data only. When the code changes, update this page.": "mit Stand 28.11.2026. Prototyp nur mit fiktiven Demo-Daten. Ändert sich der Code, diese Seite mit aktualisieren.",
 "npm run dev  # http://localhost:3000\n# health check:\n# /api/health → {\"ok\":true,\"db\":\"up\"}": "npm run dev  # http://localhost:3000\n# Prüfung:\n# /api/health → {\"ok\":true,\"db\":\"up\"}",
 "# write the schema\nnpm run db:push\n# reference data (+ --demo for demo)\nnpm run db:seed -- --demo\n# browse the data\nnpm run db:studio": "# Schema schreiben\nnpm run db:push\n# Stammdaten (+ --demo für Demo-Daten)\nnpm run db:seed -- --demo\n# Daten ansehen\nnpm run db:studio",
-"# TypeScript + Vitest\nnpm run check\n# production build\nnpm run build": "# TypeScript + Vitest\nnpm run check\n# Produktions-Build\nnpm run build"
+"# TypeScript + Vitest\nnpm run check\n# production build\nnpm run build": "# TypeScript + Vitest\nnpm run check\n# Produktions-Build\nnpm run build",
+"Next step of a trade: seven steps from agreement to completed payment, who acts and where – read only": "Nächster Schritt eines Handels: sieben Schritte von der Einigung bis zur abgeschlossenen Zahlung, wer handelt und wo – nur lesend",
+"accepted terms: 11 Incoterms 2020 + custom": "zugelassene Bedingungen: 11 Incoterms 2020 + eigene",
+"Delivery rules (risk, carriage, insurance, customs), specifications, evidence, supplier": "Lieferregeln (Gefahr, Fracht, Versicherung, Zoll), Spezifikationen, Nachweise, Anbieter"
 }

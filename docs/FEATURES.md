@@ -9,7 +9,7 @@ What the platform offers businesses and what the data model and backend do for i
 | `CONTENT/KreiswertS_User_Scenarios.pdf` | 4 walkthroughs with the fictional sites A, B and C – the acceptance test of Level 1 |
 | 6 wireframes in `CONTENT/` (JPEG) | Structure of create offer, offer detail, material categories, data structure |
 
-**Level 1 is an offers-first clickable prototype:** a verified site publishes material offers, other verified sites find them in their own industrial park or in a wider radius, read the details and contact the supplier. Only **Plastics** is enabled; the material model is generic. Independent requests, matching, negotiation, exchanges, feasibility and impact are **Level 2** (built on 2026-11-27, see below).
+**Level 1 is an offers-first clickable prototype:** a verified site publishes material offers, other verified sites find them in their own industrial park or in a wider radius, read the details and contact the supplier. **Plastics, metals, wood and paper/cardboard** are enabled (the last three since 2026-11-28); the material model is generic. Independent requests, matching, negotiation, exchanges, feasibility and impact are **Level 2** (built on 2026-11-27, see below).
 
 All company data is fictional demo data. Nothing in the prototype is a real offer, contract or saving.
 
@@ -95,7 +95,17 @@ The former tables `users` and `agreements` of the 2026-11-18 diagram are gone: B
 
 ### Generic material model (L1-006, D04, X-06)
 
-`category → type → form → attribute definitions → offer attribute values`. Nothing in the offer table is specific to plastics. A new category is data: rows in the catalogue tables plus its attribute definitions. The seed contains **Metals as a disabled category with its own attributes** to prove this; publishing in a disabled category is rejected.
+`category → type → form → attribute definitions → offer attribute values`. Nothing in the offer table is specific to plastics. A new category is data: rows in the catalogue tables plus its attribute definitions ([`reference.mjs`](../scripts/seed/reference.mjs)); publishing in a disabled category is rejected (glass, textiles, minerals, surplus products and electronics stay disabled).
+
+| Category (enabled) | Types | Forms | Key attributes |
+|---|---|---|---|
+| Plastics | HDPE … PS, other, mixed, unknown | sheets, granulate, regrind, film, components, mixed | grade, MFR, contamination, dimensions |
+| Metals (2026-11-28) | steel, stainless steel, aluminium, copper, brass, mixed, unknown | sheets, swarf, profiles, components, mixed scrap | alloy/grade (critical), oil residue on swarf (critical), foreign material |
+| Wood (2026-11-28) | softwood, hardwood, particleboard, MDF, plywood, mixed | offcuts, panel residues, pallets, chips, sawdust | waste wood class A I–A IV after the German AltholzV (critical), moisture, pallet type |
+| Paper and cardboard (2026-11-28) | corrugated, folding boxboard, office, print, coated, mixed | bales, loose, reel ends, sheets, used packaging | grade after EN 643 (critical), moisture, non-paper components, bale weight |
+
+- A non-plastics listing shows the picture of its category, not of its form (a metal sheet must not look like a plastic one).
+- An existing database keeps the switch made on the admin page; `npm run db:seed -- --demo` / `--reset-demo` switches on the categories the demo listings use. Otherwise switch them on in `/admin/reference-data`.
 
 Data types of attribute definitions:
 
@@ -149,15 +159,27 @@ Currency EUR; VAT basis net, gross or unspecified; the entered price unit is kep
 
 ### Delivery (L1-009, D07)
 
-| Arrangement | Loading | Transport | Unloading |
-|---|---|---|---|
-| EXW | requester | requester | requester |
-| FCA at the offerer's premises | offerer | requester | requester |
-| DAP | offerer | offerer | requester |
-| DPU | offerer | offerer | offerer |
-| Custom collection or recovery | by arrangement (free text, **not** an Incoterm) |
+**All eleven Incoterms® 2020 rules or none** (review comment 2026-11-28): the rules differ in where the risk passes and what else passes with it (costs, insurance, customs), so a business must be able to choose any of them. Source of truth: `TERM_RULES` in [`delivery.ts`](../src/server/domain/delivery.ts).
 
-Formal terms need a named place and the version (Incoterms 2020). EXW, FCA and custom count as **collection**, DAP and DPU as **delivered** – the search filter uses this. The labels are plain-language responsibilities, not a legal certification.
+| Rule | Mode | Named place | Risk passes | Main carriage paid by | Insurance (offerer) | Export · import clearance |
+|---|---|---|---|---|---|---|
+| EXW Ex Works | any | place of delivery | made available at the offerer | requester | – | requester · requester |
+| FCA Free Carrier | any | place of delivery | handed to the first carrier | requester | – | offerer · requester |
+| CPT Carriage Paid To | any | destination | handed to the first carrier | offerer | – | offerer · requester |
+| CIP Carriage and Insurance Paid To | any | destination | handed to the first carrier | offerer | ICC (A), all risks | offerer · requester |
+| DAP Delivered at Place | any | destination | at destination, ready for unloading | offerer | – | offerer · requester |
+| DPU Delivered at Place Unloaded | any | destination | at destination, after unloading | offerer | – | offerer · requester |
+| DDP Delivered Duty Paid | any | destination | at destination, ready for unloading | offerer | – | offerer · offerer |
+| FAS Free Alongside Ship | sea / inland waterway | port of shipment | alongside the vessel | requester | – | offerer · requester |
+| FOB Free On Board | sea / inland waterway | port of shipment | on board | requester | – | offerer · requester |
+| CFR Cost and Freight | sea / inland waterway | port of destination | on board | offerer | – | offerer · requester |
+| CIF Cost, Insurance and Freight | sea / inland waterway | port of destination | on board | offerer | ICC (C), minimum cover | offerer · requester |
+| Custom collection or recovery | by arrangement (free text, **not** an Incoterm) | | | | | |
+
+- Formal terms need a named place; each stores its **version** (`incoterms_version`, today "2020") on the offer option and on every proposal revision. Terms are value lists in code (`DELIVERY_TERMS`), the database checks them.
+- **Collection vs. delivered** (search filter): the requester organises the main carriage with EXW, FCA, FAS, FOB and custom, the offerer with the C and D rules.
+- Forms show the rules in two groups (any mode · sea and inland waterway only); the offer detail and the proposal terms show risk, carriage, insurance and customs per rule. Plain-language summary, not a legal certification.
+- **Keeping up with new editions (task for the project team):** the ICC revises the rules about every ten years (1990, 2000, 2010, 2020). A new edition → new `INCOTERMS_VERSION`, review `TERM_RULES` and the texts in `src/i18n/platform.ts`; stored offers, proposals and contracts keep the version they were agreed under.
 
 ### Evidence (L1-010, D09 fallback)
 
@@ -199,6 +221,7 @@ A verified site sends a private enquiry about one active offer of another site: 
 - The cases A–E are **illustrative pathways**: A PC sheets (direct reuse), B PE film (pooled recycling), C PC residues (specialist recycling), D PVC profiles (sorting and grinding), E mixed packaging (unresolved). They are never counted as completed exchanges; the prototype has no counter for confirmed exchanges or savings at all.
 - Park positions are approximate centres taken from public descriptions and marked as such – verify them before real use.
 - **Eleven fictional companies, twelve sites** (project goal: at least ten documented companies, added 2026-11-28). Sites A–E carry the user scenarios; F–L add further sources, takers and processors around the cases A–E – a second stretch-film source and a film collector for the pooled recycling (B), PMMA offcuts and a PC sheet request (A), a builder with PVC pipe offcuts and a PVC regrind request (D), a compounder for ABS/PS, a packaging maker with PET skeletons, an appliance maker with ABS housings and unsorted dismantling parts (E), a sorting plant outside every park. Names end in "(fiktiv)", streets and VAT IDs are placeholders. The acceptance runs count on gaps in this data (no further HDPE sheet, LDPE or PVC regrind, no PP offer); `scripts/data/records.test.mjs` guards them.
+- **Further materials (2026-11-28):** aluminium sheet offcuts (K, FCA + CPT), steel swarf (G), corrugated board bales (J, FCA + FOB at the inland port Duisburg), used cardboard (F), untreated construction timber offcuts (H), used pallets (F, EXW + DAP); requests: metal scrap and waste paper (L), pallets (A).
 
 ## Region data import and export (function 34, built 2026-11-28)
 
@@ -368,6 +391,7 @@ offers ◀── negotiations ──▶ requests (optional)          sites ─�
 - **Simulated records (D13, X-05):** a negotiation is `simulated` when the offer, the request or either site (the viewer's own included) is demo data; the exchange copies the flag. Only a completed, non-simulated exchange whose material was not rejected counts as a verified outcome (`countsAsVerifiedOutcome()`); the exchange list counts simulated completions separately. Closing a listing or contacting a supplier never creates an exchange.
 - **Not binding:** accepting records agreed terms only – no contract, no payment, no technical approval of the material, no collection. The pages say so.
 - **Receipt:** an accepted receipt needs a quantity above 0 and a date between the agreement and today; only a completion with received material counts as an outcome.
+- **Guided course** (user request 2026-11-28, "carry out an exchange for real"): a "next step" card on the negotiation, contract and exchange pages shows the seven steps agree → create contract → both sign → plan exchange → pay (simulated) → record receipt → complete payment, who acts now (you · the other site · either) and a button to the place where it happens. Pure rule [`journey.ts`](../src/server/domain/journey.ts) (unit tests), read by `getTradeJourney()`; it never acts itself. In the static demo a second button logs in as the other site in one click, so one presenter can carry out the whole exchange.
 - **Limits:** 20 new negotiations per site and day (checked before and inside the transaction), 40 revisions per negotiation, 50 changes per exchange, lists show the newest 200, the exchange history the newest 100 entries.
 - Status flows: `negotiationFlow` and `exchangeFlow` in [`status.ts`](../src/server/domain/status.ts) (they replace the cooperation flow prepared earlier); rules in [`negotiation.ts`](../src/server/domain/negotiation.ts).
 
