@@ -4,7 +4,8 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { PlatformMessages } from "@/i18n/platform";
-import { DELIVERY_TERMS, VAT_BASES } from "@/server/domain/listing";
+import { VAT_BASES } from "@/server/domain/listing";
+import { termsOfGroup } from "@/server/domain/delivery";
 import {
   COST_STATUSES,
   DEFAULT_PROPOSAL_VALIDITY_DAYS,
@@ -162,11 +163,16 @@ export function ProposalForm({ target, defaults, units, t, idPrefix = "proposal"
         <div className={group}>
           <Field id={id("term")} label={f.deliveryTerm} required error={fields.deliveryTerm}>
             <Select id={id("term")} name="deliveryTerm" required defaultValue={defaults.deliveryTerm ?? "exw"} error={fields.deliveryTerm}>
-              {DELIVERY_TERMS.map((value) => (
-                <option key={value} value={value}>
-                  {t.labels.deliveryTerm[value].name}
-                </option>
+              {(["any_mode", "sea"] as const).map((termGroup) => (
+                <optgroup key={termGroup} label={t.labels.termGroup[termGroup]}>
+                  {termsOfGroup(termGroup).map((value) => (
+                    <option key={value} value={value}>
+                      {t.labels.deliveryTerm[value].name}
+                    </option>
+                  ))}
+                </optgroup>
               ))}
+              <option value="custom">{t.labels.deliveryTerm.custom.name}</option>
             </Select>
           </Field>
           <Field id={id("transport")} label={f.transportOrganiser} required error={fields.transportOrganiser}>

@@ -7,7 +7,7 @@ import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { applicableAttributes, formatAttributeValue, isUnknown } from "@/server/domain/attributes";
 import { nameOf, type Catalogue } from "@/server/domain/catalogue";
-import { RESPONSIBILITIES, isFormalTerm, type Party } from "@/server/domain/delivery";
+import { RESPONSIBILITIES, TERM_RULES, isFormalTerm, type Party, type TermRules } from "@/server/domain/delivery";
 import type {
   Capability,
   DeliveryPricing,
@@ -105,7 +105,7 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
                 {offer.description && <p className="mt-4 text-[15px] leading-relaxed text-pretty whitespace-pre-line">{offer.description}</p>}
               </div>
               <figure className="grid content-start gap-2">
-                <MaterialPhoto form={offer.form?.key} sizes="(min-width: 1024px) 320px, 100vw" className="aspect-[4/3] h-auto w-full" />
+                <MaterialPhoto form={offer.form?.key} category={offer.category?.key} sizes="(min-width: 1024px) 320px, 100vw" className="aspect-[4/3] h-auto w-full" />
                 <figcaption className="text-[13px] leading-normal text-muted">{d.illustration}</figcaption>
               </figure>
             </div>
@@ -179,6 +179,7 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
                           {formal.map((option) => (
                             <th key={option.term} scope="col" className="border-b border-line px-3 py-2 font-semibold">
                               {t.labels.deliveryTerm[option.term].name}
+                              {TERM_RULES[option.term].group === "sea" && <span className="block text-[13px] font-normal">{t.labels.termGroup.sea}</span>}
                             </th>
                           ))}
                         </tr>
@@ -196,15 +197,39 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
                             ))}
                           </tr>
                         ))}
+                        {/* Where the risk passes, who pays the main carriage, insures and clears customs (Incoterms 2020). */}
+                        {(
+                          [
+                            [d.riskPasses, (rules: TermRules) => (rules.risk ? t.labels.riskPoint[rules.risk] : d.byArrangement)],
+                            [d.carriagePaid, (rules: TermRules) => party(rules.carriagePaidBy)],
+                            [d.insurance, (rules: TermRules) => (rules.insurance ? t.labels.insurance[rules.insurance] : d.byArrangement)],
+                            [d.customs, (rules: TermRules) => `${party(rules.exportClearance)} · ${party(rules.importClearance)}`],
+                          ] as const
+                        ).map(([label, value]) => (
+                          <tr key={label}>
+                            <th scope="row" className="border-b border-line py-2 pr-4 font-medium">
+                              {label}
+                            </th>
+                            {formal.map((option) => (
+                              <td key={option.term} className="border-b border-line px-3 py-2">
+                                {value(TERM_RULES[option.term])}
+                              </td>
+                            ))}
+                          </tr>
+                        ))}
                         <tr>
                           <th scope="row" className="py-2 pr-4 font-medium">
                             {d.place}
                           </th>
-                          {formal.map((option) => (
-                            <td key={option.term} className="px-3 py-2 break-words">
-                              {option.namedPlace ?? t.common.notStated}
-                            </td>
-                          ))}
+                          {formal.map((option) => {
+                            const place = TERM_RULES[option.term].place;
+                            return (
+                              <td key={option.term} className="px-3 py-2 break-words">
+                                <span className="block">{option.namedPlace ?? t.common.notStated}</span>
+                                {place && <span className="block text-[13px]">{t.labels.placeKind[place]}</span>}
+                              </td>
+                            );
+                          })}
                         </tr>
                       </tbody>
                     </table>

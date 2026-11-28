@@ -22,6 +22,7 @@ import type {
   VatBasis,
 } from "@/server/domain/listing";
 import type { OfferDisplayStatus, VerificationStatus } from "@/server/domain/status";
+import type { Insurance, PlaceKind, RiskPoint, TermGroup } from "@/server/domain/delivery";
 import { level2De, level2En } from "./level2";
 import { visualsDe, visualsEn } from "./visuals";
 import { negotiationsDe, negotiationsEn } from "./negotiations";
@@ -37,6 +38,10 @@ type Labels = {
   priceMode: Record<PriceMode, string>;
   vatBasis: Record<VatBasis, string>;
   deliveryTerm: Record<DeliveryTerm, { name: string; text: string }>;
+  termGroup: Record<TermGroup, string>;
+  placeKind: Record<PlaceKind, string>;
+  riskPoint: Record<RiskPoint, string>;
+  insurance: Record<Insurance, string>;
   deliveryPricing: Record<DeliveryPricing, string>;
   packaging: Record<Packaging, string>;
   loadingEquipment: Record<LoadingEquipment, string>;
@@ -61,11 +66,29 @@ const labelsEn: Labels = {
   vatBasis: { net: "net", gross: "gross", unspecified: "VAT basis not stated" },
   deliveryTerm: {
     exw: { name: "EXW – Ex Works", text: "Requester collects and loads the material." },
-    fca: { name: "FCA – Free Carrier", text: "Offerer loads the requester’s vehicle at the offerer’s premises." },
+    fca: { name: "FCA – Free Carrier", text: "Offerer hands the material over loaded to the requester’s carrier at the named place." },
+    cpt: { name: "CPT – Carriage Paid To", text: "Offerer pays the carriage to the destination; the risk passes on handover to the first carrier." },
+    cip: { name: "CIP – Carriage and Insurance Paid To", text: "As CPT, and the offerer insures the cargo (all risks)." },
     dap: { name: "DAP – Delivered at Place", text: "Offerer delivers; requester unloads." },
     dpu: { name: "DPU – Delivered at Place Unloaded", text: "Offerer delivers and unloads." },
+    ddp: { name: "DDP – Delivered Duty Paid", text: "Offerer delivers and pays import clearance and duties; requester unloads." },
+    fas: { name: "FAS – Free Alongside Ship", text: "Offerer places the material alongside the vessel at the port of shipment." },
+    fob: { name: "FOB – Free On Board", text: "Offerer loads the material on board the vessel at the port of shipment." },
+    cfr: { name: "CFR – Cost and Freight", text: "Offerer pays the freight to the port of destination; the risk passes on board." },
+    cif: { name: "CIF – Cost, Insurance and Freight", text: "As CFR, and the offerer insures the cargo (minimum cover)." },
     custom: { name: "Custom collection or recovery arrangement", text: "Agreed individually. Not an Incoterm." },
   },
+  termGroup: { any_mode: "Any mode of transport", sea: "Sea and inland waterway only" },
+  placeKind: { delivery_place: "Place of delivery", destination: "Place of destination", port_of_shipment: "Port of shipment", port_of_destination: "Port of destination" },
+  riskPoint: {
+    made_available: "When made available at the offerer’s site",
+    handed_to_carrier: "On handover to the first carrier",
+    alongside_ship: "Alongside the vessel, port of shipment",
+    on_board: "On board the vessel, port of shipment",
+    at_destination: "At the destination, ready for unloading",
+    unloaded_at_destination: "At the destination, after unloading",
+  },
+  insurance: { none: "No duty – each side insures its own risk", icc_a: "Offerer: all risks (ICC A, 110\u00a0%)", icc_c: "Offerer: minimum cover (ICC C, 110\u00a0%)" },
   deliveryPricing: { quotation: "Quotation upon enquiry", negotiable: "Negotiable", included: "Included in the stated material price" },
   packaging: { big_bags: "Big bags", bales: "Bales", boxes: "Boxes", pallets: "Pallets", rolls: "Rolls", loose: "Loose", other: "Other" },
   loadingEquipment: { forklift: "Forklift available", ramp: "Loading ramp", crane: "Crane", none: "None" },
@@ -314,8 +337,7 @@ export const platformEn = {
     deliveryOptions: "Accepted delivery arrangements",
     deliveryHint: "Select all arrangements your company is willing to offer.",
     namedPlace: "Named place",
-    namedPlaceHint: "Incoterms 2020. Place where the material is handed over.",
-    namedPlaceDelivery: "Delivery area or place",
+    namedPlaceHint: "Incoterms® 2020. The place the rule names – see the label above.",
     customNote: "Describe the proposed arrangement",
     deliveryPricing: "Delivery pricing",
     maxDistance: "Maximum delivery distance",
@@ -445,13 +467,17 @@ export const platformEn = {
     loading: "Loading",
     transport: "Transport",
     unloading: "Unloading",
+    riskPasses: "Risk passes",
+    carriagePaid: "Main carriage paid by",
+    insurance: "Cargo insurance",
+    customs: "Export · import clearance",
     place: "Named place",
     price: "Price",
     offerer: "Offerer",
     requester: "Requester",
     byArrangement: "By arrangement",
     responsibility: "Logistics responsibility (overview)",
-    responsibilityNote: "Plain-language responsibilities per arrangement (Incoterms 2020). Not a legal assessment.",
+    responsibilityNote: "Plain-language summary per arrangement (Incoterms® 2020). Not a legal assessment.",
     notIncoterm: "Individual arrangement, not an Incoterm",
     specs: "Material specifications",
     category: "Material category",
@@ -874,11 +900,29 @@ const labelsDe: Labels = {
   vatBasis: { net: "netto", gross: "brutto", unspecified: "ohne Angabe zur Umsatzsteuer" },
   deliveryTerm: {
     exw: { name: "EXW – Ab Werk", text: "Der Abnehmer holt ab und lädt selbst." },
-    fca: { name: "FCA – Frei Frachtführer", text: "Der Anbieter belädt das Fahrzeug des Abnehmers am eigenen Standort." },
+    fca: { name: "FCA – Frei Frachtführer", text: "Der Anbieter übergibt das Material verladen an den Frachtführer des Abnehmers am benannten Ort." },
+    cpt: { name: "CPT – Frachtfrei", text: "Der Anbieter zahlt die Fracht bis zum Bestimmungsort; die Gefahr geht bei Übergabe an den ersten Frachtführer über." },
+    cip: { name: "CIP – Frachtfrei versichert", text: "Wie CPT, zusätzlich versichert der Anbieter die Ware (volle Deckung)." },
     dap: { name: "DAP – Geliefert benannter Ort", text: "Der Anbieter liefert, der Abnehmer entlädt." },
     dpu: { name: "DPU – Geliefert benannter Ort entladen", text: "Der Anbieter liefert und entlädt." },
+    ddp: { name: "DDP – Geliefert verzollt", text: "Der Anbieter liefert und trägt Einfuhrverzollung und Abgaben; der Abnehmer entlädt." },
+    fas: { name: "FAS – Frei Längsseite Schiff", text: "Der Anbieter stellt das Material längsseits des Schiffs im Verschiffungshafen bereit." },
+    fob: { name: "FOB – Frei an Bord", text: "Der Anbieter verlädt das Material an Bord des Schiffs im Verschiffungshafen." },
+    cfr: { name: "CFR – Kosten und Fracht", text: "Der Anbieter zahlt die Fracht bis zum Bestimmungshafen; die Gefahr geht an Bord über." },
+    cif: { name: "CIF – Kosten, Versicherung und Fracht", text: "Wie CFR, zusätzlich versichert der Anbieter die Ware (Mindestdeckung)." },
     custom: { name: "Individuelle Abholung oder Verwertung", text: "Wird einzeln vereinbart. Kein Incoterm." },
   },
+  termGroup: { any_mode: "Für alle Transportarten", sea: "Nur See- und Binnenschiffstransport" },
+  placeKind: { delivery_place: "Lieferort", destination: "Bestimmungsort", port_of_shipment: "Verschiffungshafen", port_of_destination: "Bestimmungshafen" },
+  riskPoint: {
+    made_available: "Bei Bereitstellung beim Anbieter",
+    handed_to_carrier: "Bei Übergabe an den ersten Frachtführer",
+    alongside_ship: "Längsseits des Schiffs, Verschiffungshafen",
+    on_board: "An Bord des Schiffs, Verschiffungshafen",
+    at_destination: "Am Bestimmungsort, entladebereit",
+    unloaded_at_destination: "Am Bestimmungsort, nach dem Entladen",
+  },
+  insurance: { none: "Keine Pflicht – jede Seite versichert ihr Risiko", icc_a: "Anbieter: volle Deckung (ICC A, 110\u00a0%)", icc_c: "Anbieter: Mindestdeckung (ICC C, 110\u00a0%)" },
   deliveryPricing: { quotation: "Angebot auf Anfrage", negotiable: "Verhandelbar", included: "Im genannten Materialpreis enthalten" },
   packaging: { big_bags: "Big Bags", bales: "Ballen", boxes: "Kisten", pallets: "Paletten", rolls: "Rollen", loose: "Lose", other: "Andere" },
   loadingEquipment: { forklift: "Gabelstapler vorhanden", ramp: "Laderampe", crane: "Kran", none: "Keine" },
@@ -1127,8 +1171,7 @@ export const platformDe: PlatformMessages = {
     deliveryOptions: "Akzeptierte Liefervereinbarungen",
     deliveryHint: "Wählen Sie alle Vereinbarungen, die Ihr Unternehmen anbietet.",
     namedPlace: "Benannter Ort",
-    namedPlaceHint: "Incoterms 2020. Ort, an dem das Material übergeben wird.",
-    namedPlaceDelivery: "Liefergebiet oder Ort",
+    namedPlaceHint: "Incoterms® 2020. Der Ort, den die Regel benennt – siehe Bezeichnung oben.",
     customNote: "Vorgeschlagene Vereinbarung beschreiben",
     deliveryPricing: "Preis der Lieferung",
     maxDistance: "Maximale Lieferentfernung",
@@ -1258,13 +1301,17 @@ export const platformDe: PlatformMessages = {
     loading: "Beladen",
     transport: "Transport",
     unloading: "Entladen",
+    riskPasses: "Gefahrübergang",
+    carriagePaid: "Hauptfracht zahlt",
+    insurance: "Transportversicherung",
+    customs: "Ausfuhr- · Einfuhrverzollung",
     place: "Benannter Ort",
     price: "Preis",
     offerer: "Anbieter",
     requester: "Abnehmer",
     byArrangement: "Nach Absprache",
     responsibility: "Verantwortung in der Logistik (Überblick)",
-    responsibilityNote: "Zuständigkeiten je Vereinbarung in einfacher Sprache (Incoterms 2020). Keine rechtliche Bewertung.",
+    responsibilityNote: "Zusammenfassung je Vereinbarung in einfacher Sprache (Incoterms® 2020). Keine rechtliche Bewertung.",
     notIncoterm: "Individuelle Vereinbarung, kein Incoterm",
     specs: "Materialspezifikation",
     category: "Materialkategorie",

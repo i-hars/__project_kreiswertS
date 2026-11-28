@@ -111,9 +111,11 @@ async function main() {
   const catalogue = (await guest.get("/api/catalogue")).json;
   const plastics = catalogue.categories.find((category) => category.key === "plastics");
   const metals = catalogue.categories.find((category) => category.key === "metals");
+  const glass = catalogue.categories.find((category) => category.key === "glass");
   const typeId = (key, category = plastics) => catalogue.types.find((type) => type.categoryId === category.id && type.key === key).id;
   const formId = (key, category = plastics) => catalogue.forms.find((form) => form.categoryId === category.id && form.key === key).id;
-  check("catalogue: plastics enabled, metals configured but disabled (X-06)", plastics.enabled === true && metals.enabled === false);
+  const enabledKeys = catalogue.categories.filter((category) => category.enabled).map((category) => category.key).sort().join();
+  check("catalogue: plastics, metals, paper and wood enabled, glass configured but disabled (X-06)", enabledKeys === "metals,paper,plastics,wood" && glass.enabled === false, enabledKeys);
   check("catalogue: metals has its own attributes without a new table (AT-L1-006)", catalogue.attributes.some((a) => a.categoryId === metals.id && a.key === "alloy"));
 
   section("Guests (NT-L1-002, AT-L1-020)");
@@ -127,7 +129,7 @@ async function main() {
   const leaked = privateMarkers.filter((marker) => publicText.toLowerCase().includes(marker.toLowerCase()));
   check("public map contains no contact, address, quantity, price or site coordinates (NT-L1-020)", leaked.length === 0, `found: ${leaked.join(", ")}`);
   check("public pathways are all labelled simulated (AT-L1-020)", publicMap.json.pathways.length === 5 && publicMap.json.pathways.every((p) => p.simulated === true));
-  check("review: categories are published for the region as a whole, never per park or site", publicMap.json.categories.map((c) => c.key).join() === "plastics" && publicMap.json.parks.every((park) => !("categories" in park)));
+  check("review: categories are published for the region as a whole, never per park or site", publicMap.json.categories.map((c) => c.key).sort().join() === "metals,paper,plastics,wood" && publicMap.json.parks.every((park) => !("categories" in park)));
 
   section("Logins");
   const b = await login("site_b");
@@ -308,7 +310,7 @@ async function main() {
   check("B's offer is untouched", (await b.get(`/api/my/offers/${offerB}`)).json.input.quantity === 350);
   check("My offers lists only the own site's records", (await a.get("/api/my/offers")).json.offers.every((offer) => offer.site.name === "Werk A"));
   check("a member cannot verify a site (AT-L1-003)", (await a.post("/api/admin/sites/1/verification", { status: "verified" })).status === 403 && (await a.get("/api/admin/sites")).status === 403);
-  check("a member cannot switch a category", (await a.post(`/api/admin/categories/${metals.id}`, { enabled: true })).status === 403);
+  check("a member cannot switch a category", (await a.post(`/api/admin/categories/${glass.id}`, { enabled: true })).status === 403);
   check("the profile update cannot change the verification status", (await a.put("/api/my/site", { description: "Neu", contactName: "Kontakt Werk A", contactEmail: "site-a@kreiswerts.example", contactPhone: null, capabilities: ["cutting"], contactVisible: false, publicListed: true, verificationStatus: "declined", streetAddress: "Hack 1" })).status === 200 && (await a.get("/api/my/site")).json.verificationStatus === "verified" && (await a.get("/api/my/site")).json.streetAddress === "Musterstraße 1");
   const hiddenContact = (await b.get("/api/sites/" + (await a.get("/api/my/site")).json.id)).json.site;
   check("a site that hides its contact shares none with other members (NT-L1-018)", hiddenContact.contact === null && !JSON.stringify(hiddenContact).includes("Musterstraße"));
@@ -362,6 +364,13 @@ async function main() {
   check("… until it is verified again", (await admin.post(`/api/admin/sites/${siteE.id}/verification`, { status: "verified", note: "Fiktiver Standort, im Test geprüft." })).status === 200 && (await a.get(`/api/offers/${draftE}`)).status === 200);
   check("the administrator cannot create or publish offers", (await admin.post("/api/my/offers", hdpeOffcuts)).status === 403);
   check("the administrator can read listings but not enquire", (await admin.get("/api/offers")).status === 200 && (await admin.post(`/api/offers/${offerB}/enquiries`, { topic: "other", message: "Anfrage der Administration." })).status === 403);
+  // Review 2026-11-28: all eleven Incoterms 2020 rules or none – each is stored with its version for later editions.
+  const allTerms = ["exw", "fca", "cpt", "cip", "dap", "dpu", "ddp", "fas", "fob", "cfr", "cif"];
+  const everyTerm = (await b.post("/api/my/offers", { ...regrind, deliveryOptions: [...allTerms].reverse().map((term) => ({ term, namedPlace: `Ort ${term.toUpperCase()}` })), deliveryPricing: "quotation" })).json;
+  const storedTerms = (await b.get(`/api/my/offers/${everyTerm.id}`)).json.input?.deliveryOptions ?? [];
+  const versions = (await db.query("select distinct incoterms_version as v from offer_delivery_options where offer_id = $1", [everyTerm.id])).rows.map((row) => row.v);
+  check("all eleven Incoterms 2020 rules are stored in ICC order, each with its version", storedTerms.map((option) => option.term).join() === allTerms.join() && storedTerms.every((option) => option.namedPlace === `Ort ${option.term.toUpperCase()}`) && versions.join() === "2020", JSON.stringify([storedTerms.map((option) => option.term), versions]));
+  check("… an unknown rule is refused, and the draft goes again", (await b.post("/api/my/offers", { ...regrind, deliveryOptions: [{ term: "dat", namedPlace: "Ort" }] })).status === 400 && (await b.delete(`/api/my/offers/${everyTerm.id}`)).status === 200);
   const off = await admin.post(`/api/admin/categories/${plastics.id}`, { enabled: false });
   const blocked = (await b.post("/api/my/offers", regrind)).json.id;
   check("a disabled category cannot be published (NT-L1-006)", off.status === 200 && (await b.post(`/api/my/offers/${blocked}/publish`, {})).json.fields?.some((f) => f.code === "CATEGORY_DISABLED"));

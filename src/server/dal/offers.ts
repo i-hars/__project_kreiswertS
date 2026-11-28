@@ -137,7 +137,7 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
       deliveryOptions: options
         .filter((option) => option.offerId === offer.id)
         .map(({ term, namedPlace, incotermsVersion, customNote }) => ({ term: term as DeliveryTerm, namedPlace, incotermsVersion, customNote }))
-        // fixed order EXW, FCA, DAP, DPU, custom – the same everywhere
+        // fixed ICC order (EXW … CIF), custom last – the same everywhere
         .sort((a, b) => DELIVERY_TERMS.indexOf(a.term) - DELIVERY_TERMS.indexOf(b.term)),
       attributes,
     };

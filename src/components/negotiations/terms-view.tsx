@@ -3,6 +3,7 @@
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import type { TermKey } from "@/server/domain/negotiation";
+import { TERM_RULES, type Party } from "@/server/domain/delivery";
 import type { TermsView } from "@/server/dal/negotiations";
 import { Badge, Facts } from "@/components/ui/elements";
 import type { Formatters } from "@/components/offers/format";
@@ -11,6 +12,8 @@ type Props = { terms: TermsView; changed?: TermKey[]; t: PlatformMessages; local
 
 export function TermsFacts({ terms, changed = [], t, locale, format }: Props) {
   const l = t.tradeLabels;
+  const rules = TERM_RULES[terms.deliveryTerm];
+  const party = (value: Party | null) => (value === "offerer" ? t.detail.offerer : value === "requester" ? t.detail.requester : t.detail.byArrangement);
   const money = new Intl.NumberFormat(locale, { style: "currency", currency: "EUR" });
   const label = (text: string, keys: TermKey[]) =>
     keys.some((key) => changed.includes(key)) ? (
@@ -52,7 +55,19 @@ export function TermsFacts({ terms, changed = [], t, locale, format }: Props) {
       value: t.labels.deliveryTerm[terms.deliveryTerm].name,
       note: terms.incotermsVersion ? `Incoterms® ${terms.incotermsVersion}` : t.labels.deliveryTerm[terms.deliveryTerm].text,
     },
-    { label: label(l.term.namedPlace, ["namedPlace"]), key: "place", value: terms.namedPlace },
+    { label: label(l.term.namedPlace, ["namedPlace"]), key: "place", value: terms.namedPlace, note: rules.place ? t.labels.placeKind[rules.place] : undefined },
+    // What the chosen rule implies (Incoterms 2020) – derived from the term, so it changes with it.
+    ...(rules.risk
+      ? [
+          { label: label(t.detail.riskPasses, ["deliveryTerm"]), key: "risk", value: t.labels.riskPoint[rules.risk] },
+          {
+            label: label(`${t.detail.insurance} · ${t.detail.customs}`, ["deliveryTerm"]),
+            key: "insurance",
+            value: rules.insurance ? t.labels.insurance[rules.insurance] : t.common.notStated,
+            note: `${party(rules.exportClearance)} · ${party(rules.importClearance)}`,
+          },
+        ]
+      : []),
     { label: label(l.term.transportOrganiser, ["transportOrganiser"]), key: "transport", value: l.transportOrganiser[terms.transportOrganiser] },
     { label: label(l.term.freightAmount, ["freightAmount", "freightCostStatus", "freightPayer", "offererSharePercent"]), key: "freight", value: freight },
     { label: label(t.trade.deliveryWindow, ["deliveryFrom", "deliveryUntil"]), key: "window", value: window },

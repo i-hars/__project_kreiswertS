@@ -23,10 +23,15 @@ export type VatBasis = (typeof VAT_BASES)[number];
 export const PAYERS = ["requester", "offerer"] as const;
 export type Payer = (typeof PAYERS)[number];
 
-export const DELIVERY_TERMS = ["exw", "fca", "dap", "dpu", "custom"] as const;
+/**
+ * All eleven Incoterms® 2020 rules in the ICC order – first the seven for any mode of transport, then the four for sea and
+ * inland waterway only – plus a custom arrangement (never labelled as an Incoterm). Either all eleven or none: the rules
+ * differ in risk transfer, costs and insurance, so a partial list would hide terms a business may need (review 2026-11-28).
+ */
+export const DELIVERY_TERMS = ["exw", "fca", "cpt", "cip", "dap", "dpu", "ddp", "fas", "fob", "cfr", "cif", "custom"] as const;
 export type DeliveryTerm = (typeof DELIVERY_TERMS)[number];
 
-/** How delivery by the offerer is priced (only relevant with DAP or DPU). */
+/** How delivery by the offerer is priced (only relevant with a term where the offerer carries: C and D terms). */
 export const DELIVERY_PRICING = ["quotation", "negotiable", "included"] as const;
 export type DeliveryPricing = (typeof DELIVERY_PRICING)[number];
 

@@ -9,7 +9,7 @@ import type { PlatformMessages } from "@/i18n/platform";
 import { incompatibleKeys, type AttributeValues } from "@/server/domain/attributes";
 import { nameOf, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
 import { applicableAttributes } from "@/server/domain/attributes";
-import { deliveryMode } from "@/server/domain/delivery";
+import { TERM_RULES, deliveryMode, termsOfGroup } from "@/server/domain/delivery";
 import {
   COMPARATORS,
   DELIVERY_PRICING,
@@ -130,6 +130,33 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   const definitions = attributesOf(state, catalogue);
   const units = catalogue.units.filter((unit) => category?.unitKeys.includes(unit.key));
   const priceRule = state.priceMode ? amountRule(state.priceMode as PriceMode) : "none";
+  /** One accepted arrangement: checkbox plus the named place (formal term) or the description (custom). */
+  const deliveryChoice = (term: DeliveryTerm) => {
+    const entry = state.delivery[term];
+    const placeField = `deliveryOptions.${term}.namedPlace`;
+    return (
+      <div key={term} className="grid gap-2 border-b border-line py-2 last:border-b-0">
+        <Choice id={`delivery-${term}`} checked={entry.on} onChange={(event) => toggleDelivery(term, event.target.checked)} label={t.labels.deliveryTerm[term].name} hint={t.labels.deliveryTerm[term].text} />
+        {entry.on && term !== "custom" && (
+          <Field
+            id={`place-${term}`}
+            label={t.labels.placeKind[TERM_RULES[term].place ?? "delivery_place"]}
+            required
+            hint={f.namedPlaceHint}
+            error={error(placeField)}
+            className="ml-8"
+          >
+            <TextInput id={`place-${term}`} value={entry.namedPlace} onChange={(event) => setDelivery(term, { namedPlace: event.target.value })} maxLength={200} autoComplete="off" hasHint error={errors[placeField]} />
+          </Field>
+        )}
+        {entry.on && term === "custom" && (
+          <Field id="custom-note" label={f.customNote} required error={error("deliveryOptions.custom.customNote")} className="ml-8">
+            <TextArea id="custom-note" value={entry.customNote} onChange={(event) => setDelivery(term, { customNote: event.target.value })} maxLength={500} rows={3} autoComplete="off" error={errors["deliveryOptions.custom.customNote"]} />
+          </Field>
+        )}
+      </div>
+    );
+  };
   const delivers = DELIVERY_TERMS.some((term) => state.delivery[term].on && deliveryMode(term) === "delivered");
 
   function changeCategory(value: string) {
@@ -466,32 +493,13 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
           f.delivery,
           <>
             <FieldGroup legend={`${f.deliveryOptions} *`} hint={f.deliveryHint} error={error("deliveryOptions")}>
-              {DELIVERY_TERMS.map((term) => {
-                const entry = state.delivery[term];
-                const placeField = `deliveryOptions.${term}.namedPlace`;
-                return (
-                  <div key={term} className="grid gap-2 border-b border-line py-2 last:border-b-0">
-                    <Choice id={`delivery-${term}`} checked={entry.on} onChange={(event) => toggleDelivery(term, event.target.checked)} label={t.labels.deliveryTerm[term].name} hint={t.labels.deliveryTerm[term].text} />
-                    {entry.on && term !== "custom" && (
-                      <Field
-                        id={`place-${term}`}
-                        label={deliveryMode(term) === "delivered" ? f.namedPlaceDelivery : f.namedPlace}
-                        required
-                        hint={f.namedPlaceHint}
-                        error={error(placeField)}
-                        className="ml-8"
-                      >
-                        <TextInput id={`place-${term}`} value={entry.namedPlace} onChange={(event) => setDelivery(term, { namedPlace: event.target.value })} maxLength={200} autoComplete="off" hasHint error={errors[placeField]} />
-                      </Field>
-                    )}
-                    {entry.on && term === "custom" && (
-                      <Field id="custom-note" label={f.customNote} required error={error("deliveryOptions.custom.customNote")} className="ml-8">
-                        <TextArea id="custom-note" value={entry.customNote} onChange={(event) => setDelivery(term, { customNote: event.target.value })} maxLength={500} rows={3} autoComplete="off" error={errors["deliveryOptions.custom.customNote"]} />
-                      </Field>
-                    )}
-                  </div>
-                );
-              })}
+              {(["any_mode", "sea"] as const).map((group) => (
+                <div key={group} className="grid border-b border-line pb-2 last:border-b-0">
+                  <h3 className="pt-3 pb-1 text-[17px] leading-tight font-semibold">{t.labels.termGroup[group]}</h3>
+                  {termsOfGroup(group).map(deliveryChoice)}
+                </div>
+              ))}
+              {deliveryChoice("custom")}
             </FieldGroup>
             <div className="grid gap-5 sm:grid-cols-2">
               {delivers && (

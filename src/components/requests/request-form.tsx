@@ -8,7 +8,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
-import { DELIVERY_TERMS, FREQUENCIES, MAX_VALIDITY_DAYS, ORIGINS, RECURRENCE_PERIODS } from "@/server/domain/listing";
+import { FREQUENCIES, MAX_VALIDITY_DAYS, ORIGINS, RECURRENCE_PERIODS } from "@/server/domain/listing";
+import { termsOfGroup } from "@/server/domain/delivery";
 import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { RequestInput } from "@/server/validation/requests";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
@@ -348,18 +349,23 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
               </Field>
             </div>
             <FieldGroup legend={f.deliveryTerms} hint={f.deliveryHint}>
-              <div className="grid gap-x-6 sm:grid-cols-2">
-                {DELIVERY_TERMS.map((term) => (
-                  <Choice
-                    key={term}
-                    id={`delivery-${term}`}
-                    checked={state.deliveryTerms.includes(term)}
-                    onChange={(event) => set("deliveryTerms", toggle(state.deliveryTerms, term, event.target.checked))}
-                    label={t.labels.deliveryTerm[term].name}
-                    hint={t.labels.deliveryTerm[term].text}
-                  />
-                ))}
-              </div>
+              {([["any_mode", termsOfGroup("any_mode")], ["sea", termsOfGroup("sea")], [null, ["custom"]]] as const).map(([termGroup, terms]) => (
+                <div key={termGroup ?? "custom"} className="grid">
+                  {termGroup && <h3 className="pt-3 pb-1 text-[17px] leading-tight font-semibold">{t.labels.termGroup[termGroup]}</h3>}
+                  <div className="grid gap-x-6 sm:grid-cols-2">
+                    {terms.map((term) => (
+                      <Choice
+                        key={term}
+                        id={`delivery-${term}`}
+                        checked={state.deliveryTerms.includes(term)}
+                        onChange={(event) => set("deliveryTerms", toggle(state.deliveryTerms, term, event.target.checked))}
+                        label={t.labels.deliveryTerm[term].name}
+                        hint={t.labels.deliveryTerm[term].text}
+                      />
+                    ))}
+                  </div>
+                </div>
+              ))}
             </FieldGroup>
           </>,
         )}
