@@ -608,7 +608,7 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.6 Inter,ui-s
 header.hero{display:grid;gap:16px;margin-bottom:48px}
 .eyebrow{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
 h1{font-size:44px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
-.lead{font-size:19px;line-height:1.55;max-inline-size:68ch;margin:0;text-wrap:pretty}
+.lead{font-size:19px;line-height:1.55;max-inline-size:58ch;margin:0;text-wrap:pretty}
 h2{display:flex;align-items:center;gap:12px;font-size:28px;line-height:1.2;margin:0 0 8px;font-weight:700;text-wrap:balance}
 h2 .num{font:600 15px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted);margin-right:12px}
 h3{font-size:20px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
@@ -662,7 +662,7 @@ td.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;white-spa
 .two h3{margin-bottom:12px}
 .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;counter-reset:s}
 .steps li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;counter-increment:s;display:grid;gap:8px;align-content:start}
-.steps li::before{content:counter(s);font:700 15px/1 ui-monospace,monospace;inline-size:30px;block-size:30px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--on-brand)}
+.steps li::before{content:counter(s);font:700 15px/1 ui-monospace,monospace;inline-size:30px;block-size:30px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--canvas)}
 .steps b{font-size:17px}
 .steps p{margin:0;font-size:15px}
 .cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.card.os{margin-top:16px;display:grid;gap:12px}.card.os>p{margin:0;max-inline-size:80ch}.osgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.osb{min-width:0;display:grid;gap:8px;align-content:start}.osh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}.osh b{font-size:17px}.osh span{font-size:14px;color:var(--muted)}.ossteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}.ossteps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.ossteps li>*:not(.n){grid-column:2}.ossteps .n{grid-row:1;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;font:700 13px/1 ui-monospace,monospace}.ossteps b{font-size:15px;line-height:24px}.ossteps .note{margin:0;font-size:14px}.ossteps .box{background:var(--code);border-radius:6px;padding:8px 10px;display:grid;gap:6px}.ossteps .box code{display:block;background:none;padding:0 0 0 16px;text-indent:-16px;border-radius:0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:none}
@@ -1035,7 +1035,7 @@ COMPONENTS = [
       "Unknown keys are dropped: a request cannot set owner, status, role or verification."]),
     ("c-dal", "Data Access Layer", "station 4 · may they?",
      "The only way to the data. Every function starts with the access rule and returns exactly the fields that viewer may see.",
-     ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/assessments.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts"],
+     ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts"],
      [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "Access rules as functions; a refusal becomes 401, 403 or 404"),
       ("searchOffers(viewer, query)", "Local park or radius with the same filters; only active offers of verified sites"),
       ("createOffer · updateOffer · publishOffer · closeOffer", "Owner from the session; ownership in every write; revision check"),
@@ -1066,7 +1066,7 @@ COMPONENTS = [
      "Drizzle builds typed, parameterised SQL – no SQL injection. PostgreSQL 17 stores the data.",
      ["src/server/db/client.ts", "src/server/db/schema.ts", "src/server/db/auth-schema.ts", "drizzle.config.ts"],
      [("db", "Drizzle client over a <code>pg</code> pool (max 10 connections, one pool per process)"),
-      ("schema.ts", "33 tables: companies, sites, parks, material catalogue, offers with parts and history, enquiries, requests with parts, history and responses, negotiations with revisions, exchanges with history, private assessments, emission factors, contracts and simulated payments with their audit trails, chain consents"),
+      ("schema.ts", "35 tables: companies, sites, parks, material catalogue, offers with parts and history, enquiries, requests with parts, history and responses, negotiations with revisions, exchanges with history, private assessments, emission factors, contracts and simulated payments with their audit trails, chain consents, saved searches and notifications"),
       ("auth-schema.ts", "auth_users, auth_sessions, auth_accounts, auth_verifications"),
       ("db:push · db:seed · db:studio", "Write schema to the DB · seed reference and demo data · browse the data")],
      ["CHECK rules enforce the value lists, positive quantities and that a published offer is complete.",
@@ -1302,6 +1302,10 @@ def page():
         ("getNegotiationStart · startNegotiation · listNegotiations · getNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Who negotiates with whom (from offer and request ownership), the first proposal, the own negotiations, one negotiation with every revision", "/negotiations, match and response pages"),
         ("counterPropose · acceptProposal · endNegotiation", '<span class="chip c-dal">server/dal/negotiations.ts</span>', "Every change under a row lock with revision check: counter, accept, decline, withdraw", "/negotiations/[id]"),
         ("planExchange · listExchanges · getExchange · updateExchange · completeExchange · cancelExchange", '<span class="chip c-dal">server/dal/exchanges.ts</span>', "Exchange of an agreed negotiation, its plan, receipt and quality (receiving site only), cancellation", "/exchanges, /negotiations/[id], dashboard"),
+        ("getMatchAssessments · getNegotiationFeasibility · saveAssessment · approveAssessment · getImpactOverview", '<span class="chip c-dal">server/dal/assessments.ts</span>', "Private feasibility and environmental assessments per site, approval and circularity overview", "/matches/[requestId]/[offerId], /negotiations/[id], /impact"),
+        ("createContract · getContract · signContract · voidContract", '<span class="chip c-dal">server/dal/contracts.ts</span>', "Frozen snapshot with SHA-256 fingerprint, signatures of both sites, derived execution", "/contracts/[id], /negotiations/[id]"),
+        ("getExchangePayment · createPayment · handleProviderEvent · capturePayment · cancelPayment · refundPayment", '<span class="chip c-dal">server/dal/payments.ts</span>', "Simulated payment under the signed contract, signed provider confirmation, idempotent steps", "/exchanges/[id], /api/payments/webhook"),
+        ("getChainView · setChainConsent · listChainBenefits", '<span class="chip c-dal">server/dal/chain.ts</span>', "Release of the own comparison and combined chain benefit once both sites released", "/negotiations/[id], /impact"),
         ("getCatalogue · listParks", '<span class="chip c-dal">server/dal/catalogue.ts</span>', "Material categories, types, forms, units, attribute definitions, parks", "forms, filters, reference data"),
         ("offerProblems(offer, catalogue, mode, today)", '<span class="chip c-rule">server/domain/publish.ts</span>', "Problems per field: draft rules or everything needed to publish", "server + offer form"),
         ("requestProblems(request, catalogue, mode, today)", '<span class="chip c-rule">server/domain/request-rules.ts</span>', "Problems per field of a request: draft rules or everything needed to publish", "server + request form"),
@@ -1339,9 +1343,9 @@ def page():
              '<button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span>Light</button>'
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
-    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-11-27</p>'
+    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-11-28</p>'
              '<h1>How the platform works – and how to build on it</h1>'
-             '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests and explained matching (Level 2, part 1), negotiations and exchanges (Level 2, part 2). Every request walks '
+             '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
              'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
              'the API, the server functions, the database and the tools – everything you need to add a page or a feature.</p>'
              '<p class="lead">Try it: <a href="https://lu4k87.github.io/web_kreiswerts/app/">live demo</a> – the unchanged app runs '
@@ -1388,7 +1392,7 @@ def page():
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
     H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-11-27. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+             '<code>docs/FRONTEND.md</code> and the code as of 2026-11-28. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
@@ -1524,11 +1528,11 @@ def page():
              'Login only works on <code>http://localhost:3000</code> (Better Auth checks <code>BETTER_AUTH_URL</code>).</p></div>')
     H.append('<div class="cmds" style="margin-top:16px">'
              '<div class="card"><h3>Every day</h3>' + code(
-                 "npm run dev               # http://localhost:3000\n# health check:\n# /api/health → {\"ok\":true,\"db\":\"up\"}") + '</div>'
+                 "npm run dev  # http://localhost:3000\n# health check:\n# /api/health → {\"ok\":true,\"db\":\"up\"}") + '</div>'
              '<div class="card"><h3>Database</h3>' + code(
-                 "npm run db:push           # write the schema\nnpm run db:seed           # reference data\nnpm run db:seed -- --demo # + fictional demo data\nnpm run db:studio         # browse the data") + '</div>'
+                 "# write the schema\nnpm run db:push\n# reference data (+ --demo for demo)\nnpm run db:seed -- --demo\n# browse the data\nnpm run db:studio") + '</div>'
              '<div class="card"><h3>Before every commit</h3>' + code(
-                 "npm run check             # TypeScript + Vitest\nnpm run build             # production build") + '</div>'
+                 "# TypeScript + Vitest\nnpm run check\n# production build\nnpm run build") + '</div>'
              '</div></section>')
 
     # 9 new feature
@@ -1541,7 +1545,7 @@ def page():
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-11-27. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-11-28. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'
@@ -1549,7 +1553,7 @@ def page():
              'b.forEach(function(x){x.addEventListener("click",function(){s(x.dataset.themeSet)})});'
              's(r.dataset.theme==="dark"?"dark":"light");'
              'document.querySelectorAll(".seg a[hreflang]").forEach(function(a){a.addEventListener("click",function(){'
-             'if(location.hash)a.href=a.getAttribute("href")+location.hash})})})();</script></body></html>')
+             'if(location.hash)a.href=a.getAttribute("href").split("#")[0]+location.hash})})})();</script></body></html>')
     return "".join(H)
 
 
