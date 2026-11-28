@@ -92,9 +92,10 @@ async function loadRequest(executor: Executor, requestId: number) {
   return row ?? null;
 }
 
-export async function siteNamesOf(ids: number[]): Promise<Map<number, SiteName>> {
+/** Site and company names for the given ids. Pass `tx` inside a transaction so it stays on the same connection. */
+export async function siteNamesOf(ids: number[], executor: Executor = db): Promise<Map<number, SiteName>> {
   if (ids.length === 0) return new Map();
-  const rows = await db
+  const rows = await executor
     .select({ id: sites.id, name: sites.name, companyName: companies.name })
     .from(sites)
     .innerJoin(companies, eq(sites.companyId, companies.id))

@@ -45,6 +45,15 @@ export async function createEnquiry(viewer: Viewer, offerId: number, input: Enqu
     // Lock the sending site's row: count and insert happen one request at a time per sender, so parallel
     // requests cannot all read "below the limit" before any of them has written.
     await tx.select({ id: sites.id }).from(sites).where(eq(sites.id, site.id)).for("no key update");
+    // Offer row shared-locked and checked again: a concurrent close waits for this insert (or this one sees it),
+    // so no enquiry lands on an offer that is no longer discoverable.
+    const [open] = await tx
+      .select({ id: offers.id })
+      .from(offers)
+      .innerJoin(sites, eq(offers.siteId, sites.id))
+      .where(and(eq(offers.id, offerId), eq(offers.status, "active"), gt(offers.expiresAt, new Date()), eq(sites.verificationStatus, "verified")))
+      .for("share", { of: offers });
+    if (!open) throw new AccessError("CONFLICT", { reason: "UNAVAILABLE" });
     const [sent] = await tx
       .select({
         total: sql<number>`count(*)::int`,

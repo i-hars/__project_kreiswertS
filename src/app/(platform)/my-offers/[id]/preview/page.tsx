@@ -57,7 +57,8 @@ export default async function PreviewOfferPage({ params }: Props) {
         intro={p.preview.intro}
         back={<BackLink href={ROUTES.myOffers}>{p.offerForm.backToMyOffers}</BackLink>}
         actions={
-          offer.status !== "closed" && (
+          offer.status !== "closed" &&
+          page.viewer.site.status !== "declined" && (
             <Link href={editOfferPath(offer.id)} className={buttonSecondary}>
               <PencilIcon size={18} />
               {p.preview.backToEdit}
@@ -76,7 +77,7 @@ export default async function PreviewOfferPage({ params }: Props) {
         <Notice tone="attention" title={p.preview.problemsTitle}>
           <ul className="mt-1 grid list-disc gap-0.5 pl-5">
             {problems.map((problem) => (
-              <li key={problem.field}>
+              <li key={`${problem.field}-${problem.code}`}>
                 <span className="font-semibold">{fieldName(problem.field)}:</span> {fieldErrorText(problem.code, p.errors)}
               </li>
             ))}

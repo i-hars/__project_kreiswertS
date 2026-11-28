@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparable, convertPrice, convertQuantity, toBaseQuantity, type Unit } from "./units";
+import { comparable, compareQuantityDesc, convertPrice, convertQuantity, toBaseQuantity, type Unit } from "./units";
 
 const kg: Unit = { key: "kg", dimension: "mass", toBase: 1 };
 const t: Unit = { key: "t", dimension: "mass", toBase: 1000 };
@@ -32,5 +32,37 @@ describe("price conversion (AT-L1-008)", () => {
 
   it("an item price is not converted to a mass price", () => {
     expect(convertPrice(5, item, kg)).toBeNull();
+  });
+});
+
+describe("compareQuantityDesc", () => {
+  const all = [kg, t, item, m3];
+
+  it("normalises mass units so tonnes sort above smaller kilogram batches", () => {
+    const entries = [
+      { quantity: 500, unitKey: "kg" },
+      { quantity: 5, unitKey: "t" },
+      { quantity: 1200, unitKey: "kg" },
+    ];
+    entries.sort((a, b) => compareQuantityDesc(a, b, all));
+    expect(entries).toEqual([
+      { quantity: 5, unitKey: "t" },
+      { quantity: 1200, unitKey: "kg" },
+      { quantity: 500, unitKey: "kg" },
+    ]);
+  });
+
+  it("places masses before other dimensions and missing quantities last", () => {
+    const entries = [
+      { quantity: null, unitKey: null },
+      { quantity: 9000, unitKey: "item" },
+      { quantity: 20, unitKey: "kg" },
+    ];
+    entries.sort((a, b) => compareQuantityDesc(a, b, all));
+    expect(entries).toEqual([
+      { quantity: 20, unitKey: "kg" },
+      { quantity: 9000, unitKey: "item" },
+      { quantity: null, unitKey: null },
+    ]);
   });
 });

@@ -79,7 +79,7 @@ export async function createContract(viewer: Viewer, negotiationId: number): Pro
     const [revision] = await tx.select().from(proposalRevisions).where(and(eq(proposalRevisions.negotiationId, negotiationId), eq(proposalRevisions.revision, negotiation.acceptedRevision!)));
     const [offer] = await tx.select({ title: offers.title }).from(offers).where(eq(offers.id, negotiation.offerId));
     const [request] = negotiation.requestId == null ? [] : await tx.select({ title: requests.title }).from(requests).where(eq(requests.id, negotiation.requestId));
-    const names = await siteNamesOf([negotiation.offererSiteId, negotiation.requesterSiteId]);
+    const names = await siteNamesOf([negotiation.offererSiteId, negotiation.requesterSiteId], tx);
     if (!revision || !offer) throw new AccessError("NOT_FOUND");
     const party = (siteId: number) => {
       const name = names.get(siteId)!;

@@ -174,11 +174,11 @@ export function RegisterForm({ t, locale }: { t: Messages["register"]; locale: L
           <input name="terms" type="checkbox" required className="mt-0.5 size-5 flex-none accent-brand" />
           <span>
             {t.termsBefore}
-            <Link href={`${ROUTES.help}#terms`} target="_blank" className="text-ink underline underline-offset-2">
+            <Link href={`${ROUTES.help}#terms`} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
               {t.terms}
             </Link>
             {t.termsAnd}
-            <Link href={`${ROUTES.help}#privacy`} target="_blank" className="text-ink underline underline-offset-2">
+            <Link href={`${ROUTES.help}#privacy`} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
               {t.privacy}
             </Link>
             {t.termsAfter}

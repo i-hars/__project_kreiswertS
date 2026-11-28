@@ -22,6 +22,26 @@ export function toBaseQuantity(quantity: number, unit: Unit): number {
   return round(quantity * unit.toBase);
 }
 
+/**
+ * Descending order by quantity: masses are normalised to kg (so 5 t sorts above 500 kg) and come before other
+ * dimensions; listings without a quantity stay last.
+ */
+export function compareQuantityDesc(
+  a: { quantity: number | null; unitKey: string | null },
+  b: { quantity: number | null; unitKey: string | null },
+  units: readonly Unit[],
+): number {
+  const rank = (entry: { quantity: number | null; unitKey: string | null }): [number, number] => {
+    if (entry.quantity == null) return [2, 0];
+    const unit = units.find((candidate) => candidate.key === entry.unitKey);
+    if (!unit) return [1, entry.quantity];
+    return [unit.dimension === "mass" ? 0 : 1, toBaseQuantity(entry.quantity, unit)];
+  };
+  const [groupA, amountA] = rank(a);
+  const [groupB, amountB] = rank(b);
+  return groupA - groupB || amountB - amountA;
+}
+
 /** Price per `to` unit from a price per `from` unit (€400/t → €0.40/kg); null across dimensions (per item → per kg). */
 export function convertPrice(amount: number, from: Unit, to: Unit): number | null {
   if (!comparable(from, to)) return null;

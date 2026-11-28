@@ -64,13 +64,14 @@ export default async function RequestPage({ params }: Props) {
 
   if (request.isOwner && viewer.role === "member") {
     const verified = viewer.site.status === "verified";
+    const mayEdit = viewer.site.status !== "declined";
     const [responses, problems] = await Promise.all([
       listResponses(viewer, request.id),
       request.status === "draft" ? getRequestPublishProblems(viewer, request.id) : Promise.resolve([]),
     ]);
     const actions: RequestActionKind[] =
       request.status === "draft"
-        ? [...(verified && problems.length === 0 ? (["publish"] as const) : []), "delete"]
+        ? [...(verified && problems.length === 0 ? (["publish"] as const) : []), ...(mayEdit ? (["delete"] as const) : [])]
         : request.status === "active"
           ? [...(verified ? (["renew"] as const) : []), "fulfilled", "withdrawn"]
           : request.status === "expired"

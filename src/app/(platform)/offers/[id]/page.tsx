@@ -63,7 +63,7 @@ export default async function OfferPage({ params }: Props) {
   const offerId = offer.id;
   const contact = offer.isOwner ? (
     <Notice title={offer.status === "draft" ? p.detail.ownDraft : p.detail.ownOffer}>
-      <Link href={offer.status === "closed" ? ROUTES.myOffers : editOfferPath(offer.id)} className="font-semibold underline underline-offset-4">
+      <Link href={offer.status === "closed" || (viewer.role === "member" && viewer.site.status === "declined") ? ROUTES.myOffers : editOfferPath(offer.id)} className="font-semibold underline underline-offset-4">
         {p.detail.manage}
       </Link>
     </Notice>

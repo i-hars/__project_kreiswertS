@@ -50,7 +50,7 @@ export async function readJson<T extends z.ZodType>(request: Request, schema: T,
   return parsed.data;
 }
 
-class PayloadTooLarge extends Error {}
+export class PayloadTooLarge extends Error {}
 
 /** Numeric id from a dynamic segment (`/api/offers/[id]`); anything else is answered like an unknown record. */
 export async function readId(params: Promise<Record<string, string>>, name = "id"): Promise<number> {

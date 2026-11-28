@@ -1,5 +1,5 @@
 // Station 2 – authentication: Better Auth (login via e-mail or username + password, session cookie).
-// Better Auth legt eigene Tabellen an (auth_*), siehe src/server/db/auth-schema.ts.
+// Better Auth keeps its own tables (auth_*), see src/server/db/auth-schema.ts.
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";

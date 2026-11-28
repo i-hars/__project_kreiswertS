@@ -38,6 +38,7 @@ import { DELIVERY_TERMS, type Comparator, type DeliveryTerm } from "../domain/li
 import { payerOf, storedAmount } from "../domain/price";
 import { offerProblems } from "../domain/publish";
 import { effectiveOfferStatus, expiryDate, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
+import { compareQuantityDesc } from "../domain/units";
 import type { OfferInput, OfferSearchQuery, OfferUpdate } from "../validation/offers";
 import { notifySavedSearches } from "./alerts";
 import { getCatalogue } from "./catalogue";
@@ -242,7 +243,8 @@ export async function searchOffers(viewer: Viewer, query: OfferSearchQuery): Pro
     // unknown distances last, in their original (newest first) order
     cards.sort((a, b) => (a.distanceKm ?? Infinity) - (b.distanceKm ?? Infinity));
   } else if (sort === "quantity") {
-    cards.sort((a, b) => (b.quantity ?? 0) - (a.quantity ?? 0));
+    const { units: catalogueUnits } = await getCatalogue();
+    cards.sort((a, b) => compareQuantityDesc(a, b, catalogueUnits));
   } else if (sort === "deadline") {
     // earliest collection deadline first (function no. 41); listings without one last, newest first among them
     cards.sort((a, b) => (a.collectionUntil ?? "9999-12-31").localeCompare(b.collectionUntil ?? "9999-12-31"));

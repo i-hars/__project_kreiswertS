@@ -2,6 +2,7 @@
 // mark (park sign, pathway letter or company monogram), title and place, then named sites as a list with their own
 // monograms, key figures as small tiles and the links as buttons. Built from DOM nodes – names from the database are
 // always set as textContent, never as HTML.
+import { DEMO } from "@/lib/demo";
 
 export type PopupLink = { href: string; label: string };
 export type PopupItem = { name: string; detail?: string; tag?: string };
@@ -157,7 +158,7 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
           index === 0 ? "bg-ink text-surface hover:bg-ink/85" : "border border-ink/25 hover:bg-ink/8"
         }`,
       );
-      anchor.href = link.href;
+      anchor.href = `${DEMO.basePath}${link.href}`;
       anchor.append(el("span", "", link.label), icon("arrow", 15, 2));
       anchor.addEventListener("click", (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; // new tab stays a normal link

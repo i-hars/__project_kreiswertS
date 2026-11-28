@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 // For every response (pages, API, static files).
 const securityHeaders = [
-  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, // nirgends einbettbar (Clickjacking)
+  { key: "Content-Security-Policy", value: "frame-ancestors 'none'" }, // never embeddable (clickjacking)
   { key: "X-Content-Type-Options", value: "nosniff" }, // browser does not guess the file type
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }, // other sites see only the origin, never the path
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }, // the app does not use them

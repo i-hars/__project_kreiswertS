@@ -110,7 +110,7 @@ export function DemoNotice({ locale, trigger = true }: { locale: Locale; trigger
           if (event.target === event.currentTarget && step !== "busy") event.currentTarget.close();
         }}
         // light-island (globals.css): the dialog stays light in the dark theme too
-        className="scroll-thin m-auto max-h-[calc(100dvh-2rem)] w-[min(42.5rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-left text-ink shadow-2xl backdrop:bg-black/50 light-island"
+        className="scroll-thin m-auto max-h-[calc(100dvh-2rem)] w-[min(42.5rem,calc(100%-2rem))] overflow-y-auto rounded-2xl border border-line bg-surface p-0 text-left text-ink shadow-2xl backdrop:bg-black/50 light-island"
       >
         <div className="grid gap-4 p-5 sm:p-7">
           {/* the dialog is the first thing a visitor sees: the language can be chosen right here */}

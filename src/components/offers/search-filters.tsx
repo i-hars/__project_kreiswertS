@@ -7,6 +7,7 @@ import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type Catalogue } from "@/server/domain/catalogue";
 import { FREQUENCIES, ORIGINS, RADIUS_STEPS_KM } from "@/server/domain/listing";
 import type { OfferSearchQuery } from "@/server/validation/offers";
+import { DEMO } from "@/lib/demo";
 import { buttonPrimary, linkClass } from "@/components/ui/elements";
 import { Choice, Field, Select, TextInput } from "@/components/ui/form";
 import { SearchIcon } from "@/components/ui/icons";
@@ -52,7 +53,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
     </div>
   );
   return (
-    <form method="get" action={action} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-label={s.filters}>
+    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-label={s.filters}>
       {group(
         "filter-scope",
         s.scope,

@@ -5,6 +5,7 @@ import { listParks } from "@/server/dal/catalogue";
 import { listSites } from "@/server/dal/sites";
 import { CAPABILITIES, INDUSTRIES, type Capability, type Industry } from "@/server/domain/listing";
 import { siteDirectoryQuery } from "@/server/validation/sites";
+import { DEMO } from "@/lib/demo";
 import { Badge, EmptyState, PageHeader, buttonPrimary, linkClass } from "@/components/ui/elements";
 import { Field, Select, TextInput } from "@/components/ui/form";
 import type { ReactNode } from "react";
@@ -38,7 +39,7 @@ export default async function CompaniesPage({ searchParams }: Props) {
   return (
     <>
       <PageHeader title={c.title} intro={c.intro} />
-      <form method="get" action={ROUTES.companies} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-end">
+      <form key={JSON.stringify(query)} method="get" action={`${DEMO.basePath}${ROUTES.companies}`} className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:grid-cols-2 sm:p-6 lg:grid-cols-[minmax(0,1.4fr)_repeat(3,minmax(0,1fr))_auto] lg:items-end">
         <Field id="q" label={c.searchLabel}>
           <TextInput id="q" name="q" type="search" defaultValue={query.q ?? ""} maxLength={100} autoComplete="off" />
         </Field>

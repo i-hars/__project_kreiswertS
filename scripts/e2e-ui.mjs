@@ -431,11 +431,11 @@ async function offerForm(browser) {
 }
 
 // ── Request list (like the offer list "Liste:B") ───────────────────────────────────────────────────────────────────
-/** Grid columns of every result row and the left edge of its facts. */
+/** Grid columns of every result row's content (beside the form photo) and the left edge of its facts. */
 const rows = (page) =>
   page.evaluate(() =>
     [...document.querySelectorAll("section[aria-labelledby=results] li > article")].map((article) => ({
-      columns: getComputedStyle(article).gridTemplateColumns.split(" ").length,
+      columns: getComputedStyle(article.querySelector(":scope > div")).gridTemplateColumns.split(" ").length,
       facts: Math.round(article.querySelector("dl").getBoundingClientRect().left),
     })),
   );
@@ -457,6 +457,11 @@ async function requestList(browser) {
   check("several requests listed", list.length >= 2, String(list.length));
   check("1440: every result is a row with three columns", list.every((row) => row.columns === 3), JSON.stringify(list));
   check("1440: the facts start at the same place in every row", new Set(list.map((row) => row.facts)).size === 1, list.map((row) => row.facts).join());
+  // soft navigation via Link ("widen") must sync the uncontrolled filter controls with the URL
+  await page.locator('a[href*="scope=radius"]').first().click();
+  await page.waitForURL(/scope=radius/, { timeout: 10_000 });
+  await page.waitForTimeout(200);
+  check("soft navigation syncs filter radio with URL scope", await page.locator("#scope-radius").isChecked());
   await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForTimeout(300);
   list = await rows(page);
@@ -467,7 +472,7 @@ async function requestList(browser) {
   // the row layout belongs to the list only: My requests keeps the cards
   const member = await context(browser);
   const mine = await open(member, "/my-requests", errors);
-  const own = await mine.locator("main article").evaluateAll((articles) => articles.map((article) => getComputedStyle(article).gridTemplateColumns.split(" ").length));
+  const own = await mine.locator("main article > div").evaluateAll((bodies) => bodies.map((body) => getComputedStyle(body).gridTemplateColumns.split(" ").length));
   check("My requests: still cards in one column", own.length > 0 && own.every((columns) => columns === 1), own.join());
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
   await member.close();

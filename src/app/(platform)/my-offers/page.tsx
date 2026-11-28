@@ -30,7 +30,7 @@ export default async function MyOffersPage() {
 
   const card = (offer: MyOffer) => {
     const actions: OfferActionKind[] =
-      offer.status === "draft" ? ["delete"] : offer.status === "active" ? ["close"] : offer.status === "expired" ? [...(verified ? (["renew"] as const) : []), "close"] : [];
+      offer.status === "draft" ? (mayEdit ? ["delete"] : []) : offer.status === "active" ? ["close"] : offer.status === "expired" ? [...(verified ? (["renew"] as const) : []), "close"] : [];
     const editable = mayEdit && offer.status !== "closed";
     return (
       <li key={offer.id}>

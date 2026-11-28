@@ -39,7 +39,9 @@ export default async function MyRequestsPage() {
   const card = (request: MyRequest) => {
     const actions: RequestActionKind[] =
       request.status === "draft"
-        ? ["delete"]
+        ? mayEdit
+          ? ["delete"]
+          : []
         : request.status === "active"
           ? ["fulfilled", "withdrawn"]
           : request.status === "expired"
