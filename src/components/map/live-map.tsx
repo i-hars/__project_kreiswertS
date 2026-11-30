@@ -278,7 +278,7 @@ const SITE_SPACING_PX = 44;
 /** Air around a fitted view; with the level bar on the map (from 768 px) more at the top, so no marker lies under it. */
 const viewPadding = (withBar: boolean) => (withBar && window.matchMedia("(min-width: 768px)").matches ? { top: 112, bottom: 48, left: 48, right: 48 } : 48);
 
-export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[420px] md:h-[520px]", overlay, interactive = false, region: regionProp = null }: Props) {
+export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[540px] md:h-[680px]", overlay, interactive = false, region: regionProp = null }: Props) {
   const region = interactive ? regionProp : null;
   const [level, setLevel] = useState<RegionLevel>("district");
   const router = useRouter();
