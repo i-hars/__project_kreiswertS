@@ -1,6 +1,6 @@
 # Project rules (kreiswertS)
 
-Adds to the shared rules of all projects (`~/.claude/CLAUDE.md` → `~/ai_dev_workflow_global/rules/RULES.md`, same section numbers); in case of conflict this file applies, security (§0) always comes first. Created on 2026-11-19 with `~/ai_dev_workflow_global/bin/projects.py new`.
+Adds to the shared rules of all projects (`~/.claude/CLAUDE.md` → `~/mk_dev/ai_dev_workflow_global/rules/RULES.md`, same section numbers); in case of conflict this file applies, security (§0) always comes first. Created on 2026-11-19 with `~/mk_dev/ai_dev_workflow_global/bin/projects.py new`.
 
 ## 0. Security
 - **Do not touch the user's working state:** running instance (`npm run dev`, port 3000), local DB `kreiswerts`, `.env` – test only with your own instance (different port, own DB, e.g. PGlite in the scratchpad).
@@ -38,7 +38,7 @@ Adds to the shared rules of all projects (`~/.claude/CLAUDE.md` → `~/ai_dev_wo
 - **Checks (Definition of Done):** `npm run check` (TypeScript + vitest) · `npm run build` · API/login/access changes additionally end-to-end against your own test DB (`DB_NAME=kreiswerts_e2e scripts/setup-postgres.sh`, then as in the header of `scripts/e2e-level1.mjs`: `drizzle-kit push --force`, `node scripts/seed.mjs --reset-demo`, `next start -p <own port>` with `BETTER_AUTH_URL` of that port, `node scripts/e2e-level1.mjs --base … --log …`) and stop the processes by PID afterwards. Every bug found becomes a check there or a unit test. Space out login tests: Better Auth allows 3 login/sign-up requests per 10 s (also under `next dev`), one shared counter per path for all clients; the window extends with every allowed request → pause 11 s after every 3 requests.
 - **Source files without invisible characters:** write a no-break space as `\u00a0` inside a string, never as the character itself (`python3 scripts/escape-invisible.py [--check]`).
 - **npm:** vitest stays on 4.x – vitest 5 breaks `npm install` with npm 10 (`edgesOut` error, peer of better-auth).
-- **Commit + push:** directly in this repository (`git@github.com:lu4k87/__project_kreiswertS.git`), skill `commit`; list of all projects: `~/ai_dev_workflow_global/config/projects.yaml`.
+- **Commit + push:** directly in this repository (`git@github.com:lu4k87/__project_kreiswertS.git`), skill `commit`; list of all projects: `~/mk_dev/ai_dev_workflow_global/config/projects.yaml`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

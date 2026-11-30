@@ -56,7 +56,7 @@ Beachten:
     = None setzen, dann layout_audit.py per runpy ausführen
   - Vorschau-Kopien nach dem Bauen: architecture.html als index.html
     + architecture.html und architecture.de.html nach
-    ~/ai_dev_workflow_global/__treasury__allprojects/kreiswertS/
+    ~/mk_dev/ai_dev_workflow_global/__treasury__allprojects/kreiswertS/
     vorschauen/2026-11-25-backend-architecture/ (Link Port 8085)
   - PNG: ganze englische Seite, hell (data-theme="light"), 1440 breit
   - Nicht anfassen: Dev-Server Port 3000, DB kreiswerts, fremde
