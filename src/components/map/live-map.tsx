@@ -690,13 +690,14 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           onClick={() => goTo(parent)}
           disabled={state !== "ready"}
           aria-label={`${t.ui.up} ${t.ui.places[parent]}`}
-          className={`${LEVEL_CARD} inline-flex min-h-11 items-center gap-1 px-3 text-[15px] font-semibold disabled:opacity-60`}
+          className={`${LEVEL_CARD} inline-flex min-h-9 items-center gap-1 px-3 text-[15px] font-semibold disabled:opacity-60`}
         >
           <span aria-hidden="true">‹</span>
           {t.ui.places[parent]}
         </button>
       )}
-      <div className={`${LEVEL_CARD} min-w-0 px-4 py-2`}>
+      {/* One line (user 2026-11-30): level name in front of the path instead of above it, less padding. */}
+      <div className={`${LEVEL_CARD} flex min-h-9 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1`}>
         <p className="text-[13px] leading-tight font-semibold text-[#4f6156]">
           {t.ui.level}: {t.ui.levels[level]}
         </p>
