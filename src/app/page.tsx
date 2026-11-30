@@ -12,7 +12,7 @@ import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ROUTES } from "@/components/layout/links";
 import { MaterialMap } from "@/components/home/material-map";
-import { buttonPrimary } from "@/components/ui/elements";
+import { buttonPrimary, buttonSecondary } from "@/components/ui/elements";
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -56,119 +56,166 @@ export default async function HomePage() {
     { value: stats?.materials, label: t.home.stats.materials },
     { value: stats?.parks, label: t.home.stats.parks },
   ];
-  const features: { icon: ReactNode; title: string; text: string }[] = [
-    { icon: <SearchIcon />, ...t.home.features.find },
-    { icon: <PackageIcon />, ...t.home.features.surplus },
-    { icon: <HandshakeIcon />, ...t.home.features.connect },
+  const features: { icon: ReactNode; title: string; text: string; href: string }[] = [
+    { icon: <SearchIcon />, href: isMember ? ROUTES.offers : ROUTES.regionalMap, ...t.home.features.find },
+    { icon: <PackageIcon />, href: isMember ? ROUTES.newOffer : `${ROUTES.login}?next=${encodeURIComponent(ROUTES.newOffer)}`, ...t.home.features.surplus },
+    { icon: <HandshakeIcon />, href: isMember ? ROUTES.matches : `${ROUTES.login}?next=${encodeURIComponent(ROUTES.companies)}`, ...t.home.features.connect },
   ];
 
   return (
     <>
       <SiteHeader t={t} locale={locale} variant="home" isMember={isMember} />
 
-      {/* Layout "Start:B" (user, 2026-11-28): everything centred on one 1120 px column – hero with the way in, the map
-          as a full-width band, the figures as large numbers, the three benefits side by side, the brand card as a
-          band, the teaser. One gap (56 px) between all sections. */}
-      <main className="mx-auto grid w-full max-w-[1120px] grid-cols-[minmax(0,1fr)] gap-14 px-5 pb-16 sm:px-8">
-        <section className="grid justify-items-center gap-5 pt-12 text-center md:pt-18">
-          <p className="text-xs font-medium tracking-[0.18em] text-muted uppercase">{t.home.kicker}</p>
-          <h1 className="text-[clamp(2.5rem,5.2vw,4rem)] leading-[1.06] font-medium tracking-[-0.03em] text-balance">
-            {t.home.titleLine1}
-            <br />
-            {t.home.titleLine2}
-          </h1>
-          <p className="max-w-[60ch] text-base leading-relaxed text-balance text-muted">{t.home.subline}</p>
-          <Link href={exploreHref} className={buttonPrimary}>
-            <ArrowUpRightIcon size={18} />
-            {exploreLabel}
-          </Link>
+      <main className="w-full flex-1">
+        <section className="mx-auto grid max-w-[1320px] items-center gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[minmax(0,1fr)_minmax(420px,0.95fr)] lg:gap-16 lg:px-12 lg:py-20">
+          <div className="min-w-0">
+            <p className="mb-5 flex items-center gap-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">
+              <span className="size-2 rounded-full bg-highlight" aria-hidden="true" />
+              {t.home.kicker}
+            </p>
+            <h1 className="max-w-[12ch] text-[clamp(3.2rem,7vw,5.75rem)] leading-[0.98] font-medium tracking-[-0.065em] text-balance">
+              {t.home.titleLine1}
+              <br />
+              <span className="text-highlight">{t.home.titleLine2}</span>
+            </h1>
+            <p className="mt-6 max-w-[54ch] text-[17px] leading-[1.75] text-muted sm:text-lg">{t.home.subline}</p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <Link href={exploreHref} className={buttonPrimary}>
+                <ArrowUpRightIcon size={18} />
+                {exploreLabel}
+              </Link>
+              <Link href={ROUTES.howItWorks} className={buttonSecondary}>
+                {t.home.features.heading}
+                <ArrowRightIcon size={16} />
+              </Link>
+            </div>
+            <p className="mt-6 flex items-center gap-2 text-[13px] font-medium text-muted">
+              <ShieldCheckIcon size={17} className="flex-none text-highlight" />
+              {t.home.stats.verified}
+            </p>
+          </div>
+
+          <div className="relative min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] sm:min-h-[460px]">
+            <Image
+              src="/images/renders/regrind.jpg"
+              alt={t.home.teaser.imageAlt}
+              fill
+              priority
+              sizes="(max-width: 1024px) 100vw, 48vw"
+              className="object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#14271d]/75 via-[#14271d]/10 to-[#14271d]/5" />
+            <p className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3.5 py-2 text-[12px] font-semibold text-ink shadow-lg backdrop-blur sm:top-7 sm:left-7">
+              <BuildingIcon size={15} />
+              {t.home.cta.badge}
+            </p>
+            <div className="absolute right-4 bottom-4 left-4 flex items-end justify-between gap-4 text-white sm:right-7 sm:bottom-7 sm:left-7">
+              <p className="max-w-[22ch] text-[1.35rem] leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[1.75rem]">
+                {t.home.teaser.title}
+              </p>
+              <span className="grid size-12 flex-none place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur">
+                <ArrowUpRightIcon size={20} />
+              </span>
+            </div>
+          </div>
         </section>
 
-        <MaterialMap t={t.home.map} platform={t.platform} map={map} />
-
-        <section aria-label={t.home.stats.label} className="grid justify-items-center gap-5">
-          <dl className="flex flex-wrap justify-center gap-x-10 gap-y-6 sm:gap-x-24">
-            {statItems.map((item) => (
-              // label first for screen readers ("businesses connected: 12"), shown below the number
-              <div key={item.label} className="flex flex-col-reverse items-center gap-1.5">
-                <dt className="text-sm text-muted">{item.label}</dt>
-                <dd className="text-[2.5rem] leading-none font-semibold tabular-nums">
-                  {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
-                </dd>
+        <section aria-label={t.home.stats.label} className="border-y border-line/80 bg-app">
+          <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
+            <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="mb-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">{t.home.map.badge}</p>
+                <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t.home.stats.label}</h2>
               </div>
-            ))}
-          </dl>
-          <p className="flex items-center justify-center gap-2 text-center text-sm text-muted">
-            <ShieldCheckIcon size={18} className="flex-none" />
-            {t.home.stats.verified}
-          </p>
+              <Link href={ROUTES.regionalMap} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand hover:underline">
+                {t.home.map.open}
+                <ArrowUpRightIcon size={16} />
+              </Link>
+            </div>
+            <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(280px,0.8fr)]">
+              <MaterialMap t={t.home.map} platform={t.platform} map={map} />
+              <aside className="flex flex-col rounded-[1.75rem] border border-line bg-surface p-6 shadow-[0_12px_36px_rgb(25_55_43/0.06)] sm:p-7">
+                <dl className="grid gap-0">
+                  {statItems.map((item) => (
+                    <div key={item.label} className="flex items-baseline justify-between gap-4 border-b border-line py-4 first:pt-1 last:border-b-0">
+                      <dt className="text-[14px] text-muted">{item.label}</dt>
+                      <dd className="text-[2rem] leading-none font-semibold tracking-[-0.04em] tabular-nums">
+                        {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="mt-auto border-t border-line pt-5">
+                  <p className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
+                    <ShieldCheckIcon size={18} className="mt-0.5 flex-none text-highlight" />
+                    {t.home.stats.verified}
+                  </p>
+                  <Link href={exploreHref} className={`${buttonPrimary} mt-5 w-full`}>
+                    <ArrowUpRightIcon size={17} />
+                    {exploreLabel}
+                  </Link>
+                </div>
+              </aside>
+            </div>
+          </div>
         </section>
 
-        <section id="how-it-works" aria-labelledby="how-it-works-heading" className="scroll-mt-6">
-          <h2 id="how-it-works-heading" className="sr-only">
-            {t.home.features.heading}
-          </h2>
-          <ul className="grid gap-10 md:grid-cols-3">
-            {features.map((f) => (
-              <li key={f.title} className="flex min-w-0 flex-col items-center text-center">
-                <span className="grid size-10 flex-none place-items-center rounded-lg bg-mint">{f.icon}</span>
-                <h3 className="mt-4 text-lg leading-tight font-semibold text-balance">{f.title}</h3>
-                <p className="mt-1.5 max-w-[46ch] text-[15px] leading-relaxed text-balance text-muted">{f.text}</p>
+        <section id="how-it-works" aria-labelledby="how-it-works-heading" className="scroll-mt-6 mx-auto max-w-[1320px] px-5 py-14 sm:px-8 sm:py-20 lg:px-12">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <h2 id="how-it-works-heading" className="text-[2rem] leading-tight font-semibold tracking-[-0.04em] sm:text-[2.5rem]">
+              {t.home.features.heading}
+            </h2>
+            <p className="max-w-[48ch] text-[15px] leading-relaxed text-muted">{t.home.cta.text}</p>
+          </div>
+          <ul className="grid gap-4 md:grid-cols-3">
+            {features.map((f, index) => (
+              <li key={f.title} className="min-w-0">
+                <Link
+                  href={f.href}
+                  className="group flex h-full min-h-[220px] flex-col rounded-[1.5rem] border border-line bg-surface p-6 shadow-[0_8px_24px_rgb(25_55_43/0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-1 hover:border-[#9db6a2] hover:shadow-[0_18px_40px_rgb(25_55_43/0.10)] sm:p-7"
+                >
+                  <div className="mb-7 flex items-center justify-between">
+                    <span className="grid size-12 place-items-center rounded-2xl bg-mint text-ink transition-colors group-hover:bg-brand group-hover:text-white">{f.icon}</span>
+                    <span className="text-[13px] font-semibold tracking-[0.12em] text-muted tabular-nums">0{index + 1}</span>
+                  </div>
+                  <h3 className="flex items-start justify-between gap-3 text-[18px] leading-snug font-semibold tracking-[-0.02em] text-balance">
+                    {f.title}
+                    <ArrowUpRightIcon size={17} className="mt-1 flex-none text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
+                  </h3>
+                  <p className="mt-2 text-[14px] leading-[1.7] text-muted">{f.text}</p>
+                </Link>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="grid items-center gap-x-12 gap-y-6 rounded-2xl bg-brand p-8 text-white md:grid-cols-[minmax(0,1fr)_auto] md:px-10 md:py-9">
-          <div className="min-w-0">
-            <p className="flex w-fit items-center gap-1.5 rounded-md bg-mint px-2 py-1 text-xs font-medium text-ink">
-              <BuildingIcon size={14} />
-              {t.home.cta.badge}
-            </p>
-            <h2 className="mt-3 text-[clamp(1.75rem,2.4vw,2rem)] leading-tight font-medium tracking-[-0.02em] text-balance">
-              {t.home.cta.titleLine1}
-              <br />
-              {t.home.cta.titleLine2}
-            </h2>
-            <p className="mt-4 max-w-[60ch] text-[15px] leading-relaxed text-on-brand-muted">{t.home.cta.text}</p>
-          </div>
-          <div className="flex flex-col items-center gap-4 md:min-w-[16.25rem]">
-            <Link href={exploreHref} className="flex w-full items-center justify-center gap-2 rounded-lg px-4 py-3 font-semibold hover:bg-brand-hover">
-              <ArrowUpRightIcon size={18} />
-              {exploreLabel}
-            </Link>
-            {viewer.role === "guest" && (
-              <p className="text-center text-sm text-on-brand-muted">
-                {t.home.cta.member}{" "}
-                <Link href={ROUTES.login} className="inline-flex items-center gap-1 font-semibold text-white hover:underline">
-                  {t.home.cta.logIn}
-                  <ArrowRightIcon size={14} />
-                </Link>
+        <section className="mx-auto mb-14 w-full max-w-[1320px] px-5 sm:mb-20 sm:px-8 lg:px-12">
+          <div className="grid overflow-hidden rounded-[2rem] bg-brand text-white shadow-[0_24px_70px_rgb(25_55_43/0.14)] md:grid-cols-[0.9fr_1.1fr]">
+            <div className="relative min-h-[240px] md:min-h-[360px]">
+              <Image
+                src="/images/renders/pet-flakes.jpg"
+                alt={t.home.teaser.imageAlt}
+                fill
+                sizes="(max-width: 768px) 100vw, 42vw"
+                className="object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#19372b]/30 md:bg-gradient-to-l" />
+            </div>
+            <div className="flex flex-col items-start justify-center p-7 sm:p-10 lg:p-14">
+              <p className="mb-4 flex items-center gap-2 text-[12px] font-semibold tracking-[0.12em] text-on-brand-muted uppercase">
+                <BuildingIcon size={15} />
+                {t.home.cta.badge}
               </p>
-            )}
+              <h2 className="max-w-[22ch] text-[clamp(1.7rem,3vw,2.5rem)] leading-[1.1] font-semibold tracking-[-0.04em] text-balance">
+                {t.home.teaser.title}
+              </h2>
+              <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-on-brand-muted">{t.home.teaser.text}</p>
+              <Link href={exploreHref} className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-surface px-5 py-3 text-[14px] font-semibold text-ink transition-transform hover:-translate-y-0.5 hover:bg-mint">
+                {t.home.teaser.button}
+                <ArrowRightIcon size={17} />
+              </Link>
+            </div>
           </div>
-        </section>
-
-        <section className="flex flex-wrap items-center gap-x-8 gap-y-5 rounded-2xl border border-line bg-surface/50 p-5">
-          <Image
-            src="/images/renders/pet-flakes.jpg"
-            alt={t.home.teaser.imageAlt}
-            width={1216}
-            height={656}
-            sizes="136px"
-            className="h-[76px] w-[136px] flex-none rounded-lg object-cover"
-          />
-          <div className="min-w-[16rem] flex-1">
-            <h2 className="text-[1.375rem] leading-tight font-semibold text-balance">{t.home.teaser.title}</h2>
-            <p className="mt-1.5 text-[15px] text-muted">{t.home.teaser.text}</p>
-          </div>
-          <Link
-            href={exploreHref}
-            className="flex items-center gap-2 rounded-lg bg-brand px-5 py-3.5 font-semibold text-white hover:bg-brand-hover"
-          >
-            <ArrowRightIcon size={18} />
-            {t.home.teaser.button}
-          </Link>
         </section>
       </main>
 

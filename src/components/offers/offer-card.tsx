@@ -44,7 +44,7 @@ export function OfferCard({ offer, t, locale, format, href, showDistance = true,
 
   return (
     <article
-      className={`grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5 ${
+      className={`grid gap-4 rounded-2xl border border-line bg-surface p-4 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:border-ink/25 hover:shadow-[0_10px_28px_rgb(16_32_24/0.08)] sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5 ${
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
     >

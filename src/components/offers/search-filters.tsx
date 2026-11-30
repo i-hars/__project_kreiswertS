@@ -53,7 +53,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
     </div>
   );
   return (
-    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-label={s.filters}>
+    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(16_32_24/0.025)] sm:p-6" aria-label={s.filters}>
       {group(
         "filter-scope",
         s.scope,

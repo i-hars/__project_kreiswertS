@@ -22,8 +22,8 @@ export function PlatformNav({ items, label }: { items: NavItem[]; label: string 
               <Link
                 href={item.href}
                 aria-current={current ? "page" : undefined}
-                className={`flex min-h-10 items-center rounded-lg px-2.5 text-[15px] font-medium whitespace-nowrap ${
-                  current ? "bg-mint text-ink" : "text-muted hover:bg-mint hover:text-ink"
+                className={`relative flex min-h-10 items-center rounded-lg px-2.5 text-[15px] font-medium whitespace-nowrap transition-colors ${
+                  current ? "bg-mint text-ink" : "text-muted hover:bg-mint/70 hover:text-ink"
                 }`}
               >
                 {item.label}

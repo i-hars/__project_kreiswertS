@@ -37,11 +37,11 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
   const initials = company ? initialsOf(company) : "";
 
   return (
-    <header className="border-b border-line bg-surface">
+    <header className="sticky top-0 z-40 border-b border-line/90 bg-surface/95 backdrop-blur-xl">
       <a href="#content" className="sr-only focus:not-sr-only focus:m-2 focus:inline-block focus:rounded-lg focus:bg-surface focus:px-3 focus:py-2">
         {n.skip}
       </a>
-      <div className="mx-auto flex max-w-[1328px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:px-8">
+      <div className="mx-auto flex min-h-[68px] max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 sm:min-h-[88px] sm:px-12">
         <Link href={ROUTES.dashboard} aria-label={t.common.home} className="flex flex-none items-center gap-3 rounded-lg">
           {/* below 456 px only the mark: the wordmark, the bell and both menus do not fit into one row there */}
           <BrandLogo text={t.common.brand} textClassName="max-[28.5rem]:hidden" />

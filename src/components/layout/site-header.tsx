@@ -22,7 +22,7 @@ type Props = {
   isMember?: boolean;
 };
 
-const action = "rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold whitespace-nowrap text-white hover:bg-brand-hover";
+const action = "inline-flex h-11 items-center rounded-xl bg-brand px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[0_1px_1px_rgb(0_0_0/0.08)] transition-[background-color,transform] hover:-translate-y-px hover:bg-brand-hover";
 
 export function SiteHeader({ t, locale, variant, current, isMember = false }: Props) {
   const n = t.platform.nav;
@@ -31,8 +31,8 @@ export function SiteHeader({ t, locale, variant, current, isMember = false }: Pr
     { key: "about", href: ROUTES.about, text: n.about },
   ];
   return (
-    <header className="border-b border-line">
-      <div className="mx-auto flex max-w-[1328px] flex-wrap items-center gap-x-8 gap-y-4 px-5 py-5 sm:px-8">
+    <header className="sticky top-0 z-40 border-b border-line/90 bg-surface/95 backdrop-blur-xl">
+      <div className="mx-auto flex min-h-16 max-w-[1440px] flex-wrap items-center gap-x-8 gap-y-4 px-5 py-3 sm:min-h-20 sm:px-12 sm:py-4">
         <Link href={ROUTES.home} aria-label={t.common.home} className="flex items-center gap-3 rounded-lg">
           <BrandLogo text={t.common.brand} />
         </Link>

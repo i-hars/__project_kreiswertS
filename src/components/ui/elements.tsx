@@ -7,9 +7,9 @@ import { AlertIcon, ArrowRightIcon, InfoIcon } from "./icons";
 import { StockPhoto, type PhotoKey } from "./material-photo";
 
 export const buttonPrimary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-5 py-2.5 text-[15px] font-semibold text-white hover:bg-brand-hover disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand px-5 py-2.5 text-[15px] font-semibold text-white shadow-[0_2px_5px_rgb(16_32_24/0.12)] transition-[background-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:bg-brand-hover hover:shadow-md active:translate-y-0 active:shadow-sm disabled:translate-y-0 disabled:opacity-60";
 export const buttonSecondary =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-ink/30 bg-surface px-5 py-2.5 text-[15px] font-semibold text-ink hover:bg-mint disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-surface px-5 py-2.5 text-[15px] font-semibold text-ink transition-[background-color,border-color,box-shadow,transform] duration-150 hover:-translate-y-px hover:border-ink/25 hover:bg-mint active:translate-y-0 disabled:translate-y-0 disabled:opacity-60";
 /** Light button on a dark (brand) card. */
 export const buttonInverse =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-surface px-5 py-2.5 text-[15px] font-semibold text-ink hover:bg-mint disabled:opacity-60";
@@ -28,11 +28,11 @@ export const linkClass = "font-medium text-ink underline decoration-ink/30 under
  *  24 px gap; a child takes its share with `lg:col-span-*`. `stack` is one column of cards inside it. */
 export const grid12 = "grid grid-cols-1 items-start gap-6 lg:grid-cols-12";
 export const stack = "grid min-w-0 grid-cols-[minmax(0,1fr)] content-start gap-6";
-export const cardClass = "min-w-0 rounded-2xl border border-line bg-surface p-5 sm:p-6";
+export const cardClass = "min-w-0 rounded-2xl border border-line bg-surface p-5 shadow-[0_8px_24px_rgb(16_32_24/0.04)] sm:p-6";
 
 export function PageHeader({ title, intro, back, actions }: { title: string; intro?: string; back?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="grid gap-3">
+    <header className="grid gap-3 border-b border-line pb-6">
       {back}
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
         <div className="min-w-0">

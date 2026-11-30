@@ -1,6 +1,5 @@
 "use client";
-// Logo wave: the class `kw-wave` (globals.css) runs once when the logo appears; a mouse touching the logo starts it
-// again. Touch and pen stay still – a tap follows the link anyway. Reduced motion: the CSS switches the wave off.
+// The logo pulse runs once when the mark appears; mouse entry replays it. Touch and reduced motion stay still.
 import type { PointerEvent, ReactNode } from "react";
 
 function replay(event: PointerEvent<HTMLSpanElement>) {

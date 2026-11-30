@@ -95,7 +95,7 @@ export function HeaderMenu({ button, label, buttonClassName, children }: Props) 
         onClick={(event) => {
           if ((event.target as HTMLElement).closest("a[href]")) setOpen(false);
         }}
-        className={`${open ? "grid" : "hidden"} absolute top-full right-0 z-30 mt-2 w-max max-w-[calc(100vw-2.5rem)] min-w-[15.5rem] gap-0.5 rounded-xl border border-line bg-surface p-2 text-left shadow-[0_8px_24px_rgb(0_0_0/0.22)]`}
+        className={`${open ? "grid" : "hidden"} absolute top-full right-0 z-30 mt-2 w-max max-w-[calc(100vw-2.5rem)] min-w-[15.5rem] gap-0.5 rounded-xl border border-line bg-surface p-2 text-left shadow-[0_16px_40px_rgb(16_32_24/0.16)]`}
       >
         {children}
       </div>

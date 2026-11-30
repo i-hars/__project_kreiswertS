@@ -14,7 +14,7 @@ export function SiteFooter({ t }: { t: Messages }) {
   ];
   return (
     <footer className="mt-auto border-t border-line">
-      <div className="mx-auto flex max-w-[1328px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-6 text-sm text-muted sm:px-8">
+      <div className="mx-auto flex min-h-[72px] max-w-[1440px] flex-wrap items-center justify-between gap-x-8 gap-y-3 px-5 py-6 text-[12px] text-muted sm:px-12">
         <p>
           {t.footer.copyright} {t.footer.prototype}
         </p>

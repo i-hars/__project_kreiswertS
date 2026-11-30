@@ -3,7 +3,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from "react";
 import { ChevronDownIcon } from "./icons";
 
-const frame = "rounded-lg border border-line bg-canvas text-[15px] focus-within:border-ink focus-within:ring-1 focus-within:ring-ink";
+const frame = "rounded-lg border border-line bg-surface text-[15px] shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow] focus-within:border-ink focus-within:ring-2 focus-within:ring-brand/15";
 const invalid = "border-danger";
 
 export function Field({

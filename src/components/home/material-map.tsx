@@ -18,8 +18,8 @@ export function MaterialMap({ t, platform, map }: Props) {
       parks={parks}
       label={t.label}
       t={platform.map}
-      // a full-width band: fixed height on narrow screens, a flat 21:8 format from 768 px
-      className="h-[340px] md:h-auto md:aspect-[21/8]"
+      // The map stays tall enough to read when paired with its stats panel.
+      className="h-[320px] md:h-auto md:aspect-[21/8] xl:aspect-[5/4]"
       overlay={
         // Deliberately on the map, top left: the map controls sit on the right.
         <p className="pointer-events-none absolute top-4 left-4 z-10 flex items-center gap-2 rounded-lg bg-surface/95 px-3 py-1.5 text-[13px] font-medium shadow-sm">

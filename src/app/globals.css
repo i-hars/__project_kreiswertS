@@ -1,22 +1,21 @@
-/* Tailwind CSS v4 – design tokens from the Figma screens (start page, login). */
+/* Tailwind CSS v4 and the shared KreiswertS design tokens. */
 @import "tailwindcss";
 
-/* Every colour has a light and a dark value: light-dark() picks one by the color-scheme on <html> (below), i.e. the
-   theme switch (data-theme, cookie) or, without a choice, the system setting. Dark palette "Graphit" (user,
-   2026-11-27): neutral dark grey, green only for buttons, brand cards and the map; text ≥ 14:1, secondary text
-   ≥ 7:1, white on brand ≥ 7:1. The map itself stays light (style "liberty"), so its layer colours keep one value. */
+/* Light canvas, crisp white surfaces and forest-green accents; light-dark() follows the chosen theme or system setting.
+   The map stays light (style "liberty"), so its layer colours keep one value. */
 @theme {
-  --color-canvas: light-dark(#f5f2eb, #1f1f1f);        /* inset panels and fields (the page itself is surface) */
-  --color-surface: light-dark(#ffffff, #141414);       /* page, inputs, cards on canvas */
-  --color-app: light-dark(#f9f0dc, #0b0b0b);           /* app area on the page (app-area below): warm, light cream that reads on white (user 2026-11-30) */
-  --color-ink: light-dark(#1d3127, #ededed);           /* text + headings */
-  --color-muted: light-dark(#52625a, #ababab);         /* secondary text, ≥ 4.5:1 on canvas */
-  --color-line: light-dark(#e1dcd1, #333333);          /* borders, dividers */
-  --color-brand: light-dark(#22392e, #2b5a43);         /* dark green cards + primary buttons (white text) */
-  --color-brand-hover: light-dark(#2e4a3d, #356b51);
-  --color-on-brand-muted: light-dark(#b3c4b9, #c4d5ca); /* secondary text on brand, ≥ 4.5:1 */
-  --color-mint: light-dark(#e3ebe2, #262c29);          /* icon tiles, chips */
-  --color-map: light-dark(#dde7db, #1d1d1d);
+  --color-canvas: light-dark(#f2f5ef, #121a15);        /* quiet panels and fields */
+  --color-surface: light-dark(#ffffff, #18221c);       /* page, inputs and cards */
+  --color-app: light-dark(#f3f6f1, #111913);           /* full app area */
+  --color-ink: light-dark(#19372b, #eaf1e9);           /* text + headings */
+  --color-muted: light-dark(#64766c, #a0afa2);         /* secondary text */
+  --color-line: light-dark(#dfe7df, #304137);          /* borders, dividers */
+  --color-brand: light-dark(#19372b, #234431);         /* dark green cards + primary buttons */
+  --color-brand-hover: light-dark(#24523f, #2d5940);
+  --color-highlight: light-dark(#2f6a4e, #a0bba7);
+  --color-on-brand-muted: light-dark(#c4d2c8, #b5c6b8); /* secondary text on brand */
+  --color-mint: light-dark(#e8f0e8, #25382c);          /* icon tiles, chips */
+  --color-map: light-dark(#e7ece3, #1a2620);
   --color-map-land: light-dark(#cddccb, #282828);
   --color-map-ink: light-dark(#4f6156, #b9b9b9);
   /* Map colours (user, 2026-11-27: more colour on the map); the same values as the layers in live-map.tsx. */
@@ -49,6 +48,15 @@
 
   body {
     @apply bg-surface font-sans text-ink antialiased;
+  }
+
+  ::selection {
+    background: light-dark(#cfe0d3, #3a4f42);
+    color: light-dark(#1d3127, #ffffff);
+  }
+
+  html {
+    scroll-behavior: smooth;
   }
 
   :focus-visible {
@@ -97,10 +105,10 @@
   flex-grow: 1;
   background-color: var(--color-app);
   @media (width >= 40rem) {
-    width: calc(100% - 2rem);
-    margin-block: 1rem;
-    border-radius: 1.5rem;
-    box-shadow: inset 0 0 0 1px var(--color-line); /* edge against the white page (user 2026-11-30) */
+    width: 100%;
+    margin-block: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
   @media (width >= 64rem) {
     width: calc(100% - 3rem);
@@ -113,16 +121,17 @@
    here with the light values of @theme above (keep both in step). */
 @utility light-island {
   color-scheme: light;
-  --color-canvas: #f5f2eb;
+  --color-canvas: #f2f5ef;
   --color-surface: #ffffff;
-  --color-app: #f9f0dc;
-  --color-ink: #1d3127;
-  --color-muted: #52625a;
-  --color-line: #e1dcd1;
-  --color-brand: #22392e;
-  --color-brand-hover: #2e4a3d;
-  --color-on-brand-muted: #b3c4b9;
-  --color-mint: #e3ebe2;
+  --color-app: #f3f6f1;
+  --color-ink: #19372b;
+  --color-muted: #64766c;
+  --color-line: #dfe7df;
+  --color-brand: #19372b;
+  --color-brand-hover: #24523f;
+  --color-highlight: #2f6a4e;
+  --color-on-brand-muted: #c4d2c8;
+  --color-mint: #e8f0e8;
   --color-danger: #9b1c1c;
   --color-danger-soft: #fdecec;
   --color-notice: #5c4a12;
@@ -268,21 +277,19 @@
 .maplibregl-map .maplibregl-popup-content {
   animation: kw-popup 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Logo wave (user choice 2026-11-28, preview "Logo-Spirale 2"): once when the logo appears and once per mouse touch
-   (BrandWave) every flake grows by 20 % for half a second, one after the other from the smallest (--kw-i = its place
-   in the spiral); the 8 flakes take about 1.2 s. `fill-box` scales each flake around its own centre. */
+/* Logo mark animation: the loop and monogram pulse once on load and on mouse enter. */
 @keyframes kw-wave {
   45% {
-    transform: scale(1.2);
+    transform: scale(1.08);
   }
 }
-.kw-wave .kw-flake {
+.kw-wave .kw-mark-part {
   transform-box: fill-box;
   transform-origin: center;
-  animation: kw-wave 520ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--kw-i, 0) * 90ms) 1;
+  animation: kw-wave 420ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--kw-i, 0) * 55ms) 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .kw-wave .kw-flake,
+  .kw-wave .kw-mark-part,
   .kw-enter,
   .kw-ping::after,
   .maplibregl-map .maplibregl-popup-content {
