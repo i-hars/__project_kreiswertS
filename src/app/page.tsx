@@ -18,7 +18,9 @@ import {
   ArrowUpRightIcon,
   BuildingIcon,
   HandshakeIcon,
+  MapIcon,
   PackageIcon,
+  RecycleIcon,
   SearchIcon,
   ShieldCheckIcon,
 } from "@/components/ui/icons";
@@ -52,9 +54,9 @@ export default async function HomePage() {
   const exploreLabel = isMember ? t.home.teaser.button : t.home.cta.guest;
   const number = new Intl.NumberFormat(locale);
   const statItems = [
-    { value: stats?.businesses, label: t.home.stats.businesses },
-    { value: stats?.materials, label: t.home.stats.materials },
-    { value: stats?.parks, label: t.home.stats.parks },
+    { value: stats?.businesses, label: t.home.stats.businesses, icon: <BuildingIcon size={18} /> },
+    { value: stats?.materials, label: t.home.stats.materials, icon: <RecycleIcon size={18} /> },
+    { value: stats?.parks, label: t.home.stats.parks, icon: <MapIcon size={18} /> },
   ];
   const features: { icon: ReactNode; title: string; text: string; href: string }[] = [
     { icon: <SearchIcon />, href: isMember ? ROUTES.offers : ROUTES.regionalMap, ...t.home.features.find },
@@ -105,7 +107,7 @@ export default async function HomePage() {
               className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#14271d]/75 via-[#14271d]/10 to-[#14271d]/5" />
-            <p className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3.5 py-2 text-[12px] font-semibold text-ink shadow-lg backdrop-blur sm:top-7 sm:left-7">
+            <p className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/60 bg-white/95 px-3.5 py-2 text-[12px] font-semibold text-[#19372b] shadow-lg backdrop-blur sm:top-7 sm:left-7">
               <BuildingIcon size={15} />
               {t.home.cta.badge}
             </p>
@@ -134,25 +136,37 @@ export default async function HomePage() {
             </div>
             <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(280px,0.8fr)]">
               <MaterialMap t={t.home.map} platform={t.platform} map={map} />
-              <aside className="flex flex-col rounded-[1.75rem] border border-line bg-surface p-6 shadow-[0_12px_36px_rgb(25_55_43/0.06)] sm:p-7">
-                <dl className="grid gap-0">
+              <aside className="relative flex flex-col overflow-hidden rounded-[1.75rem] border border-line bg-surface p-5 shadow-[0_12px_36px_rgb(25_55_43/0.06)] sm:p-6">
+                <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-14 size-40 rounded-full bg-mint/70 blur-3xl" />
+                <dl className="relative grid flex-1 content-center gap-3">
                   {statItems.map((item) => (
-                    <div key={item.label} className="flex items-baseline justify-between gap-4 border-b border-line py-4 first:pt-1 last:border-b-0">
-                      <dt className="text-[14px] text-muted">{item.label}</dt>
-                      <dd className="text-[2rem] leading-none font-semibold tracking-[-0.04em] tabular-nums">
+                    <div
+                      key={item.label}
+                      className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
+                    >
+                      <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
+                        <span className="grid size-10 flex-none place-items-center rounded-xl bg-mint text-highlight transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none">
+                          {item.icon}
+                        </span>
+                        <span>{item.label}</span>
+                      </dt>
+                      <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
                         {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
                       </dd>
                     </div>
                   ))}
                 </dl>
-                <div className="mt-auto border-t border-line pt-5">
+                <div className="relative mt-5 border-t border-line pt-5">
                   <p className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
-                    <ShieldCheckIcon size={18} className="mt-0.5 flex-none text-highlight" />
+                    <span className="grid size-8 flex-none place-items-center rounded-full bg-mint text-highlight">
+                      <ShieldCheckIcon size={17} />
+                    </span>
                     {t.home.stats.verified}
                   </p>
-                  <Link href={exploreHref} className={`${buttonPrimary} mt-5 w-full`}>
+                  <Link href={exploreHref} className={`${buttonPrimary} group mt-5 w-full justify-between`}>
                     <ArrowUpRightIcon size={17} />
                     {exploreLabel}
+                    <ArrowRightIcon size={16} className="transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none" />
                   </Link>
                 </div>
               </aside>
@@ -202,7 +216,7 @@ export default async function HomePage() {
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#19372b]/30 md:bg-gradient-to-l" />
             </div>
             <div className="flex flex-col items-start justify-center p-7 sm:p-10 lg:p-14">
-              <p className="mb-4 flex items-center gap-2 text-[12px] font-semibold tracking-[0.12em] text-on-brand-muted uppercase">
+              <p className="mb-4 flex items-center gap-2 text-[12px] font-semibold tracking-[0.12em] text-white uppercase">
                 <BuildingIcon size={15} />
                 {t.home.cta.badge}
               </p>

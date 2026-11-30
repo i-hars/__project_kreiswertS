@@ -77,6 +77,7 @@ describe("offerCard (L1-015)", () => {
     expect(card).toMatchObject({
       ref: "KW-000042",
       title: "HDPE regrind",
+      description: "Regrind from production offcuts.",
       status: "active",
       quantity: 500,
       unitKey: "kg",

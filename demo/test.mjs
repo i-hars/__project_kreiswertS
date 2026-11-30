@@ -112,6 +112,18 @@ try {
     check(await page.evaluate(() => document.activeElement?.tagName === "H2"), "the focus is not on the title of the notice");
     await page.keyboard.press("Escape");
   });
+  await step("overview metrics and business badge stay readable in both themes", async () => {
+    await open("/");
+    const badge = page.getByText("Built for business", { exact: true }).first();
+    for (const theme of ["light", "dark"]) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+      const color = await badge.evaluate((element) => getComputedStyle(element).color);
+      check(color === "rgb(25, 55, 43)", `${theme} badge text has unexpected color ${color}`);
+    }
+    const metrics = page.locator("aside").filter({ hasText: "Verified companies. Direct connections." });
+    check(await metrics.locator("dl > div").count() === 3, "the overview does not show all three metric cards");
+    check(await page.getByRole("link", { name: /Continue as a guest/ }).count() > 0, "the guest call to action is missing");
+  });
   await step("registration is switched off (page, login page and API)", async () => {
     await open("/register");
     check(page.url().includes("/login"), `/register opened ${page.url()}`);
@@ -131,6 +143,20 @@ try {
       return `h1 "${(await page.locator("h1").first().innerText()).slice(0, 60)}"`;
     });
   }
+  await step("offer cards reveal the material overview on hover and keyboard focus", async () => {
+    await open("/offers");
+    const card = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') }).first();
+    const preview = card.locator("[data-offer-preview]");
+    check(await preview.count() === 1, "the offer card has no material preview");
+    check(await preview.evaluate((element) => getComputedStyle(element).visibility === "hidden"), "the desktop preview should start hidden");
+    await card.hover();
+    await preview.waitFor({ state: "visible" });
+    check((await preview.innerText()).trim().length > 0, "the hover preview is empty");
+    await page.mouse.move(0, 0);
+    await card.locator("h3 a").focus();
+    await preview.waitFor({ state: "visible" });
+    check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "keyboard focus did not reveal the preview");
+  });
   await step("client-side navigation via menu link and filter form submit", async () => {
     await open("/dashboard");
     await page.locator(`a[href="${BASE}/offers"]`).first().click();

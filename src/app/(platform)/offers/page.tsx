@@ -113,7 +113,15 @@ export default async function OffersPage({ searchParams }: Props) {
               <ul className="grid gap-4">
                 {result.offers.map((offer) => (
                   <li key={offer.id}>
-                    <OfferCard offer={offer} t={p} locale={page.locale} format={format} showDistance={page.viewer.role === "member"} layout="row" />
+                    <OfferCard
+                      offer={offer}
+                      t={p}
+                      locale={page.locale}
+                      format={format}
+                      showDistance={page.viewer.role === "member"}
+                      layout="row"
+                      interactivePreview
+                    />
                   </li>
                 ))}
               </ul>

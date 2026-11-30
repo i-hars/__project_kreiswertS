@@ -88,6 +88,7 @@ export type OfferCard = {
   id: number;
   ref: string;
   title: string;
+  description: string | null;
   status: OfferDisplayStatus;
   provenance: string;
   category: MaterialRef;
@@ -165,6 +166,7 @@ export function offerCard(record: OfferRecord, from: Coordinates | null, now: Da
     id: record.id,
     ref: listingRef(record.id),
     title: record.title,
+    description: record.description,
     status: effectiveOfferStatus(record.status, record.expiresAt, now),
     provenance: record.provenance,
     category: record.category,
