@@ -8,7 +8,7 @@
 @theme {
   --color-canvas: light-dark(#f5f2eb, #1f1f1f);        /* inset panels and fields (the page itself is surface) */
   --color-surface: light-dark(#ffffff, #141414);       /* page, inputs, cards on canvas */
-  --color-app: light-dark(#ede6d6, #0b0b0b);           /* app area on the page (app-area below), a step darker than canvas so it reads on white */
+  --color-app: light-dark(#f9f0dc, #0b0b0b);           /* app area on the page (app-area below): warm, light cream that reads on white (user 2026-11-30) */
   --color-ink: light-dark(#1d3127, #ededed);           /* text + headings */
   --color-muted: light-dark(#52625a, #ababab);         /* secondary text, ≥ 4.5:1 on canvas */
   --color-line: light-dark(#e1dcd1, #333333);          /* borders, dividers */
@@ -115,7 +115,7 @@
   color-scheme: light;
   --color-canvas: #f5f2eb;
   --color-surface: #ffffff;
-  --color-app: #ede6d6;
+  --color-app: #f9f0dc;
   --color-ink: #1d3127;
   --color-muted: #52625a;
   --color-line: #e1dcd1;
