@@ -277,7 +277,7 @@
 .maplibregl-map .maplibregl-popup-content {
   animation: kw-popup 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
-/* Logo mark animation: the loop and monogram pulse once on load and on mouse enter. */
+/* Logo mark animation: the arrows and leaf pulse once on load and on mouse enter. */
 @keyframes kw-wave {
   45% {
     transform: scale(1.08);

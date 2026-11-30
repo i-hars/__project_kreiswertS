@@ -4,5 +4,5 @@
 - [Local PostgreSQL without password check](postgres-local-trust.md) — Mac/Homebrew: `trust` for localhost → test passwords via SCRAM hash, check scripts with bash 3.2
 - [Project goal: presentable prototype](project-goals-prototype.md) — prototype first, later a real app; robust architecture; done = E2E green + click-through, never wait for the dev team (2026-11-27)
 - [Dev-team page always current](dev-team-page-always-current.md) — update docs/architecture* AND the online copy web_kreiswerts after every feature/API/data change; Mac publishing recipe
-- [Logo: loop monogram](logo-loop-monogram.md) — custom open-loop K mark + rust accent, Syne wordmark, theme-aware SVG assets, reduced-motion-aware pulse
+- [Logo: recycling mark](logo-loop-monogram.md) — three-arrow leaf symbol, rust-accented Syne wordmark, theme-aware SVG assets, reduced-motion-aware hover motion
 - [Images CC0 / public domain only](images-public-domain-only.md) — app images are own Blender renders/SVG, no third-party photos; external only CC0/PD (user, 2026-11-28)

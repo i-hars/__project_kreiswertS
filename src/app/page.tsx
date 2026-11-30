@@ -95,14 +95,14 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="relative min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] sm:min-h-[460px]">
+          <div className="group relative min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] sm:min-h-[460px]">
             <Image
               src="/images/renders/regrind.jpg"
               alt={t.home.teaser.imageAlt}
               fill
               priority
               sizes="(max-width: 1024px) 100vw, 48vw"
-              className="object-cover"
+              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#14271d]/75 via-[#14271d]/10 to-[#14271d]/5" />
             <p className="absolute top-5 left-5 flex items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3.5 py-2 text-[12px] font-semibold text-ink shadow-lg backdrop-blur sm:top-7 sm:left-7">
@@ -113,7 +113,7 @@ export default async function HomePage() {
               <p className="max-w-[22ch] text-[1.35rem] leading-tight font-semibold tracking-[-0.025em] text-balance sm:text-[1.75rem]">
                 {t.home.teaser.title}
               </p>
-              <span className="grid size-12 flex-none place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur">
+              <span className="grid size-12 flex-none place-items-center rounded-full border border-white/40 bg-white/15 backdrop-blur transition-transform duration-200 group-hover:translate-x-1 group-hover:-translate-y-1 motion-reduce:transition-none">
                 <ArrowUpRightIcon size={20} />
               </span>
             </div>
@@ -175,12 +175,12 @@ export default async function HomePage() {
                   className="group flex h-full min-h-[220px] flex-col rounded-[1.5rem] border border-line bg-surface p-6 shadow-[0_8px_24px_rgb(25_55_43/0.04)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-1 hover:border-[#9db6a2] hover:shadow-[0_18px_40px_rgb(25_55_43/0.10)] sm:p-7"
                 >
                   <div className="mb-7 flex items-center justify-between">
-                    <span className="grid size-12 place-items-center rounded-2xl bg-mint text-ink transition-colors group-hover:bg-brand group-hover:text-white">{f.icon}</span>
+                    <span className="grid size-12 place-items-center rounded-2xl bg-mint text-ink transition-[color,background-color,transform] duration-200 group-hover:scale-110 group-hover:-rotate-3 group-hover:bg-brand group-hover:text-white motion-reduce:transition-none">{f.icon}</span>
                     <span className="text-[13px] font-semibold tracking-[0.12em] text-muted tabular-nums">0{index + 1}</span>
                   </div>
                   <h3 className="flex items-start justify-between gap-3 text-[18px] leading-snug font-semibold tracking-[-0.02em] text-balance">
                     {f.title}
-                    <ArrowUpRightIcon size={17} className="mt-1 flex-none text-muted transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink" />
+                    <ArrowUpRightIcon size={17} className="mt-1 flex-none text-muted transition-[color,transform] duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-ink motion-reduce:transition-none" />
                   </h3>
                   <p className="mt-2 text-[14px] leading-[1.7] text-muted">{f.text}</p>
                 </Link>
@@ -191,13 +191,13 @@ export default async function HomePage() {
 
         <section className="mx-auto mb-14 w-full max-w-[1320px] px-5 sm:mb-20 sm:px-8 lg:px-12">
           <div className="grid overflow-hidden rounded-[2rem] bg-brand text-white shadow-[0_24px_70px_rgb(25_55_43/0.14)] md:grid-cols-[0.9fr_1.1fr]">
-            <div className="relative min-h-[240px] md:min-h-[360px]">
+            <div className="group relative min-h-[240px] md:min-h-[360px]">
               <Image
                 src="/images/renders/pet-flakes.jpg"
                 alt={t.home.teaser.imageAlt}
                 fill
                 sizes="(max-width: 768px) 100vw, 42vw"
-                className="object-cover"
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.035] motion-reduce:transition-none"
               />
               <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#19372b]/30 md:bg-gradient-to-l" />
             </div>

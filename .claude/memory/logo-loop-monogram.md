@@ -1,13 +1,13 @@
 ---
 name: logo-loop-monogram
-description: Custom open-loop K monogram with a rust accent and reduced-motion-aware pulse
+description: Minimal recycling-arrow and leaf mark with a rust-accented wordmark and reduced-motion-aware motion
 metadata:
   type: project
 ---
 
-The current mark is a custom open circular loop around a K monogram, with forest-green strokes and a rust accent. It replaces the segmented-flake spiral after the user requested a completely different, more distinctive logo on 2026-11-30. Wordmark "kreiswertS" remains in Syne 800, with the final capital S in the rust accent (`#c2532f` light, `#e07a55` dark).
+On 2026-11-30, the user asked to replace the open-loop K monogram with a minimalist, recycling-inspired logo. The current mark uses three forest-green arrows around a small leaf. The "kreiswertS" wordmark remains in Syne 800, with its final capital S in the rust accent (`#c2532f` light, `#e07a55` dark).
 
-The mark pulses once on appearance and on mouse entry. Touch input does not trigger it, and reduced-motion preferences disable it.
+The mark pulses once on appearance and on mouse entry. Touch input does not trigger the replay, and reduced-motion preferences disable the animation. Homepage feature icons, arrows, and material imagery also have restrained hover transitions; reduced-motion preferences disable those transitions.
 
 `src/components/ui/brand-mark.tsx` draws the mark inline so it follows the theme; `tone="onBrand"` selects the light palette for dark brand surfaces. The public SVGs in `public/brand/` include light/dark standalone and compact versions, plus `favicon.svg` (follows `prefers-color-scheme`) = `src/app/icon.svg`. `brand-mark.test.ts` keeps those assets synchronized with the inline mark.
 
