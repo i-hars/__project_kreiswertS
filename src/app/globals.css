@@ -166,6 +166,20 @@
   backdrop-filter: blur(14px) saturate(1.4);
   box-shadow: 0 14px 36px rgb(16 32 24 / 0.18);
 }
+/* Bento popups (popup-content.ts): tiles carry their own padding → less around them; the close button sits as a round
+   glass button on the picture tile. */
+.maplibregl-map .maplibregl-popup-content:has(.kw-bento) {
+  padding: 10px;
+  border-radius: 16px;
+}
+.maplibregl-map .maplibregl-popup-content:has(.kw-popup-photo) .maplibregl-popup-close-button {
+  top: 16px;
+  right: 16px;
+  z-index: 1;
+  border-radius: 999px;
+  background: var(--kw-glass);
+  backdrop-filter: blur(8px);
+}
 /* MapLibre paints popups, controls, scale and attribution white with dark icons → the page tokens in both schemes. */
 .maplibregl-map .maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .maplibregl-map .maplibregl-popup-anchor-top-left .maplibregl-popup-tip,

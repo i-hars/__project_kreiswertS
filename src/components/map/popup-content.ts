@@ -1,7 +1,7 @@
-// Map popups (user, 2026-11-28: "the popups are lame – build a logo and format the texts cleanly"): a head with a
-// mark (park sign, pathway letter or company monogram), title and place, then named sites as a list with their own
-// monograms, key figures as small tiles and the links as buttons. Built from DOM nodes – names from the database are
-// always set as textContent, never as HTML.
+// Map popups as a bento card (user, 2026-11-30, preview "Karten-Popups als Bento-Card mit Bild", Popup:A): a wide
+// picture tile on top with the mark (park sign, pathway letter or company monogram) on it, then one tile each for
+// title and place, tags, text, every key figure, the named sites and the links. Built from DOM nodes – names from the
+// database are always set as textContent, never as HTML.
 import { DEMO } from "@/lib/demo";
 
 export type PopupLink = { href: string; label: string };
@@ -11,6 +11,8 @@ export type PopupSpec = {
   /** Mark top left: the park sign, a pathway letter or the monogram of the title. */
   /** `colour` replaces the layer colour of the tile (a pathway in its material colour; white text ≥ 4.5:1). */
   mark: { kind: "park" | "flow" | "site"; text?: string; colour?: string };
+  /** Example picture of the place or material (public path, material-photo.tsx); without it the mark heads the title tile. */
+  image?: string;
   eyebrow?: string;
   title: string;
   subtitle?: string;
@@ -89,12 +91,32 @@ function mark({ kind, text, colour }: PopupSpec["mark"], title: string): HTMLEle
 /** Small tag (Demo, Simulated): outlined, ink on glass. */
 const tag = (text: string) => el("span", "inline-flex flex-none items-center rounded-full border border-ink/25 px-2 py-0.5 text-[13px] leading-tight font-medium whitespace-nowrap", text);
 
-export function popupContent(spec: PopupSpec, navigate: (href: string) => void): HTMLElement {
-  const root = el("div", "grid gap-3 text-[15px] leading-snug text-ink");
+/** One bento tile: its own surface on the glass, one gap value between tiles. */
+const TILE = "min-w-0 rounded-xl border border-ink/12 bg-surface/55 p-3";
+const tile = (span: string, className = "") => el("div", `${TILE} ${span} ${className}`);
 
-  // Head: mark + eyebrow, title, subtitle, place.
-  const head = el("div", "flex items-start gap-3 pr-7"); // room for the close button, only next to the head
-  head.append(mark(spec.mark, spec.title));
+export function popupContent(spec: PopupSpec, navigate: (href: string) => void): HTMLElement {
+  const root = el("div", "kw-bento grid grid-cols-6 gap-2 text-[15px] leading-snug text-ink");
+
+  // Picture tile with the mark on it; the close button of MapLibre sits on its top right corner (globals.css).
+  if (spec.image) {
+    const picture = el("div", "kw-popup-photo relative col-span-6 h-[120px] overflow-hidden rounded-xl bg-surface/55");
+    const img = el("img", "size-full object-cover");
+    img.src = `${DEMO.basePath}${spec.image}`;
+    img.alt = ""; // example of the form; the title next to it names the place
+    img.decoding = "async";
+    const badge = el("span", "absolute bottom-2.5 left-2.5");
+    badge.append(mark(spec.mark, spec.title));
+    picture.append(img, badge);
+    root.append(picture);
+  }
+
+  // Title tile: eyebrow, title, subtitle, place (the mark only without a picture).
+  const head = tile("col-span-6", "flex items-start gap-3");
+  if (!spec.image) {
+    head.classList.add("pr-9"); // room for the close button
+    head.append(mark(spec.mark, spec.title));
+  }
   const heading = el("div", "grid min-w-0 gap-0.5");
   if (spec.eyebrow) heading.append(el("p", "text-[13px] leading-tight font-semibold tracking-wide uppercase", spec.eyebrow));
   heading.append(el("p", "text-[17px] leading-snug font-semibold text-balance break-words", spec.title));
@@ -108,24 +130,27 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
   root.append(head);
 
   if (spec.tags?.length) {
-    const tags = el("div", "flex flex-wrap gap-1.5");
+    const tags = tile("col-span-6", "flex flex-wrap gap-1.5");
     spec.tags.forEach((text) => tags.append(tag(text)));
     root.append(tags);
   }
-  for (const line of spec.lines ?? []) root.append(el("p", "text-[14px] leading-normal text-pretty", line));
+  if (spec.lines?.length) {
+    const lines = tile("col-span-6", "grid gap-1");
+    for (const line of spec.lines) lines.append(el("p", "text-[14px] leading-normal text-pretty", line));
+    root.append(lines);
+  }
 
-  if (spec.stats?.length) {
-    const stats = el("dl", "grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2");
-    for (const stat of spec.stats) {
-      const tile = el("div", "grid content-start gap-0.5 rounded-lg border border-ink/12 bg-surface/55 px-3 py-2");
-      tile.append(el("dd", "text-[20px] leading-none font-bold tabular-nums", stat.value), el("dt", "text-[13px] leading-tight text-pretty", stat.label));
-      stats.append(tile);
-    }
-    root.append(stats);
+  // Every key figure is a tile of its own: two side by side, three in a row, one across.
+  const stats = spec.stats ?? [];
+  const statSpan = stats.length === 1 ? "col-span-6" : stats.length % 3 === 0 ? "col-span-2" : "col-span-3";
+  for (const stat of stats) {
+    const figure = el("dl", `${TILE} ${statSpan} grid content-start gap-0.5 px-3 py-2`);
+    figure.append(el("dd", "text-[20px] leading-none font-bold tabular-nums", stat.value), el("dt", "text-[13px] leading-tight text-pretty", stat.label));
+    root.append(figure);
   }
 
   if (spec.list) {
-    const section = el("section", "grid gap-2 border-t border-ink/12 pt-3");
+    const section = el("section", `${TILE} col-span-6 grid gap-2`);
     const title = el("p", "flex items-center gap-2 text-[13px] leading-tight font-semibold tracking-wide uppercase");
     title.append(el("span", "", spec.list.title));
     if (spec.list.items.length > 0) title.append(el("span", "grid h-5 min-w-5 place-items-center rounded-full bg-ink px-1.5 text-[12px] leading-none font-bold text-surface tabular-nums", String(spec.list.items.length)));
@@ -150,7 +175,7 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
   }
 
   if (spec.links?.length) {
-    const links = el("div", "flex flex-wrap gap-2 border-t border-ink/12 pt-3");
+    const links = tile("col-span-6", "flex flex-wrap gap-2");
     spec.links.forEach((link, index) => {
       const anchor = el(
         "a",
