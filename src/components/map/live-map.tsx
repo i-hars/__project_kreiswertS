@@ -28,7 +28,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { PlatformMessages } from "@/i18n/platform";
-import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, type GeoPoint, type Position } from "./geo";
+import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, stackShifts, type GeoPoint, type Position, type ScreenBox } from "./geo";
 import { markerClass, type MarkerKind } from "./marker-style";
 import { flowAt, materialColour, PATHWAY_WASH, REVEAL, revealProgress, revealTotal, revealWindow, ripple, tipLight, type FlowFeature } from "./pathway-style";
 import { popupContent, type PopupLink, type PopupSpec, type PopupStat } from "./popup-content";
@@ -273,6 +273,8 @@ const pathwayData = (lines: DrawnLine[], drawn?: (index: number) => number) =>
 /** Unique materials of the pathways, for the legend. */
 const materialsOf = (pathways: LiveMapPathway[]) => [...new Map(pathways.flatMap(({ material }) => (material ? [[material.key, material] as const] : []))).values()];
 
+/** Centre distance of site markers spread apart (32 px each → 12 px air; 34 px left 2 px, user 2026-11-30: too close). */
+const SITE_SPACING_PX = 44;
 /** Air around a fitted view; with the level bar on the map (from 768 px) more at the top, so no marker lies under it. */
 const viewPadding = (withBar: boolean) => (withBar && window.matchMedia("(min-width: 768px)").matches ? { top: 112, bottom: 48, left: 48, right: 48 } : 48);
 
@@ -443,6 +445,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
 
     // Pathways: the case letter at the middle of the curve, or below the park without a receiver.
     const hanging = new Map<string, number>();
+    const labels: { marker: Marker; base: [number, number] }[] = [];
     pathways.forEach((pathway) => {
       const drawnIndex = lines.findIndex((entry) => entry.pathway === pathway);
       const middle = drawnIndex >= 0 ? lines[drawnIndex].middle : null;
@@ -484,11 +487,13 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       }
       // A pill without a receiver hangs right of its sender, several stacked; a letter keeps its place below the park.
       const pill = region !== null && pathway.material !== undefined;
-      const marker = new lib.Marker({ element, ...(pill && !middle ? { anchor: "left" as const, offset: [22, slot * 36] as [number, number] } : { offset: middle ? [0, 0] : [(slot % 2 === 0 ? -1 : 1) * Math.ceil(slot / 2) * 32, 34] }) })
+      const base: [number, number] = pill && !middle ? [22, slot * 36] : middle ? [0, 0] : [(slot % 2 === 0 ? -1 : 1) * Math.ceil(slot / 2) * 32, 34];
+      const marker = new lib.Marker({ element, offset: base, ...(pill && !middle ? { anchor: "left" as const } : {}) })
         .setLngLat(middle ?? [pathway.from.longitude, pathway.from.latitude])
         .setPopup(popupOf({ mark: { kind: "flow", text: pathway.code, colour }, eyebrow: `${t.pathway} ${pathway.code}`, title: pathway.title, tags: pathway.tags, lines: pathway.lines }))
         .addTo(map);
       created.push({ marker, layer: "flows" });
+      labels.push({ marker, base });
     });
 
     // Sites: focusable buttons; sites that would cover each other on screen are spread on a small circle (spread()).
@@ -569,21 +574,34 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       const offsets = spreadOffsets(markers.map((entry): [number, number] => {
         const { x, y } = map.project([entry.longitude, entry.latitude]);
         return [x, y];
-      }), 34);
+      }), SITE_SPACING_PX);
       sites.forEach((marker, index) => marker.setOffset(offsets[index]));
       // Name tags only on the district level, placed in list order (sites with matches first): a tag that would
       // cover an earlier tag or another marker stays hidden – the marker and its popup still name the site.
       const far = levelAt(map.getBounds().getEast() - map.getBounds().getWest()) !== "district";
-      const markerBoxes = sites.map((marker) => (marker.getElement().firstElementChild as HTMLElement).getBoundingClientRect());
+      // the button, not its visual: the visual is scaled down while it pops in, so it hid nothing then (found 2026-11-30)
+      const markerBoxes = sites.map((marker) => marker.getElement().getBoundingClientRect());
       const placed: DOMRect[] = [];
       for (const { tag, visual } of tags) {
         tag.hidden = false;
         const box = tag.getBoundingClientRect();
-        const own = visual.getBoundingClientRect();
+        const own = (visual.parentElement ?? visual).getBoundingClientRect();
         const covers = (other: DOMRect) => box.left < other.right && other.left < box.right && box.top < other.bottom && other.top < box.bottom;
         tag.hidden = far || placed.some(covers) || markerBoxes.some((other) => other.x !== own.x || other.y !== own.y ? covers(other) : false);
         if (!tag.hidden) placed.push(box);
       }
+      // Pathway labels last: each moves up or down until it covers no other label, marker, shown name tag or park
+      // name (found 2026-11-30: on the district level the pills A–E lay on top of each other and on the park names).
+      const boxOf = (rect: DOMRect): ScreenBox => ({ x: rect.left, y: rect.top, w: rect.width, h: rect.height });
+      labels.forEach(({ marker, base }) => marker.setOffset(base));
+      const rects = (elements: Iterable<Element>) => [...elements].map((element) => boxOf(element.getBoundingClientRect()));
+      const shifts = stackShifts(
+        rects(labels.map(({ marker }) => marker.getElement())),
+        [...rects(sites.map((marker) => marker.getElement())), ...placed.map(boxOf), ...rects(coversOf(map))],
+        parkNameBoxes(map, parks),
+        { frame: boxOf(map.getContainer().getBoundingClientRect()) },
+      );
+      labels.forEach(({ marker, base }, index) => marker.setOffset([base[0], base[1] + shifts[index]]));
     };
     spread();
     map.on("zoom", spread);
@@ -660,7 +678,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   const levelBar = region && (
     // From 768 px on the map (top left, as in the chosen preview), below in the flow above it, so it covers no
     // marker on a narrow map; the map credits name the source of the boundary.
-    <nav aria-label={t.ui.levelPath} className="flex flex-wrap items-stretch gap-2 md:absolute md:top-3 md:left-3 md:z-10 md:max-w-[calc(100%-5rem)]">
+    <nav data-map-cover aria-label={t.ui.levelPath} className="flex flex-wrap items-stretch gap-2 md:absolute md:top-3 md:left-3 md:z-10 md:max-w-[calc(100%-5rem)]">
       {parent && (
         <button
           type="button"
@@ -774,6 +792,30 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
 }
 
 /** Shows or hides the map layers and markers of each toggle; a hidden marker closes its popup. */
+/**
+ * Where MapLibre draws the park names (layer kw-park-labels: bold 14 px, at most 12 em wide, bottom 0.5 em above the
+ * north edge), in client pixels – estimated with the canvas, since a symbol layer has no DOM box.
+ */
+/** What lies on top of the map: its controls and, from 768 px, the level bar (data-map-cover, next to the frame). */
+function coversOf(map: MapLibreMap): Element[] {
+  const host = map.getContainer().closest("[data-audit-ignore]")?.parentElement;
+  return [...map.getContainer().querySelectorAll(".maplibregl-ctrl"), ...(host?.querySelectorAll("[data-map-cover]") ?? [])];
+}
+
+function parkNameBoxes(map: MapLibreMap, parks: { name: string; longitude: number; latitude: number; radiusM: number }[]): ScreenBox[] {
+  const context = document.createElement("canvas").getContext("2d");
+  if (!context || map.getLayoutProperty("kw-park-names", "visibility") === "none") return [];
+  context.font = "bold 14px sans-serif";
+  const frame = map.getContainer().getBoundingClientRect();
+  return parks.map((park) => {
+    const { x, y } = map.project([park.longitude, circleRing(park, park.radiusM, 4)[0][1]]);
+    const width = context.measureText(park.name).width;
+    const w = Math.min(width, 12 * 14);
+    const h = Math.ceil(width / (12 * 14)) * 17;
+    return { x: frame.left + x - w / 2, y: frame.top + y - 7 - h, w, h };
+  });
+}
+
 function applyLayers(map: MapLibreMap, drawn: { marker: Marker; layer: LayerKey }[], layers: Record<LayerKey, boolean>) {
   for (const key of Object.keys(LAYER_IDS) as LayerKey[]) {
     for (const id of LAYER_IDS[key]) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", layers[key] ? "visible" : "none");

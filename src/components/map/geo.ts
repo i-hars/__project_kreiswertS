@@ -159,4 +159,36 @@ function placeGroups(points: ScreenPoint[], groupOf: (index: number) => number, 
   return placed;
 }
 
+/** A box on screen in pixels: left, top, width, height. */
+export type ScreenBox = { x: number; y: number; w: number; h: number };
+
+/**
+ * Vertical shifts in pixels that keep labels (the pathway pills) apart from each other and from obstacles: labels are
+ * placed in order, each at the first free spot of 0, below, above, twice below, … one label height plus `gapPx` per
+ * step, at most `maxSteps` away, so a label stays next to its line. A spot must be free of `hard` obstacles (site
+ * markers, name tags, map controls, the level bar) and of the labels placed before; a spot also free of `soft` ones
+ * (park names) wins if there is one. A label inside `frame` stays inside it. Without a free spot a label keeps its
+ * place. Empty boxes (hidden labels) stay put and block nothing.
+ */
+export function stackShifts(labels: ScreenBox[], hard: ScreenBox[], soft: ScreenBox[] = [], { gapPx = 6, maxSteps = 3, frame }: { gapPx?: number; maxSteps?: number; frame?: ScreenBox } = {}): number[] {
+  const hits = (a: ScreenBox, b: ScreenBox) => a.x < b.x + b.w + gapPx && b.x < a.x + a.w + gapPx && a.y < b.y + b.h + gapPx && b.y < a.y + a.h + gapPx;
+  const inside = (box: ScreenBox) => !frame || (box.y >= frame.y && box.y + box.h <= frame.y + frame.h);
+  const visible = (box: ScreenBox) => box.w > 0 && box.h > 0;
+  const placed = hard.filter(visible);
+  const optional = soft.filter(visible);
+  return labels.map((label) => {
+    if (!visible(label)) return 0;
+    const step = label.h + gapPx;
+    const shifts = Array.from({ length: 2 * maxSteps + 1 }, (_, index) => (index === 0 ? 0 : (index % 2 === 1 ? 1 : -1) * Math.ceil(index / 2) * step));
+    const keepInside = inside(label);
+    const free = (shift: number, blockers: ScreenBox[]) => {
+      const moved = { ...label, y: label.y + shift };
+      return (!keepInside || inside(moved)) && !blockers.some((other) => hits(moved, other));
+    };
+    const shift = shifts.find((value) => free(value, [...placed, ...optional])) ?? shifts.find((value) => free(value, placed)) ?? 0;
+    placed.push({ ...label, y: label.y + shift });
+    return shift;
+  });
+}
+
 const round = (value: number) => Math.round(value * 1e6) / 1e6;

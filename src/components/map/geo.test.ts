@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distanceKm } from "@/server/domain/geo";
-import { arc, boundsOf, circleRing, pointAlong, sliceAlong, spreadOffsets } from "./geo";
+import { arc, boundsOf, circleRing, pointAlong, sliceAlong, spreadOffsets, stackShifts, type ScreenBox } from "./geo";
 
 const KAMP_LINTFORT = { latitude: 51.5, longitude: 6.533 };
 const MOERS = { latitude: 51.451, longitude: 6.626 };
@@ -127,5 +127,40 @@ describe("sliceAlong", () => {
   it("clamps to the line and accepts the ends in either order", () => {
     expect(sliceAlong(line, -1, 2)).toEqual(line);
     expect(sliceAlong(line, 0.75, 0.25)[0][0]).toBeCloseTo(6.525, 6);
+  });
+});
+
+describe("stackShifts", () => {
+  const overlap = (a: ScreenBox, b: ScreenBox) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  const moved = (boxes: ScreenBox[], shifts: number[]) => boxes.map((box, index) => ({ ...box, y: box.y + shifts[index] }));
+
+  it("leaves free labels alone and stacks labels on the same spot without overlap (found 2026-11-30: pills A–E on top of each other)", () => {
+    const pill = (x: number, y: number): ScreenBox => ({ x, y, w: 140, h: 32 });
+    const labels = [pill(100, 100), pill(110, 105), pill(120, 95), pill(600, 400), pill(105, 100)];
+    const result = moved(labels, stackShifts(labels, []));
+    expect(result[0].y).toBe(100);
+    expect(result[3].y).toBe(400);
+    for (let a = 0; a < result.length; a += 1) for (let b = a + 1; b < result.length; b += 1) expect(overlap(result[a], result[b])).toBe(false);
+  });
+
+  it("keeps labels off the obstacles (site markers, park names) and ignores hidden labels", () => {
+    const marker: ScreenBox = { x: 100, y: 100, w: 32, h: 32 };
+    const labels: ScreenBox[] = [{ x: 90, y: 104, w: 120, h: 32 }, { x: 95, y: 100, w: 0, h: 0 }];
+    const shifts = stackShifts(labels, [marker, { x: 0, y: 0, w: 0, h: 0 }]);
+    expect(overlap(moved(labels, shifts)[0], marker)).toBe(false);
+    expect(shifts[1]).toBe(0);
+  });
+
+  it("stays near its line, inside the frame, and gives way to park names only when there is room (found 2026-11-30: pills wandered under the level bar)", () => {
+    const label: ScreenBox = { x: 100, y: 20, w: 120, h: 32 };
+    const frame: ScreenBox = { x: 0, y: 0, w: 800, h: 500 };
+    // above is outside the frame, below is a park name, further below is free → below the park name
+    expect(stackShifts([label], [], [{ x: 100, y: 50, w: 120, h: 20 }], { frame })[0]).toBe(76);
+    // park names everywhere within reach → the label keeps its place on the name rather than wandering off
+    const names = [0, 1, 2, 3].map((step): ScreenBox => ({ x: 100, y: 20 + step * 38, w: 120, h: 32 }));
+    expect(stackShifts([label], [], names, { frame })[0]).toBe(0);
+    // hard obstacles all the way down → no free spot within 3 steps → keeps its place
+    const wall = [0, 1, 2, 3].map((step): ScreenBox => ({ x: 100, y: 20 + step * 38, w: 120, h: 32 }));
+    expect(stackShifts([label], wall, [], { frame })[0]).toBe(0);
   });
 });
