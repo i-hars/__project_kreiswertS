@@ -9,7 +9,7 @@ import { PackageIcon } from "./icons";
 const KEYS = [
   "sheet", "granulate", "regrind", "film", "component", "mixed", "bales",
   "metals", "wood", "paper", "glass", "textiles", "minerals", "surplus", "electronics",
-  "producer", "recycler", "logistics", "construction", "packaging",
+  "producer", "recycler", "logistics", "construction", "packaging", "pet-flakes",
 ] as const;
 
 const PHOTOS = Object.fromEntries(KEYS.map((key) => [key, { src: `/images/renders/${key}.jpg`, width: 800, height: 600 }])) as Record<
@@ -18,6 +18,9 @@ const PHOTOS = Object.fromEntries(KEYS.map((key) => [key, { src: `/images/render
 >;
 
 export type PhotoKey = keyof typeof PHOTOS;
+
+/** Public path of a photo, for places that build DOM nodes themselves (map popups). */
+export const photoSrc = (key: PhotoKey): string => PHOTOS[key].src;
 
 /** Photo per material form (keys of the catalogue in scripts/seed/reference.mjs). "other" and unknown forms have none. */
 export const FORM_PHOTOS: Record<string, PhotoKey> = { sheet: "sheet", granulate: "granulate", regrind: "regrind", film: "film", component: "component", mixed: "mixed" };

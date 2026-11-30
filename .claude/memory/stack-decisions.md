@@ -5,7 +5,7 @@ metadata:
   type: project
 ---
 
-Stack from slides 1+2 in `~/__project_applied_research/Praesentation/folien/` (Next.js + TypeScript, Node.js, React, Better Auth, Zod, Data Access Layer, ORM, PostgreSQL); data model = slide 3 (ER diagram 2026-11-18).
+Stack from slides 1+2 in `~/mk_dev/__project_applied_research/Praesentation/folien/` (Next.js + TypeScript, Node.js, React, Better Auth, Zod, Data Access Layer, ORM, PostgreSQL); data model = slide 3 (ER diagram 2026-11-18).
 
 User decisions 2026-11-19:
 - **ORM: Drizzle** (not Prisma) – the DB is maintained externally, schema can be imported with `drizzle-kit pull`.

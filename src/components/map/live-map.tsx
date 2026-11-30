@@ -32,6 +32,7 @@ import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, stackShifts, type
 import { markerClass, type MarkerKind } from "./marker-style";
 import { flowAt, materialColour, PATHWAY_WASH, REVEAL, revealProgress, revealTotal, revealWindow, ripple, tipLight, type FlowFeature } from "./pathway-style";
 import { popupContent, type PopupLink, type PopupSpec, type PopupStat } from "./popup-content";
+import { photoSrc, type PhotoKey } from "@/components/ui/material-photo";
 import { insideRegion, levelAt, outsideRing, parentLevel, REGION_LEVELS, type Region, type RegionLevel } from "./region";
 import { EyeIcon, EyeOffIcon, MapIcon } from "@/components/ui/icons";
 import { buttonQuiet } from "@/components/ui/elements";
@@ -127,6 +128,13 @@ const SWATCH: Record<LayerKey, string> = {
 };
 /** The comets are redrawn at most ~50 times a second: a smooth glide for a few dozen tiny features. */
 const FLOW_FRAME_MS = 20;
+
+/** Popup pictures (user, 2026-11-30: every clickable popup shows one): a pathway by its material, a site by what it
+ * does on the platform (the map data carries no company kind), a park as a producing site. Own renders, examples only. */
+const PARK_PHOTO = photoSrc("producer");
+const MATERIAL_PHOTOS: Record<string, PhotoKey> = { ldpe: "film", lldpe: "film", pet: "pet-flakes", mixed: "mixed", unknown: "mixed", aluminium: "metals", steel: "metals", copper: "metals" };
+const materialPhoto = (key: string | undefined) => photoSrc((key && MATERIAL_PHOTOS[key]) || "granulate");
+const SITE_PHOTOS: Record<MarkerKind, PhotoKey> = { offers: "producer", requests: "recycler", both: "bales", own: "producer", plain: "producer" };
 
 type Navigate = (href: string) => void;
 
@@ -278,7 +286,7 @@ const SITE_SPACING_PX = 44;
 /** Air around a fitted view; with the level bar on the map (from 768 px) more at the top, so no marker lies under it. */
 const viewPadding = (withBar: boolean) => (withBar && window.matchMedia("(min-width: 768px)").matches ? { top: 112, bottom: 48, left: 48, right: 48 } : 48);
 
-export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[420px] md:h-[520px]", overlay, interactive = false, region: regionProp = null }: Props) {
+export function LiveMap({ parks, markers = [], pathways = [], radius = null, label, t, className = "h-[540px] md:h-[680px]", overlay, interactive = false, region: regionProp = null }: Props) {
   const region = interactive ? regionProp : null;
   const [level, setLevel] = useState<RegionLevel>("district");
   const router = useRouter();
@@ -426,7 +434,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       if (!park) return;
       parkPopup
         .setLngLat(event.lngLat)
-        .setDOMContent(popupContent({ mark: { kind: "park" }, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
+        .setDOMContent(popupContent({ mark: { kind: "park" }, image: PARK_PHOTO, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
         .addTo(map);
     };
     map.on("click", "kw-parks-fill", onParkClick);
@@ -495,7 +503,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       const base: [number, number] = pill && !middle ? [22, slot * 36] : middle ? [0, 0] : [(slot % 2 === 0 ? -1 : 1) * Math.ceil(slot / 2) * 32, 34];
       const marker = new lib.Marker({ element, offset: base, ...(pill && !middle ? { anchor: "left" as const } : {}) })
         .setLngLat(middle ?? [pathway.from.longitude, pathway.from.latitude])
-        .setPopup(popupOf({ mark: { kind: "flow", text: pathway.code, colour }, eyebrow: `${t.pathway} ${pathway.code}`, title: pathway.title, tags: pathway.tags, lines: pathway.lines }))
+        .setPopup(popupOf({ mark: { kind: "flow", text: pathway.code, colour }, image: materialPhoto(pathway.material?.key), eyebrow: `${t.pathway} ${pathway.code}`, title: pathway.title, tags: pathway.tags, lines: pathway.lines }))
         .addTo(map);
       created.push({ marker, layer: "flows" });
       labels.push({ marker, base });
@@ -528,7 +536,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       }
       // One ping when a marker becomes the selected one or part of the highlighted group.
       if (animate && (entry.selected || entry.highlighted)) visual.classList.add("kw-ping");
-      const marker = new lib.Marker({ element }).setLngLat([entry.longitude, entry.latitude]).setPopup(popupOf({ mark: { kind: "site" }, title: entry.title, subtitle: entry.subtitle, place: entry.place, stats: entry.stats, lines: entry.lines, links: entry.links })).addTo(map);
+      const marker = new lib.Marker({ element }).setLngLat([entry.longitude, entry.latitude]).setPopup(popupOf({ mark: { kind: "site" }, image: photoSrc(SITE_PHOTOS[entry.kind]), title: entry.title, subtitle: entry.subtitle, place: entry.place, stats: entry.stats, lines: entry.lines, links: entry.links })).addTo(map);
       created.push({ marker, layer: "sites" });
       sites.push(marker);
       if (interactive) element.addEventListener("click", () => map.easeTo({ center: [entry.longitude, entry.latitude], duration: reduceMotion ? 0 : 500 }));
