@@ -97,7 +97,11 @@ export default async function HomePage() {
             </p>
           </div>
 
-          <div className="group relative min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] sm:min-h-[460px]">
+          <Link
+            href={ROUTES.about}
+            aria-label={`${t.home.cta.badge}: ${t.home.teaser.title}`}
+            className="group relative block min-h-[360px] overflow-hidden rounded-[2rem] bg-mint shadow-[0_24px_70px_rgb(25_55_43/0.12)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand sm:min-h-[460px]"
+          >
             <Image
               src="/images/renders/regrind.jpg"
               alt={t.home.teaser.imageAlt}
@@ -119,7 +123,7 @@ export default async function HomePage() {
                 <ArrowUpRightIcon size={20} />
               </span>
             </div>
-          </div>
+          </Link>
         </section>
 
         <section aria-label={t.home.stats.label} className="border-y border-line/80 bg-app">
@@ -221,7 +225,9 @@ export default async function HomePage() {
                 {t.home.cta.badge}
               </p>
               <h2 className="max-w-[22ch] text-[clamp(1.7rem,3vw,2.5rem)] leading-[1.1] font-semibold tracking-[-0.04em] text-balance">
-                {t.home.teaser.title}
+                <Link href={ROUTES.about} className="rounded hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                  {t.home.teaser.title}
+                </Link>
               </h2>
               <p className="mt-4 max-w-[52ch] text-[15px] leading-relaxed text-on-brand-muted">{t.home.teaser.text}</p>
               <Link href={exploreHref} className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-surface px-5 py-3 text-[14px] font-semibold text-ink transition-transform hover:-translate-y-0.5 hover:bg-mint">

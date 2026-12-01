@@ -41,7 +41,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
   const forms = names(request.forms, locale, c.anyForm);
 
   return (
-    <article className="grid gap-4 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5">
+    <article className="group grid gap-4 rounded-2xl border border-line bg-surface p-4 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-highlight/50 hover:shadow-[0_16px_36px_rgb(16_32_24/0.12)] focus-within:-translate-y-1 focus-within:border-highlight/50 focus-within:shadow-[0_16px_36px_rgb(16_32_24/0.12)] motion-reduce:transition-none sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5">
       {/* Pictures of all accepted forms with a "wanted" band (decision of 2026-11-28, preview Gesuch:B): same frame as
           the offer card, but the band says the material is sought, not available. */}
       <FormPhotos forms={request.forms.map((form) => form.key)} category={request.category?.key} sizes="120px" className="hidden h-[5.625rem] w-[7.5rem] sm:grid">

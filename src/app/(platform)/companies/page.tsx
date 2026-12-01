@@ -93,10 +93,10 @@ export default async function CompaniesPage({ searchParams }: Props) {
         ) : (
           <ul className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
             {sites.map((site) => (
-              <li key={site.id} className="grid content-start gap-3 overflow-hidden rounded-2xl border border-line bg-surface p-5">
+              <li key={site.id} className="group grid content-start gap-3 overflow-hidden rounded-2xl border border-line bg-surface p-5 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-highlight/50 hover:shadow-[0_16px_36px_rgb(16_32_24/0.12)] focus-within:-translate-y-1 focus-within:border-highlight/50 focus-within:shadow-[0_16px_36px_rgb(16_32_24/0.12)] motion-reduce:transition-none">
                 {INDUSTRY_PHOTOS[site.industry] && (
-                  <div className="relative -mx-5 -mt-5 mb-1">
-                    <StockPhoto photo={INDUSTRY_PHOTOS[site.industry]} sizes="(min-width: 1280px) 400px, (min-width: 768px) 50vw, 100vw" className="h-32 w-full rounded-none" />
+                  <div className="relative -mx-5 -mt-5 mb-1 overflow-hidden">
+                    <StockPhoto photo={INDUSTRY_PHOTOS[site.industry]} sizes="(min-width: 1280px) 400px, (min-width: 768px) 50vw, 100vw" className="h-32 w-full rounded-none transition-transform duration-500 group-hover:scale-105 group-focus-within:scale-105 motion-reduce:transition-none" />
                     <span className="absolute right-2 bottom-2 rounded-md bg-surface/90 px-2 py-0.5 text-[13px] text-ink">{c.examplePicture}</span>
                   </div>
                 )}

@@ -10,7 +10,7 @@ import type { Origin } from "@/server/domain/listing";
 import type { OfferCard as OfferCardData } from "@/server/dal/offer-view";
 import { Badge } from "@/components/ui/elements";
 import { ArrowRightIcon, BuildingIcon, CalendarIcon, MapPinIcon, RefreshIcon, TruckIcon } from "@/components/ui/icons";
-import { offerPath } from "@/components/layout/links";
+import { offerPath, sitePath } from "@/components/layout/links";
 import { MaterialPhoto } from "@/components/ui/material-photo";
 import type { Formatters } from "./format";
 
@@ -161,10 +161,10 @@ export function OfferCard({
                 </p>
               </div>
               <Link
-                href={href ?? offerPath(offer.id)}
+                href={sitePath(offer.site.id)}
                 className="inline-flex min-h-9 flex-none items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-mint focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
               >
-                {t.map.viewOffer}
+                {t.map.viewCompany}
                 <ArrowRightIcon size={15} className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />
               </Link>
             </div>
