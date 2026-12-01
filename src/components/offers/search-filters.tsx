@@ -40,7 +40,8 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
   const s = t.search;
   const bar = layout === "bar";
   const enabled = catalogue.categories.filter((category) => category.enabled);
-  const ids = new Set(enabled.map((category) => category.id));
+  const categories = query.categoryId ? enabled.filter((category) => category.id === query.categoryId) : enabled;
+  const ids = new Set(categories.map((category) => category.id));
   const types = catalogue.types.filter((type) => ids.has(type.categoryId));
   const forms = catalogue.forms.filter((form) => ids.has(form.categoryId));
   // A named group of fields. In the bar its name stands in a fixed column on the left from 1024 px.
@@ -54,6 +55,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
   );
   return (
     <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(16_32_24/0.025)] sm:p-6" aria-label={s.filters}>
+      {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
       {group(
         "filter-scope",
         s.scope,

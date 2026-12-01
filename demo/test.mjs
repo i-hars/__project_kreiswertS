@@ -143,16 +143,63 @@ try {
       return `h1 "${(await page.locator("h1").first().innerText()).slice(0, 60)}"`;
     });
   }
-  await step("offer cards reveal the material overview on hover and keyboard focus", async () => {
+  await step("category cards filter the offer list", async () => {
+    await open("/offers?scope=radius&radiusKm=100");
+    const catalogue = (await api("GET", "/api/catalogue")).json;
+    for (const key of ["plastics", "metals", "wood", "paper"]) {
+      const category = catalogue.categories.find((entry) => entry.key === key);
+      check(category?.enabled, `${key} is not in the initial scope`);
+      check(await page.locator(`a[href*="categoryId=${category.id}"]`).count() === 1, `${key} has no clickable category card`);
+    }
+
+    const metals = catalogue.categories.find((entry) => entry.key === "metals");
+    const metalOffers = await api("GET", `/api/offers?scope=radius&radiusKm=100&categoryId=${metals.id}`);
+    check(metalOffers.status === 200 && metalOffers.json.offers.length > 0, "the demo has no metal offers to filter");
+    check(metalOffers.json.offers.every((offer) => offer.category?.id === metals.id), "the category filter returned another material");
+
+    const metalCard = page.locator(`a[href*="categoryId=${metals.id}"]`).first();
+    await metalCard.click();
+    await page.waitForURL(new RegExp(`categoryId=${metals.id}(?:&|$)`));
+    const selectedCard = page.locator('section[aria-labelledby="categories"] a[aria-current="page"]');
+    check(await selectedCard.count() === 1, "the selected category is not marked");
+    const visibleTitles = await page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') }).locator("h3").allTextContents();
+    check(JSON.stringify(visibleTitles) === JSON.stringify(metalOffers.json.offers.map((offer) => offer.title)), "the offer cards do not match the selected category");
+    check(!new URL(await selectedCard.getAttribute("href"), page.url()).searchParams.has("categoryId"), "clicking the selected category does not clear the filter");
+    await page.selectOption('form[method="get"] select[name="sort"]', "quantity");
+    await Promise.all([page.waitForURL(new RegExp(`categoryId=${metals.id}.*sort=quantity`)), page.locator('form[method="get"] button[type="submit"]').first().click()]);
+    check(page.url().includes(`categoryId=${metals.id}`), "applying another filter dropped the selected category");
+    return `${visibleTitles.length} metal offers`;
+  });
+  await step("offer cards reveal expanded material details on hover and keyboard focus", async () => {
     await open("/offers");
     const card = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') }).first();
     const preview = card.locator("[data-offer-preview]");
+    const listingItem = card.locator("xpath=..");
+    const columns = await card.evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
+    check(columns === 3, `the offer grid has ${columns} columns instead of 3`);
     check(await preview.count() === 1, "the offer card has no material preview");
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "hidden"), "the desktop preview should start hidden");
+    const initialHeight = await listingItem.evaluate((element) => element.getBoundingClientRect().height);
     await card.hover();
+    await page.waitForTimeout(500);
+    check(await preview.evaluate((element) => getComputedStyle(element).visibility === "hidden"), "the preview opened before the hover delay");
     await preview.waitFor({ state: "visible" });
+    await page.waitForTimeout(350);
     check((await preview.innerText()).trim().length > 0, "the hover preview is empty");
+    check(await preview.evaluate((element) => getComputedStyle(element).backgroundColor !== "rgba(0, 0, 0, 0)"), "the preview has no opaque background");
+    check(await card.evaluate((element) => getComputedStyle(element).position === "relative"), "the offer card left the grid flow");
+    check(await preview.evaluate((element) => getComputedStyle(element).position === "absolute"), "the details are not rendered as an overlay");
+    check(await listingItem.evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, initialHeight), "opening the preview changed the grid item's height");
+    check((await preview.locator("dl > div").count()) >= 6, "the expanded card is missing material details");
+    check(await preview.locator("div.grid.justify-items-start > p").evaluate((element) => {
+      const link = element.parentElement?.querySelector("a");
+      return Boolean(link && (element.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING));
+    }), "the company name is not above the company details link");
     await page.mouse.move(0, 0);
+    await page.waitForTimeout(100);
+    check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "the preview disappeared before its closing transition");
+    check(await listingItem.evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, initialHeight), "closing the preview shifted the grid");
+    await preview.waitFor({ state: "hidden" });
     await card.locator("h3 a").focus();
     await preview.waitFor({ state: "visible" });
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "keyboard focus did not reveal the preview");

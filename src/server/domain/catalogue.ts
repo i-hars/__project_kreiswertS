@@ -8,7 +8,7 @@ export type CatalogueCategory = {
   key: string;
   nameEn: string;
   nameDe: string;
-  /** Only enabled categories can be published (Level 1: plastics). */
+  /** Only enabled categories can be published (initial scope: plastics, metals, wood, paper and cardboard). */
   enabled: boolean;
   /** Units permitted for quantities and prices of this category. */
   unitKeys: string[];

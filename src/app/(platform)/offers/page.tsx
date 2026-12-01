@@ -1,5 +1,5 @@
 // Material offers (PG-09): local search in the own industrial park, wider search by radius with the same filters,
-// result rows, link to the map view, "Save search" (function no. 19). Verified sites and the administrator.
+// result cards, link to the map view, "Save search" (function no. 19). Verified sites and the administrator.
 import Link from "next/link";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { searchOffers } from "@/server/dal/offers";
@@ -34,6 +34,14 @@ export default async function OffersPage({ searchParams }: Props) {
       : result.park
         ? `${s.resultsPark} ${result.park.name}: ${result.total}`
         : `${s.resultsAll}: ${result.total}`;
+  const categoryHref = (categoryId: number) => {
+    const params = searchParamsOf(query, {
+      categoryId: query.categoryId === categoryId ? undefined : categoryId,
+      typeId: undefined,
+      formId: undefined,
+    });
+    return params ? `${ROUTES.offers}?${params}` : ROUTES.offers;
+  };
 
   return (
     <>
@@ -48,13 +56,19 @@ export default async function OffersPage({ searchParams }: Props) {
         }
       />
 
-      {/* Layout "Liste:B" (user, 2026-11-28): everything at full width, top to bottom – the categories as one slim row,
-          the filters as a bar, "save this search" as one row, then the offers as rows with fixed columns. */}
+      {/* Layout "Liste:B" (user, 2026-11-28): categories as a slim row, filters as a bar, then the offers as cards. */}
       <section className="grid gap-3" aria-labelledby="categories">
         <p id="categories" className="text-[15px] font-semibold">
           {s.categoriesTitle}
         </p>
-        <CategoryTiles categories={catalogue.categories} t={p} locale={page.locale} variant="chips" />
+        <CategoryTiles
+          categories={catalogue.categories}
+          t={p}
+          locale={page.locale}
+          variant="chips"
+          selectedCategoryId={query.categoryId}
+          categoryHref={categoryHref}
+        />
         <p className="text-[13px] leading-normal text-pretty text-muted">{s.categoriesNote}</p>
       </section>
 
@@ -110,16 +124,15 @@ export default async function OffersPage({ searchParams }: Props) {
                 }
               />
             ) : (
-              <ul className="grid gap-4">
+              <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                 {result.offers.map((offer) => (
-                  <li key={offer.id}>
+                  <li key={offer.id} className="min-w-0">
                     <OfferCard
                       offer={offer}
                       t={p}
                       locale={page.locale}
                       format={format}
                       showDistance={page.viewer.role === "member"}
-                      layout="row"
                       interactivePreview
                     />
                   </li>
