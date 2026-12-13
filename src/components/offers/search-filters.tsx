@@ -54,7 +54,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
     </div>
   );
   return (
-    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className={`grid rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(16_32_24/0.025)] ${bar ? "gap-5 p-5 sm:p-6" : "scroll-thin max-h-[520px] gap-2 overflow-y-auto p-3 [&_label]:text-[11px] [&_select]:h-8 [&_select]:text-[12px] [&_input:not([type=radio])]:h-8 [&_input:not([type=radio])]:text-[12px] [&_input[type=radio]]:size-4 [&_button]:h-9 [&_button]:text-[12px]"}`} aria-label={s.filters}>
+    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className={`grid rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(16_32_24/0.025)] ${bar ? "gap-5 p-5 sm:p-6" : "scroll-thin max-h-[360px] gap-1.5 overflow-y-auto p-2.5 [&_label]:text-[11px] [&_select]:h-8 [&_select]:text-[12px] [&_input:not([type=radio])]:h-8 [&_input:not([type=radio])]:text-[12px] [&_input[type=radio]]:size-4 [&_button]:h-9 [&_button]:text-[12px]"}`} aria-label={s.filters}>
       {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
       {group(
         "filter-query",

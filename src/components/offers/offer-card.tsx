@@ -158,7 +158,19 @@ export function OfferCard({
               </Link>
             </Heading>
             <p className="mt-0.5 truncate whitespace-nowrap text-[12px] text-muted">
-              {material ? <Marked text={material} words={searchWords} /> : t.common.notStated} · <span translate="no" className="whitespace-nowrap">{offer.ref}</span>
+              {typeName ? (
+                <span className="mr-1 inline-flex rounded-md bg-[rgb(230,238,244)] px-1.5 py-0.5 font-semibold text-[rgb(46,93,125)]">
+                  <Marked text={typeName} words={searchWords} />
+                </span>
+              ) : null}
+              {formName ? (
+                <span className="mr-1 inline-flex rounded-md bg-[rgb(244,232,210)] px-1.5 py-0.5 font-semibold text-[rgb(130,93,40)]">
+                  <Marked text={formName} words={searchWords} />
+                </span>
+              ) : (
+                !typeName && t.common.notStated
+              )}
+              <span translate="no" className="whitespace-nowrap">· {offer.ref}</span>
             </p>
             {hitLine && (
               <p className="mt-0.5 text-[13px] text-muted">
@@ -177,7 +189,7 @@ export function OfferCard({
           </div>
         </div>
 
-        <dl className={`grid min-w-0 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3 ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4" : ""}`}>
+        <dl className={`grid min-w-0 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2 ${row ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-x-4" : ""}`}>
           <div className="min-w-0">
             <dt className="text-[13px] text-muted">{t.search.available}</dt>
             <dd className="font-semibold tabular-nums">{format.quantity(offer.quantity, offer.unitKey)}</dd>
@@ -185,10 +197,6 @@ export function OfferCard({
           <div className="min-w-0">
             <dt className="text-[13px] text-muted">{t.detail.price}</dt>
             <dd className="font-semibold tabular-nums">{price.main}</dd>
-          </div>
-          <div className="min-w-0">
-            <dt className="text-[13px] text-muted">{t.offerForm.frequency}</dt>
-            <dd className="font-semibold break-words hyphens-auto">{format.frequency(offer.frequency, offer.recurrencePeriod)}</dd>
           </div>
         </dl>
 
@@ -203,45 +211,34 @@ export function OfferCard({
           <div className="grid gap-4 border-t border-line pt-4">
             <div className="min-w-0">
               <p className="text-[11px] font-semibold tracking-[0.12em] text-highlight uppercase">{t.detail.overview}</p>
-              <p className="mt-1 line-clamp-3 max-w-[72ch] text-[13px] leading-relaxed text-muted">
-                {offer.description || `${material || offer.title} · ${offer.site.companyName}`}
-              </p>
             </div>
-            <dl className="grid gap-x-5 gap-y-2 text-[13px] sm:grid-cols-2">
+            <dl className="grid gap-x-5 gap-y-2 text-[13px]">
               <div>
                 <dt className="text-muted">{t.detail.category}</dt>
                 <dd className="font-semibold">{offer.category ? nameOf(offer.category, locale) : t.common.notStated}</dd>
               </div>
               <div>
-                <dt className="text-muted">{t.detail.type}</dt>
-                <dd className="font-semibold">{typeName ?? t.common.notStated}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">{t.detail.form}</dt>
-                <dd className="font-semibold">{formName ?? t.common.notStated}</dd>
-              </div>
-              <div>
                 <dt className="text-muted">{t.detail.origin}</dt>
                 <dd className="font-semibold">{offer.origin ? t.labels.origin[offer.origin as Origin] ?? offer.origin : t.common.notStated}</dd>
               </div>
-              <div>
-                <dt className="text-muted">{t.search.available}</dt>
-                <dd className="font-semibold tabular-nums">{format.quantity(offer.quantity, offer.unitKey)}</dd>
-              </div>
-              <div>
-                <dt className="text-muted">{t.detail.price}</dt>
-                <dd className="font-semibold tabular-nums">{price.main}</dd>
-              </div>
             </dl>
-            {listingDetails}
-            <div className="grid justify-items-start gap-2 border-t border-line pt-3">
-              <p className="font-semibold text-[13px]">
-                {offer.site.companyName} – {offer.site.name}
-                {offer.origin && ` · ${t.labels.origin[offer.origin as Origin] ?? offer.origin}`}
-              </p>
+            <div className="grid gap-2 border-t border-line pt-3 text-[13px]">
+              <div className="flex items-start gap-2">
+                <MapPinIcon size={15} className="mt-px flex-none" />
+                <span>
+                  {[offer.site.parkName, offer.site.city].filter(Boolean).join(", ")}
+                  {showDistance && ` · ${format.distance(offer.distanceKm, offer.hasLocation)}`}
+                </span>
+              </div>
+              <div className="flex items-start gap-2">
+                <BuildingIcon size={15} className="mt-px flex-none" />
+                <span className="font-semibold">
+                  {offer.site.companyName} – {offer.site.name}
+                </span>
+              </div>
               <Link
                 href={sitePath(offer.site.id)}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-mint focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
+                className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-semibold text-ink transition-colors hover:bg-mint focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none"
               >
                 {t.map.viewCompany}
                 <ArrowRightIcon size={15} className="transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none" />

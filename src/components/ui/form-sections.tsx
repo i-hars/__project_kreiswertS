@@ -9,6 +9,8 @@ import { ChevronDownIcon } from "@/components/ui/icons";
 
 type Item<K extends string> = { key: K; label: string };
 
+export const compactListingForm = "[&_summary_h2]:text-lg [&_h3]:text-base [&_label]:text-sm [&_legend]:text-sm [&>div>h2]:text-xl";
+
 type Props<K extends string> = {
   title: string;
   /** Groups in order, e.g. required and optional sections; numbering runs on across the groups. */

@@ -61,10 +61,10 @@ export function TextInput({ id, error, hasHint, className = "", ...input }: Cont
 
 export function Select({ id, error, hasHint, children, className = "", ...select }: ControlExtras & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">) {
   return (
-    <div className={`${frame} relative flex items-center ${error ? invalid : ""} ${className}`}>
+    <div className={`${frame} relative flex items-center transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-highlight/60 hover:shadow-[0_6px_16px_rgb(16_32_24/0.08)] motion-reduce:transition-none ${error ? invalid : ""} ${className}`}>
       <select
         id={id}
-        className="h-11 w-full min-w-0 cursor-pointer appearance-none rounded-lg bg-canvas pr-10 pl-3.5 text-ink outline-none disabled:cursor-default"
+        className="h-11 w-full min-w-0 cursor-pointer appearance-none rounded-lg bg-canvas pr-10 pl-3.5 text-ink outline-none transition-[background-color] duration-200 disabled:cursor-default"
         {...described(id, error, hasHint)}
         {...select}
       >

@@ -121,7 +121,7 @@ export default async function OffersPage({ searchParams }: Props) {
           radius={radius}
           label={p.map.label}
           t={p.map}
-          className="h-[430px] xl:h-[520px]"
+          className="h-[300px] xl:h-[340px]"
           interactive
           region={HOME_REGION}
         />

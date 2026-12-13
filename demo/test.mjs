@@ -156,10 +156,58 @@ try {
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });
     return `h1 "${await page.locator("h1").first().innerText()}"`;
   });
+  await step("create forms use compact text and distinguish the request material groups", async () => {
+    for (const route of ["/my-offers/new", "/my-requests/new"]) {
+      await open(route);
+      check(await page.locator("form summary h2").first().evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) === 18, `${route}: section headings are not compact`);
+      check(await page.locator("label[for=title]").evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) === 14, `${route}: field labels are not compact`);
+    }
+    const catalogue = (await api("GET", "/api/catalogue")).json;
+    await page.locator("#categoryId").selectOption(String(catalogue.categories.find((category) => category.key === "plastics").id));
+    const groups = page.locator("#section-material fieldset");
+    check(await groups.count() === 2, "the material type and form groups are missing");
+    try {
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+        const backgrounds = await groups.evaluateAll((elements) => elements.map((element) => getComputedStyle(element.parentElement).backgroundColor));
+        check(backgrounds[0] !== backgrounds[1], `${theme}: the material groups have the same background`);
+      }
+      await page.setViewportSize({ width: 390, height: 900 });
+      check(await groups.evaluateAll((elements) => elements.every((element) => element.getBoundingClientRect().right <= document.documentElement.clientWidth)), "material groups overflow on mobile");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+    }
+  });
+  await step("request form allows independent multiple selections and saves them", async () => {
+    const catalogue = (await api("GET", "/api/catalogue")).json;
+    const plastics = catalogue.categories.find((category) => category.key === "plastics");
+    const pick = (list, key) => list.find((entry) => entry.categoryId === plastics.id && entry.key === key).id;
+    const typeIds = ["hdpe", "pp"].map((key) => pick(catalogue.types, key));
+    const formIds = ["sheet", "regrind"].map((key) => pick(catalogue.forms, key));
+    await open("/my-requests/new");
+    await page.locator("#title").fill("Demo multi-selection check");
+    await page.locator("#categoryId").selectOption(String(plastics.id));
+    for (const id of typeIds) await page.locator(`#type-${id}`).check();
+    for (const id of formIds) await page.locator(`#form-${id}`).check();
+    await page.locator("#section-commercial summary").click();
+    for (const term of ["exw", "fca", "fob"]) await page.locator(`#delivery-${term}`).check();
+    await page.locator("#delivery-exw").uncheck();
+    for (const id of typeIds) check(await page.locator(`#type-${id}`).isChecked(), "selecting another type cleared the first");
+    for (const id of formIds) check(await page.locator(`#form-${id}`).isChecked(), "selecting another form cleared the first");
+    await Promise.all([page.waitForURL(/\/my-requests\/\d+\/edit\?saved=1/), page.getByRole("button", { name: "Save as draft" }).click()]);
+    await page.reload();
+    for (const id of typeIds) check(await page.locator(`#type-${id}`).isChecked(), "a selected type was not saved");
+    for (const id of formIds) check(await page.locator(`#form-${id}`).isChecked(), "a selected form was not saved");
+    for (const term of ["fca", "fob"]) check(await page.locator(`#delivery-${term}`).isChecked(), "a selected delivery term was not saved");
+    check(!(await page.locator("#delivery-exw").isChecked()), "a deselected delivery term was saved");
+  });
   await step("the platform menu opens a side drawer with profile and navigation", async () => {
     await page.getByRole("button", { name: /^(Menu|Menü)$/ }).click();
     const drawer = page.getByRole("complementary", { name: /^(Menu|Menü)$/ });
     await drawer.waitFor({ state: "visible" });
+    check(await drawer.evaluate((element) => element.getBoundingClientRect().width) <= 240, "drawer is not compact");
+    check(await page.locator("[data-platform-shell]").evaluate((element) => getComputedStyle(element).marginLeft) !== "0px", "opening the drawer does not shift the page");
     check(await drawer.getByRole("link", { name: /^(Dashboard|Material offers|Material requests|Map|Companies|My listings)$/ }).count() >= 6, "drawer navigation is incomplete");
     check(await drawer.getByRole("link", { name: /^(My account|Mein Konto)$/ }).count() === 1, "account link is missing from drawer");
     await page.mouse.click(1200, 450);
@@ -249,11 +297,9 @@ try {
     check(await card.evaluate((element) => getComputedStyle(element).position === "relative"), "the offer card left the grid flow");
     check(await preview.evaluate((element) => getComputedStyle(element).position === "absolute"), "the details are not rendered as an overlay");
     check(await listingItem.evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, initialHeight), "opening the preview changed the grid item's height");
-    check((await preview.locator("dl > div").count()) >= 6, "the expanded card is missing material details");
-    check(await preview.locator("div.grid.justify-items-start > p").evaluate((element) => {
-      const link = element.parentElement?.querySelector("a");
-      return Boolean(link && (element.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "the company name is not above the company details link");
+    check((await preview.locator("dl > div").count()) === 2, "the compact popup should show material category and origin");
+    check((await preview.innerText()).includes("Gewerbegebiet") || (await preview.innerText()).includes("Nord") || (await preview.innerText()).includes("Kamp"), "the compact popup is missing the location");
+    check(await preview.locator("a[href*=\"/sites/\"]").count() === 1, "the compact popup is missing the company link");
     await page.mouse.move(0, 0);
     await page.waitForTimeout(100);
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "the preview disappeared before its closing transition");

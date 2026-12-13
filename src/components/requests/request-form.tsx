@@ -16,7 +16,7 @@ import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { RequestInput } from "@/server/validation/requests";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
 import { Badge, Notice, buttonPrimary, buttonSecondary, grid12 } from "@/components/ui/elements";
-import { FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
+import { compactListingForm, FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
 import { Choice, Field, FieldGroup, Select, TextArea, TextInput } from "@/components/ui/form";
 import { editRequestPath, requestPath } from "@/components/layout/links";
 import { checkRequestForm, criteriaOf, emptyCriterion, fromInput, type CriterionState, type RequestFormState } from "./request-form-state";
@@ -214,7 +214,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
       <form
         ref={formRef}
         noValidate
-        className="grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6"
+        className={`grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6 ${mode === "create" ? compactListingForm : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void save("view");
@@ -242,30 +242,34 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
               </Select>
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              <FieldGroup legend={`${f.types} *`} hint={f.typesHint} error={error("typeIds")}>
-                <div className="grid grid-cols-2 gap-x-4">
-                  {types.map((type) => (
+              <div className="rounded-xl border border-blue/30 bg-blue-soft p-4">
+                <FieldGroup legend={`${f.types} *`} hint={f.typesHint} error={error("typeIds")}>
+                  <div className="grid grid-cols-2 gap-x-4">
+                    {types.map((type) => (
+                      <Choice
+                        key={type.id}
+                        id={`type-${type.id}`}
+                        checked={state.typeIds.includes(String(type.id))}
+                        onChange={(event) => set("typeIds", toggle(state.typeIds, String(type.id), event.target.checked))}
+                        label={nameOf(type, locale)}
+                      />
+                    ))}
+                  </div>
+                </FieldGroup>
+              </div>
+              <div className="rounded-xl border border-amber/30 bg-amber-soft p-4">
+                <FieldGroup legend={`${f.forms} *`} hint={f.formsHint} error={error("formIds")}>
+                  {forms.map((form) => (
                     <Choice
-                      key={type.id}
-                      id={`type-${type.id}`}
-                      checked={state.typeIds.includes(String(type.id))}
-                      onChange={(event) => set("typeIds", toggle(state.typeIds, String(type.id), event.target.checked))}
-                      label={nameOf(type, locale)}
+                      key={form.id}
+                      id={`form-${form.id}`}
+                      checked={state.formIds.includes(String(form.id))}
+                      onChange={(event) => set("formIds", toggle(state.formIds, String(form.id), event.target.checked))}
+                      label={nameOf(form, locale)}
                     />
                   ))}
-                </div>
-              </FieldGroup>
-              <FieldGroup legend={`${f.forms} *`} hint={f.formsHint} error={error("formIds")}>
-                {forms.map((form) => (
-                  <Choice
-                    key={form.id}
-                    id={`form-${form.id}`}
-                    checked={state.formIds.includes(String(form.id))}
-                    onChange={(event) => set("formIds", toggle(state.formIds, String(form.id), event.target.checked))}
-                    label={nameOf(form, locale)}
-                  />
-                ))}
-              </FieldGroup>
+                </FieldGroup>
+              </div>
             </div>
           </>,
         )}

@@ -39,7 +39,7 @@ import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { OfferInput } from "@/server/validation/offers";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
 import { Badge, Notice, buttonPrimary, buttonSecondary, grid12 } from "@/components/ui/elements";
-import { FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
+import { compactListingForm, FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
 import { Choice, Field, FieldGroup, Select, TextArea, TextInput } from "@/components/ui/form";
 import { editOfferPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "./format";
@@ -374,7 +374,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
       <form
         ref={formRef}
         noValidate
-        className="grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6"
+        className={`grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6 ${mode === "create" ? compactListingForm : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void save("preview");
