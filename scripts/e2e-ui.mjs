@@ -120,7 +120,7 @@ async function header(browser) {
   const errors = [];
   const ctx = await context(browser);
   const page = await open(ctx, "/dashboard", errors);
-  const head = page.locator("body > header");
+  const head = page.locator(":is(body, [data-platform-shell]) > header");
   const create = head.getByRole("button", { name: "Erstellen" });
   const account = head.getByRole("button", { name: "Kontomenü" });
   // by id: the button names change with the language
@@ -134,10 +134,10 @@ async function header(browser) {
   check("three main entries without icons", (await head.locator("nav li").count()) === 3 && (await head.locator("nav svg").count()) === 0);
 
   // side menu (PR #5, label "Menü" since PR #6): every page of the platform, the account, language, appearance and log out
-  const menuButton = head.getByRole("button", { name: "Menü" });
+  const menuButton = head.getByRole("button", { name: "Menü", exact: true });
   await menuButton.click();
   const drawer = page.getByRole("complementary", { name: "Menü" });
-  check("side menu opens", await drawer.isVisible());
+  check("side menu opens", await drawer.waitFor({ state: "visible", timeout: 2_000 }).then(() => true, () => false));
   const drawerLinks = await drawer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   check(
     "side menu: six pages and the account",
@@ -235,12 +235,12 @@ async function header(browser) {
   const narrow = await context(browser, { width: 360, height: 740, scheme: "light" });
   const small = await open(narrow, "/dashboard", errors);
   const tops = await small.evaluate(() =>
-    [...document.querySelectorAll("body > header > div > a, body > header > div > div")].map((element) => Math.round(element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2)),
+    [...document.querySelectorAll(":is(body, [data-platform-shell]) > header > div > a, :is(body, [data-platform-shell]) > header > div > div")].map((element) => Math.round(element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2)),
   );
   check("360 px: logo and actions share one row", near(tops[0], tops[1], 2), tops.join());
   check("360 px: no sideways scrolling", await noSidewaysScroll(small));
   for (const name of ["Erstellen", "Kontomenü"]) {
-    const button = small.locator("body > header").getByRole("button", { name });
+    const button = small.locator(":is(body, [data-platform-shell]) > header").getByRole("button", { name });
     await button.click();
     const box = await small.locator(`[id='${await button.getAttribute("aria-controls")}']`).boundingBox();
     check(`360 px: ${name} panel inside the screen`, box.x >= 0 && box.x + box.width <= 360, JSON.stringify(box));
@@ -251,7 +251,7 @@ async function header(browser) {
   // administrator: no bell, no Create, three entries in one row
   const admin = await context(browser, { user: "admin" });
   const adminPage = await open(admin, "/dashboard", errors);
-  const adminHead = adminPage.locator("body > header");
+  const adminHead = adminPage.locator(":is(body, [data-platform-shell]) > header");
   check(
     "admin: three entries, no Create, no bell",
     (await adminHead.locator("nav li").count()) === 3 &&
@@ -265,7 +265,7 @@ async function header(browser) {
   // 1343 px: entries in their own row – member and administrator, German and English
   const headerRow = (p) =>
     p.evaluate(() => {
-      const element = document.querySelector("body > header");
+      const element = document.querySelector(":is(body, [data-platform-shell]) > header");
       const list = element.querySelector("nav ul");
       return { h: element.getBoundingClientRect().height, clipped: list.scrollWidth > list.clientWidth + 1, over: document.documentElement.scrollWidth > innerWidth };
     });
@@ -294,7 +294,7 @@ async function header(browser) {
   const out = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await login(out, "site_a");
   const outPage = await open(out, "/dashboard");
-  await outPage.locator("body > header").getByRole("button", { name: "Kontomenü" }).click();
+  await outPage.locator(":is(body, [data-platform-shell]) > header").getByRole("button", { name: "Kontomenü" }).click();
   await outPage.getByRole("button", { name: "Abmelden" }).click();
   await outPage.waitForURL(`${BASE}/`, { timeout: 15_000 });
   const session = (await (await out.request.get(`${BASE}/api/auth/get-session`)).text()).trim();

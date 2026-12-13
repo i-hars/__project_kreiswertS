@@ -23,7 +23,7 @@ npm run demo:test    # drives the built demo in the installed Chrome (needs demo
 | Node replacements | `sw/globals.js`, `sw/shims/` | `process`, `Buffer`, `node:crypto` (noble), `async_hooks`, `fs`, `path`, … |
 | Bundle | `build.mjs` | `vite build` → esbuild bundles the worker → `demo/out/<base path>/`; refuses to finish if a value of `.env*` appears in the output |
 | Start page | `boot.html` | downloads the database files with a progress bar, registers the worker, opens the app (`?next=` for deep links) |
-| Test | `test.mjs`, `serve.mjs` | 25 steps: start, notice, logins, pages, an offer, a refused cross-site write, a negotiation, administrator, worker restart, reset, deep link |
+| Test | `test.mjs`, `serve.mjs` | 37 steps: start, notice, logins, pages, an offer, a refused cross-site write, a negotiation, administrator, worker restart, reset, deep link |
 
 In the app itself the demo is one flag, `DEMO_STATIC` in `src/lib/demo.ts` (`NEXT_PUBLIC_DEMO_*`, set only by `build.mjs`).
 What it switches on:
@@ -41,7 +41,7 @@ The built files live only in the pages repository (`lu4k87.github.io/web_kreiswe
 `ai_dev_workflow_global/bin/publish_pages.py` keeps that folder on every run (`demo: app` in `config/projects.yaml`), scans
 it, adds the deep-link rule to `404.html` and the "Live demo" button to the project card.
 
-1. Build from a clean, committed state – the notice shows commit and date of `HEAD`: `git worktree add --detach <tmp> HEAD`,
+1. Node ≥ 22 (vinext uses `glob` of `node:fs/promises`; Node 20 stops with a SyntaxError). Build from a clean, committed state – the notice shows commit and date of `HEAD`: `git worktree add --detach <tmp> HEAD`,
    clone `node_modules` into it (`cp -Rc`; a symlink makes the local-path check stop the build), `npm run demo:db && npm run demo:build`.
 2. `npm run demo:serve` + `npm run demo:test` in that worktree.
 3. Replace `web_kreiswerts/app/` in the pages checkout with `demo/out/web_kreiswerts/app/`, commit only that path, push.

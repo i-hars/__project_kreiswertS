@@ -158,7 +158,7 @@ export function OfferCard({
                 <Marked text={offer.title} words={searchWords} />
               </Link>
             </Heading>
-            <p className={`mt-0.5 text-[12px] text-muted ${compact ? "" : "truncate whitespace-nowrap"}`}>
+            <p className={`mt-0.5 text-[12px] text-muted ${compact ? "" : "sm:truncate"}`}>
               {typeName ? (
                 <span className="mr-1 inline-flex rounded-md bg-blue-soft px-1.5 py-0.5 font-semibold text-ink">
                   <Marked text={typeName} words={searchWords} />
@@ -171,7 +171,7 @@ export function OfferCard({
               ) : (
                 !typeName && t.common.notStated
               )}
-              <span translate="no" className="whitespace-nowrap">· {offer.ref}</span>
+              <span translate="no" className="whitespace-nowrap">{compact ? "" : "· "}{offer.ref}</span>
             </p>
             {hitLine && (
               <p className="mt-0.5 text-[13px] text-muted">

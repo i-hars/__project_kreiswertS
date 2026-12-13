@@ -242,6 +242,8 @@ try {
     await drawer.waitFor({ state: "visible" });
     check(await drawer.evaluate((element) => element.getBoundingClientRect().width) <= 240, "drawer is not compact");
     check(await page.locator("[data-platform-shell]").evaluate((element) => getComputedStyle(element).marginLeft) !== "0px", "opening the drawer does not shift the page");
+    await page.waitForTimeout(600); // the shell slides for 420 ms
+    check(await page.locator(".platform-menu-trigger").evaluate((element) => element.getBoundingClientRect().right <= element.nextElementSibling.getBoundingClientRect().left), "the menu button covers the logo while the drawer is open");
     check(await drawer.getByRole("link", { name: /^(Dashboard|Material offers|Material requests|Map|Companies|My listings)$/ }).count() >= 6, "drawer navigation is incomplete");
     check(await drawer.getByRole("link", { name: /^(My account|Mein Konto)$/ }).count() === 1, "account link is missing from drawer");
     await page.mouse.click(1200, 450);

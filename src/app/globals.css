@@ -188,6 +188,8 @@
       width 420ms cubic-bezier(0.22, 1, 0.36, 1),
       margin-left 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  /* The header's backdrop-filter makes it the containing block of this fixed button: it moves with the shell
+     when the drawer opens and needs no offset of its own (that put it on top of the logo). */
   .platform-menu-trigger {
     position: fixed;
     top: 12px;
@@ -203,9 +205,6 @@
     .platform-navigation-open {
       width: calc(100% - 15rem);
       margin-left: 15rem;
-    }
-    .platform-navigation-open .platform-menu-trigger {
-      left: calc(15rem + 8px);
     }
   }
   .platform-navigation-drawer {
