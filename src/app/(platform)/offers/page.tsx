@@ -1,5 +1,6 @@
 // Material offers (PG-09): local search in the own industrial park, wider search by radius with the same filters,
 // result cards, link to the map view, "Save search" (function no. 19). Verified sites and the administrator.
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { searchOffers } from "@/server/dal/offers";
@@ -98,7 +99,7 @@ export default async function OffersPage({ searchParams }: Props) {
       {/* Layout "Liste:B" (user, 2026-11-28): categories as a slim row, filters as a bar, then the offers as cards. */}
       <section className="grid gap-2" aria-labelledby="categories">
         <p id="categories" className="text-[13px] font-semibold">
-          {s.categoriesTitle}
+          {s.categoriesTitle}<TermHelp term="categorySearch" label={s.categoriesTitle} locale={page.locale} />
         </p>
         <CategoryTiles
           categories={catalogue.categories}

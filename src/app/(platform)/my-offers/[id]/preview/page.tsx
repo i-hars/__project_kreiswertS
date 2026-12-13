@@ -1,5 +1,6 @@
 // Preview before publishing (PG-08 "Preview" → "Publish"): the offer exactly as verified sites will see it – the
 // same component and projection as the published detail – plus what is still missing and the Publish button.
+import { myOffersPath } from "@/components/offers/my-offers-tabs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AccessError } from "@/server/access";
@@ -10,10 +11,11 @@ import { idParam } from "@/server/validation/common";
 import { fieldErrorText } from "@/lib/api-client";
 import { BackLink, Notice, PageHeader, buttonSecondary } from "@/components/ui/elements";
 import { PencilIcon } from "@/components/ui/icons";
-import { ROUTES, editOfferPath, offerPath, previewOfferPath } from "@/components/layout/links";
+import { editOfferPath, offerPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferActions } from "@/components/offers/offer-actions";
 import { OfferDetailView } from "@/components/offers/offer-detail-view";
+import { OfferFeedbackNotice } from "@/components/offers/offer-feedback";
 import { platformPage } from "../../../gate";
 
 type Props = { params: Promise<{ id: string }> };
@@ -82,7 +84,7 @@ export default async function PreviewOfferPage({ params }: Props) {
       <PageHeader
         title={p.preview.title}
         intro={p.preview.intro}
-        back={<BackLink href={ROUTES.myOffers}>{p.offerForm.backToMyOffers}</BackLink>}
+        back={<BackLink href={myOffersPath(offer.status)}>{p.offerForm.backToMyOffers}</BackLink>}
         actions={
           offer.status !== "closed" &&
           page.viewer.site.status !== "declined" && (
@@ -94,6 +96,7 @@ export default async function PreviewOfferPage({ params }: Props) {
         }
       />
 
+      <OfferFeedbackNotice />
       {status}
 
       <OfferDetailView offer={offer} catalogue={catalogue} t={p} locale={page.locale} format={format} linkSupplier={false} />

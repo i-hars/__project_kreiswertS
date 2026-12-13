@@ -1,5 +1,6 @@
 // Company dashboard (PG-06): own active offers and drafts, the figures at a glance, recent enquiries, and the ways on –
 // create an offer or a request, explore materials, see the matches, negotiations, exchanges and the circularity overview. The administrator gets the overview of the verification work instead.
+import { myOffersPath } from "@/components/offers/my-offers-tabs";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { listSitesForReview } from "@/server/dal/admin";
@@ -68,8 +69,8 @@ export default async function DashboardPage() {
   const verified = site.verificationStatus === "verified";
   const glance: { value: number; label: string; href?: string }[] = [
     { value: active.length, label: d.activeOffers, href: ROUTES.myOffers },
-    { value: drafts.length, label: d.draftOffers, href: ROUTES.myOffers },
-    { value: ended.length, label: d.closedOffers, href: ROUTES.myOffers },
+    { value: drafts.length, label: d.draftOffers, href: myOffersPath("draft") },
+    { value: ended.length, label: d.closedOffers, href: myOffersPath("closed") },
     { value: unanswered.length, label: d.openEnquiries },
     { value: activeRequests.length, label: l2.activeRequests, href: ROUTES.myRequests },
     { value: openResponses.length, label: l2.newResponses, href: `${ROUTES.myRequests}#received` },

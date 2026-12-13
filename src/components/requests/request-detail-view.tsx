@@ -1,5 +1,7 @@
 // Individual request (PG-20): required material, technical acceptance criteria, quantity and demand frequency,
 // commercial and delivery requirements, the requesting site. Shows only the detail projection of the server.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -31,6 +33,7 @@ export function RequestDetailView({ request, catalogue, t, locale, format, back,
   const criteria = Object.entries(request.criteria)
     .map(([key, criterion]) => ({
       definition: catalogue.attributes.find((candidate) => candidate.categoryId === request.category?.id && candidate.key === key),
+      term: attributeTerm(request.category?.key, key),
       criterion,
     }))
     .filter((entry) => entry.definition !== undefined);
@@ -66,7 +69,7 @@ export function RequestDetailView({ request, catalogue, t, locale, format, back,
               {request.description && <p className="mb-4 text-[15px] leading-relaxed text-pretty whitespace-pre-line">{request.description}</p>}
               <Facts
                 rows={[
-                  { label: d.category, value: request.category ? nameOf(request.category, locale) : t.common.notStated },
+                  { key: "category", label: <>{d.category}<TermHelp term="categoryOverview" label={d.category} locale={locale} /></>, value: request.category ? nameOf(request.category, locale) : t.common.notStated },
                   { label: d.acceptedTypes, value: names(request.types, locale, t.common.notStated) },
                   { label: d.acceptedForms, value: names(request.forms, locale, t.common.notStated) },
                   { label: d.acceptedOrigins, value: originList(request.origins, t) },
@@ -98,12 +101,15 @@ export function RequestDetailView({ request, catalogue, t, locale, format, back,
               ) : (
                 // A list instead of a table: on narrow screens a third column (requirement / preference) would scroll out of view.
                 <dl className="grid">
-                  {criteria.map(({ definition, criterion }) => (
+                  {criteria.map(({ definition, criterion, term }) => (
                     <div
                       key={definition!.key}
                       className="grid gap-x-4 gap-y-1 border-b border-line py-2.5 text-[15px] last:border-b-0 sm:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_auto] sm:items-start"
                     >
-                      <dt className="min-w-0 font-medium break-words">{nameOf(definition!, locale)}</dt>
+                      <dt className="min-w-0 font-medium break-words">
+                        {nameOf(definition!, locale)}
+                        {term && <TermHelp term={term} label={nameOf(definition!, locale)} locale={locale} />}
+                      </dt>
                       <dd className="min-w-0 tabular-nums">{formatCriterion(definition!, criterion, locale)}</dd>
                       <dd>
                         <Badge tone={criterion.kind === "required" ? "solid" : "outline"}>{t.l2labels.criterionKind[criterion.kind]}</Badge>

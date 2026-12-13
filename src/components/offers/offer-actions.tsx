@@ -1,6 +1,8 @@
 "use client";
 // Buttons that change the state of an own offer: publish, renew, close, delete a draft (L1-005, L1-012, D05).
 // Closing and deleting ask first. The server decides whether the action is allowed; a refusal is shown as a sentence.
+import { useOfferFeedback } from "./offer-feedback";
+import { publishedFeedback } from "./offer-feedback-state";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { PlatformMessages } from "@/i18n/platform";
@@ -23,6 +25,7 @@ type Props = {
 
 export function OfferActions({ offerId, revision, actions, t, afterPath, primary }: Props) {
   const router = useRouter();
+  const { setFeedback, publishing, setPublishing } = useOfferFeedback();
   const [busy, setBusy] = useState<OfferActionKind | null>(null);
   const [error, setError] = useState("");
   const m = t.myOffers;
@@ -31,6 +34,11 @@ export function OfferActions({ offerId, revision, actions, t, afterPath, primary
   async function run(action: OfferActionKind) {
     if (action === "close" && !window.confirm(m.confirmClose)) return;
     if (action === "delete" && !window.confirm(m.confirmDelete)) return;
+    if (action === "publish") {
+      if (publishing) return;
+      setFeedback(null);
+      setPublishing(true);
+    }
     setBusy(action);
     setError("");
     const result =
@@ -38,10 +46,12 @@ export function OfferActions({ offerId, revision, actions, t, afterPath, primary
         ? await apiRequest("DELETE", `/api/my/offers/${offerId}`)
         : await apiRequest("POST", `/api/my/offers/${offerId}/${action}`, action === "close" ? {} : { expectedRevision: revision });
     if (!result.ok) {
+      if (action === "publish") setPublishing(false);
       setBusy(null);
       // Field problems (incomplete offer) are listed on the preview page; here the summary sentence is enough.
       return setError(apiErrorText(result.error, t.errors));
     }
+    if (action === "publish") setFeedback(publishedFeedback(offerId));
     if (afterPath) router.push(afterPath);
     router.refresh();
     setBusy(null);
@@ -55,7 +65,7 @@ export function OfferActions({ offerId, revision, actions, t, afterPath, primary
             key={action}
             type="button"
             onClick={() => run(action)}
-            disabled={busy !== null}
+            disabled={busy !== null || (action === "publish" && publishing)}
             className={action === primary ? buttonPrimary : action === "delete" || action === "close" ? buttonQuiet : buttonSecondary}
           >
             {action === "renew" && <RefreshIcon size={16} />}

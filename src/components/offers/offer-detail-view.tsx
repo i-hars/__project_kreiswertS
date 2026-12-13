@@ -1,6 +1,8 @@
 // Offer detail (L1-016, wireframe "offer detail"): head, material specifications, quantity and logistics, delivery
 // arrangements with the logistics responsibility, evidence; next to them the key facts, the enquiry and the offerer. The preview before publishing renders
 // this same component, so both follow the same visibility rules.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -52,8 +54,11 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
     .filter((definition) => !isUnknown(offer.attributes[definition.key]) || definition.critical)
     .map((definition) => {
       const value = offer.attributes[definition.key];
+      const label = nameOf(definition, locale);
+      const term = attributeTerm(offer.category?.key, definition.key);
       return {
-        label: nameOf(definition, locale),
+        key: definition.key,
+        label: <>{label}{term && <TermHelp term={term} label={label} locale={locale} />}</>,
         value: isUnknown(value) ? <span className="font-medium">{t.common.unknown}</span> : formatAttributeValue(definition, value, locale),
         note: isUnknown(value) ? d.criticalUnknown : undefined,
       };
@@ -128,7 +133,7 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
           <Section title={d.specs} icon={<RulerIcon size={18} />} id="specs">
             <Facts
               rows={[
-                { label: d.category, value: offer.category ? nameOf(offer.category, locale) : t.common.notStated },
+                { key: "category", label: <>{d.category}<TermHelp term="categoryOverview" label={d.category} locale={locale} /></>, value: offer.category ? nameOf(offer.category, locale) : t.common.notStated },
                 { label: d.type, value: offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : t.common.notStated },
                 { label: d.form, value: offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : t.common.notStated },
                 { label: d.origin, value: offer.origin ? (t.labels.origin[offer.origin as Origin] ?? offer.origin) : t.common.notStated },

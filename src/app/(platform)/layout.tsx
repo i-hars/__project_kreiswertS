@@ -7,6 +7,8 @@ import { messages } from "@/i18n/messages";
 import { unreadNotificationCount } from "@/server/dal/alerts";
 import { getMySite } from "@/server/dal/sites";
 import { getViewerOrGuest } from "@/server/viewer";
+import { OfferFeedbackProvider } from "@/components/offers/offer-feedback";
+import { NavigationContext } from "@/components/layout/navigation-context";
 import { PlatformHeader } from "@/components/layout/platform-header";
 import { SiteFooter } from "@/components/layout/site-footer";
 
@@ -24,7 +26,9 @@ export default async function PlatformLayout({ children }: { children: ReactNode
     <div data-platform-shell className="platform-shell flex min-h-dvh flex-col">
       <PlatformHeader t={t} locale={locale} isAdmin={viewer.role === "admin"} unread={unread} company={company} />
       <main id="content" className="app-area mx-auto grid max-w-[1440px] grid-cols-[minmax(0,1fr)] content-start gap-6 px-5 py-8 sm:px-12 lg:py-9">
-        {children}
+        <NavigationContext>
+          <OfferFeedbackProvider messages={t.platform.offerForm}>{children}</OfferFeedbackProvider>
+        </NavigationContext>
       </main>
       <SiteFooter t={t} />
     </div>

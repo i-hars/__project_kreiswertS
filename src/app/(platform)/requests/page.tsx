@@ -1,5 +1,6 @@
 // Material requests (PG-19, L2-002): open requests of other verified sites – own industrial park first, wider area
 // by radius with the same filters. Verified sites and the administrator.
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { searchRequests } from "@/server/dal/requests";
@@ -61,7 +62,7 @@ export default async function RequestsPage({ searchParams }: Props) {
 
       <section className="grid gap-2" aria-labelledby="request-categories">
         <p id="request-categories" className="text-[13px] font-semibold">
-          {p.search.categoriesTitle}
+          {p.search.categoriesTitle}<TermHelp term="categorySearch" label={p.search.categoriesTitle} locale={page.locale} />
         </p>
         <CategoryTiles
           categories={catalogue.categories}

@@ -1,6 +1,8 @@
 // "Compatibility" on a request or offer page (L2-005): the viewer's own listings compared with the one shown, each
 // with its result and a link to the full comparison.
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
+import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import type { MatchSummary, OwnMatch } from "@/server/dal/matches";
 import { Section, linkClass } from "@/components/ui/elements";
@@ -18,6 +20,7 @@ export function matchFacts(match: MatchSummary, t: PlatformMessages): string {
 }
 
 type Props = {
+  locale: Locale;
   items: OwnMatch[];
   /** Link of one item to its comparison page. */
   hrefOf: (item: OwnMatch) => string;
@@ -26,9 +29,9 @@ type Props = {
   t: PlatformMessages;
 };
 
-export function OwnMatchList({ items, hrefOf, text, empty, t }: Props) {
+export function OwnMatchList({ locale, items, hrefOf, text, empty, t }: Props) {
   return (
-    <Section title={t.matches.compatibilityTitle} icon={<HandshakeIcon size={18} />} id="compatibility">
+    <Section title={t.matches.compatibilityTitle} help={<TermHelp term="compatibility" label={t.matches.compatibilityTitle} locale={locale} />} icon={<HandshakeIcon size={18} />} id="compatibility">
       <p className="mb-3 text-[13px] leading-normal text-pretty text-muted">{text}</p>
       {items.length === 0 ? (
         <p className="text-[15px]">{empty}</p>

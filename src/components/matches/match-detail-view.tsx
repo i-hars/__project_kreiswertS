@@ -1,6 +1,8 @@
 // Individual match (PG-22): one request against one offer, criterion by criterion (L2-005, D15). Requirements decide
 // the result, preferences stand next to it, missing data is listed as questions for the offerer, preparation steps
 // name possible processors (L2-009 candidates). No score anywhere.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -35,19 +37,22 @@ export function MatchDetailView({ detail, catalogue, t, locale, format, back, tr
   const definitionOf = (key: string) => catalogue.attributes.find((candidate) => candidate.categoryId === request.category?.id && candidate.key === key);
 
   /** What the request asks and what the offer states, for one criterion. */
-  function sides(check: CriterionCheck): [string, string, string] {
+  function sides(check: CriterionCheck): [ReactNode, string, string] {
     const key = check.key;
     if (key.startsWith("attributes.")) {
       const attribute = key.slice("attributes.".length);
       const definition = definitionOf(attribute);
       const value = offer.attributes[attribute];
       if (!definition) return [attribute, "", ""];
-      return [nameOf(definition, locale), formatCriterion(definition, request.criteria[attribute], locale), value ? formatAttributeValue(definition, value, locale) : t.common.unknown];
+      const name = nameOf(definition, locale);
+      const term = attributeTerm(request.category?.key, attribute);
+      const heading = <>{name}{term && <TermHelp term={term} label={name} locale={locale} />}</>;
+      return [heading, formatCriterion(definition, request.criteria[attribute], locale), value ? formatAttributeValue(definition, value, locale) : t.common.unknown];
     }
     const label = m.criteria[key] ?? key;
     switch (key) {
       case "category":
-        return [label, request.category ? nameOf(request.category, locale) : t.common.notStated, offer.category ? nameOf(offer.category, locale) : t.common.unknown];
+        return [<>{label}<TermHelp term="categoryOverview" label={label} locale={locale} /></>, request.category ? nameOf(request.category, locale) : t.common.notStated, offer.category ? nameOf(offer.category, locale) : t.common.unknown];
       case "type":
         return [label, names(request.types, locale, t.common.notStated), offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : t.common.unknown];
       case "form":
@@ -159,7 +164,7 @@ export function MatchDetailView({ detail, catalogue, t, locale, format, back, tr
         <div className={`${stack} lg:col-span-8`}>
           <section className="grid gap-4 rounded-2xl border border-line bg-surface p-5 sm:p-6" aria-labelledby="result">
             <div className="flex flex-wrap items-center gap-3">
-              <h2 id="result" className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em]">{m.result}</h2>
+              <h2 id="result" className="text-[1.375rem] leading-tight font-semibold tracking-[-0.01em]">{m.result}<TermHelp term="compatibility" label={m.compatibilityTitle} locale={locale} /></h2>
               <MatchBadge result={evaluation.result} t={t} />
             </div>
             <p className="prose-justify text-[15px] leading-relaxed">{t.l2labels.matchResultText[evaluation.result]}</p>

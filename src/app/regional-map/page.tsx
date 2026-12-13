@@ -2,6 +2,7 @@
 // categories and simulated pathways. Everything comes from the public projection (publicMap) – this page cannot
 // show a contact, an address, a quantity or a price, because the server never hands them over. The interactive
 // map places parks only – listed sites are named in the park popup, never at an address.
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { getLocale } from "@/i18n/locale";
@@ -9,6 +10,7 @@ import { messages } from "@/i18n/messages";
 import { getCatalogue } from "@/server/dal/catalogue";
 import { publicMap, type PublicMap } from "@/server/dal/map";
 import { nameOf } from "@/server/domain/catalogue";
+import { getMySite } from "@/server/dal/sites";
 import { getViewerOrGuest } from "@/server/viewer";
 import { Badge, EmptyState, Notice, PageHeader, Section, buttonInverse } from "@/components/ui/elements";
 import { BuildingIcon, MapIcon, RecycleIcon, RefreshIcon } from "@/components/ui/icons";
@@ -36,12 +38,13 @@ export default async function RegionalMapPage() {
   const p = t.platform;
   const r = p.regional;
   const [viewer, data] = await Promise.all([getViewerOrGuest(await headers()), load()]);
+  const company = viewer.role === "member" && viewer.site ? await getMySite(viewer).then((site) => site.companyName, () => null) : null;
   const parkOf = (id: number | null) => data?.map.parks.find((park) => park.id === id) ?? null;
   const parkName = (id: number | null) => parkOf(id)?.name ?? null;
 
   return (
     <>
-      <SiteHeader t={t} locale={locale} variant="public" current="regionalMap" isMember={viewer.role !== "guest"} />
+      <SiteHeader t={t} locale={locale} variant="public" current="regionalMap" isMember={viewer.role !== "guest"} company={company} />
       <main id="content" className="app-area mx-auto grid max-w-[1328px] grid-cols-[minmax(0,1fr)] content-start gap-8 px-5 py-8 sm:px-8 lg:py-10">
         <PageHeader title={r.title} intro={r.lead} />
         <Notice>{r.publicNote}</Notice>
@@ -101,7 +104,7 @@ export default async function RegionalMapPage() {
               </ul>
             </Section>
 
-            <Section title={p.search.categoriesTitle} icon={<RecycleIcon size={18} />} id="categories">
+            <Section title={p.search.categoriesTitle} help={<TermHelp term="categoryOverview" label={p.search.categoriesTitle} locale={locale} />} icon={<RecycleIcon size={18} />} id="categories">
               <CategoryTiles categories={data.categories} t={p} locale={locale} />
               <p className="mt-3 text-[15px]">
                 <span className="font-semibold">{r.categories}:</span>{" "}

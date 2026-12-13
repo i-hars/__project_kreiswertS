@@ -4,6 +4,8 @@
 // "so schnell wie möglich ausfüllen"): description and technical requirements, minimum lot and timing, origin and
 // evidence, commercial and delivery requirements. Technical fields follow category and accepted forms. The browser checks with the same schema and rules as the server.
 // Layout like the offer form ("Form:A", user 2026-11-28): list of sections, fields, side column on the 12-column grid.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -230,7 +232,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
             <Field id="title" label={f.title} required hint={f.titleHint} error={error("title")}>
               <TextInput id="title" name="title" value={state.title} onChange={(event) => set("title", event.target.value)} maxLength={200} autoComplete="off" hasHint error={errors.title} />
             </Field>
-            <Field id="categoryId" label={f.category} required error={error("categoryId")}>
+            <Field id="categoryId" label={f.category} help={<TermHelp term="category" label={f.category} locale={locale} />} required error={error("categoryId")}>
               <Select id="categoryId" name="categoryId" value={state.categoryId} onChange={(event) => changeCategory(event.target.value)} error={errors.categoryId}>
                 <option value="">{t.offerForm.choose}</option>
                 {catalogue.categories.map((candidate) => (
@@ -327,6 +329,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
                   {definitions.map((definition) => (
                     <CriterionRow
                       key={definition.key}
+                      categoryKey={category?.key}
                       definition={definition}
                       value={state.criteria[definition.key] ?? emptyCriterion}
                       onChange={(change) => setCriterion(definition.key, change)}
@@ -452,6 +455,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
 
 /** One technical criterion: use (requirement / preference / not used) and the accepted range or value. */
 function CriterionRow({
+  categoryKey,
   definition,
   value,
   onChange,
@@ -459,6 +463,7 @@ function CriterionRow({
   t,
   locale,
 }: {
+  categoryKey?: string;
   definition: AttributeDefinition;
   value: CriterionState;
   onChange: (change: Partial<CriterionState>) => void;
@@ -470,12 +475,14 @@ function CriterionRow({
   const id = `crit-${definition.key}`;
   const name = nameOf(definition, locale);
   const label = `${name}${definition.unit ? ` (${definition.unit.replaceAll(" ", "\u00a0")})` : "" /* "g/10 min" never breaks */}`;
+  const term = attributeTerm(categoryKey, definition.key, "request");
+  const help = term && <TermHelp term={term} label={label} locale={locale} />;
   const invalid = error ? "x" : undefined;
   const numeric = definition.dataType === "number" || definition.dataType === "range" || definition.dataType === "integer";
 
   return (
     <li className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
-      <Field id={`${id}-kind`} label={label}>
+      <Field id={`${id}-kind`} label={label} help={help}>
         <Select id={`${id}-kind`} value={value.kind} onChange={(event) => onChange({ kind: event.target.value as CriterionState["kind"] })} aria-label={`${name}: ${f.criterionKind}`}>
           <option value="">{f.notUsed}</option>
           <option value="required">{t.l2labels.criterionKind.required}</option>
