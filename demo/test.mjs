@@ -131,6 +131,40 @@ try {
     check(await metrics.locator("dl > div").count() === 3, "the overview does not show all three metric cards");
     check(await page.getByRole("link", { name: /Continue as a guest/ }).count() > 0, "the guest call to action is missing");
   });
+  await step("map controls stay reachable beside the statistics and above the credits", async () => {
+    const original = page.viewportSize();
+    const map = page.locator(".maplibregl-map");
+    const checkControls = async (fullscreen = false) => {
+      await page.waitForFunction(() => {
+        const scale = document.querySelector(".maplibregl-ctrl-scale");
+        const credits = document.querySelector(".maplibregl-ctrl-attrib");
+        if (!scale?.textContent?.trim() || !credits) return false;
+        const a = scale.getBoundingClientRect();
+        const b = credits.getBoundingClientRect();
+        return a.right <= b.left || a.bottom <= b.top;
+      }, null, { timeout: 10_000 });
+      for (const name of ["zoom-in", "zoom-out", fullscreen ? "shrink" : "fullscreen"]) {
+        await map.locator(`.maplibregl-ctrl-${name}`).click({ trial: true, timeout: 10_000 });
+      }
+    };
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open("/");
+      await map.scrollIntoViewIfNeeded();
+      await checkControls();
+      await page.setViewportSize({ width: 360, height: 740 });
+      await open("/regional-map");
+      await map.locator(".maplibregl-marker").first().waitFor({ timeout: 20_000 });
+      await map.locator(".maplibregl-ctrl-fullscreen").click();
+      await checkControls(true);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await checkControls(true);
+      await map.locator(".maplibregl-ctrl-shrink").click();
+    } finally {
+      await page.keyboard.press("Escape");
+      await page.setViewportSize(original);
+    }
+  });
   await step("registration is switched off (page, login page and API)", async () => {
     await open("/register");
     check(page.url().includes("/login"), `/register opened ${page.url()}`);

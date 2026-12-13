@@ -242,6 +242,43 @@ html:has(.maplibregl-pseudo-fullscreen) {
   overflow: hidden;
 }
 
+/* Short windows: keep the toolbar and level path on one line each. Leave room
+   for the map even with large text, and let the stage scroll if necessary. */
+@media (max-height: 32rem) {
+  .maplibregl-pseudo-fullscreen[data-map-stage]:not([data-audit-ignore]) {
+    gap: 0.375rem;
+    padding: 0.5rem;
+    overflow: auto;
+  }
+  .maplibregl-pseudo-fullscreen[data-map-stage] > .relative {
+    gap: 0.375rem;
+    min-height: 13rem;
+  }
+  .maplibregl-pseudo-fullscreen [role="toolbar"],
+  .maplibregl-pseudo-fullscreen [data-map-cover] {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .maplibregl-pseudo-fullscreen [role="toolbar"] > button,
+  .maplibregl-pseudo-fullscreen [data-map-cover] > * {
+    flex: none;
+  }
+  .maplibregl-pseudo-fullscreen [data-map-cover] {
+    position: static;
+    max-width: 100%;
+  }
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-top-right,
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+    display: flex;
+  }
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-group button + button {
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
+  }
+}
+
 /* Interactive map (MapLibre): popups in the app's type and with a close button large enough to hit. Unlayered and
    one class more specific than maplibre-gl.css, so the order of the two style sheets does not matter. */
 /* Frosted glass (user choice 2026-11-28, Karte:A): the map shows through blurred. The dark scheme keeps more of its
@@ -297,11 +334,38 @@ html:has(.maplibregl-pseudo-fullscreen) {
   color: var(--color-ink);
   background: var(--color-surface);
 }
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+}
 .maplibregl-map .maplibregl-ctrl-group button + button {
   border-top-color: var(--color-line);
 }
+/* Keep the actual scale width set by MapLibre. When the bottom controls no
+   longer fit side by side, the credits wrap onto their own line below it. */
+.maplibregl-map .maplibregl-control-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: end;
+  align-items: end;
+  pointer-events: none;
+}
+.maplibregl-map .maplibregl-ctrl-bottom-left,
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  position: static;
+  max-width: 100%;
+}
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  order: 1;
+  margin-left: auto;
+}
 .maplibregl-map .maplibregl-ctrl-scale {
   border-color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 2px;
 }
 .maplibregl-map .maplibregl-ctrl-attrib a {
   color: var(--color-ink);

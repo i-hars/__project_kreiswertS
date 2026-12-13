@@ -148,7 +148,7 @@ export default async function RequestPage({ params }: Props) {
     const requestId = request.id;
     aside = (
       <>
-        <OwnMatchList items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
+        <OwnMatchList locale={page.locale} items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
         <Section title={mine.length > 0 ? r.yours : r.respondTitle} icon={<SendIcon size={18} />} id="respond">
           {mine.length > 0 ? (
             <ResponseList responses={mine} t={p} format={format} canReply={false} negotiations={negotiations} />

@@ -31,7 +31,7 @@ type Props = {
   /** "row" (offer list only): from 1024 px one full-width row with fixed columns – image, title, the three facts,
    *  details – so the same fact sits at the same place in every row. Below that the card as everywhere else. */
   /** "split" (matches list only): from 1024 px title and facts left, details right, footer below both. */
-  layout?: "card" | "row" | "split";
+  layout?: "card" | "row" | "split" | "compact";
   /** Show the searchable offer details in an overlay on hover/focus. */
   interactivePreview?: boolean;
   /** Words of the free-text search: marked in title and material; a match only in the description is quoted. */
@@ -64,6 +64,7 @@ export function OfferCard({
   interactivePreview = false,
   searchWords = [],
 }: Props) {
+  const compact = layout === "compact";
   const row = layout === "row";
   const split = layout === "split";
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
@@ -121,7 +122,7 @@ export function OfferCard({
       </li>
     </ul>
   );
-  const articleColumns = interactivePreview ? "grid-cols-1" : "sm:grid-cols-[7.5rem_minmax(0,1fr)]";
+  const articleColumns = compact ? "grid-cols-1 grid-rows-[auto_1fr] [overflow-wrap:anywhere]" : interactivePreview ? "grid-cols-1" : "sm:grid-cols-[7.5rem_minmax(0,1fr)]";
 
   return (
     <article
@@ -138,13 +139,13 @@ export function OfferCard({
         title={offer.title}
         label={`${t.common.enlargePhoto}: ${offer.title}`}
         closeLabel={t.common.closeView}
-        className={interactivePreview ? "h-28 w-full overflow-hidden" : "hidden h-[5.625rem] w-[7.5rem] sm:block"}
+        className={compact || interactivePreview ? "h-28 w-full overflow-hidden" : "hidden h-[5.625rem] w-[7.5rem] sm:block"}
       >
         <MaterialPhoto
           form={offer.form?.key}
           category={offer.category?.key}
           photo={offer.photo}
-          sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}
+          sizes={compact || interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"}
           className="grid size-full transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:transition-none"
         />
       </PhotoViewer>
@@ -153,11 +154,11 @@ export function OfferCard({
         <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <Heading className={`overflow-hidden leading-snug font-semibold ${headingLevel === 4 ? "text-[14px]" : "text-[15px]"}`}>
-              <Link href={href ?? offerPath(offer.id)} className="block truncate rounded whitespace-nowrap hover:underline">
+              <Link href={href ?? offerPath(offer.id)} className={compact ? "block rounded hover:underline" : "block truncate rounded whitespace-nowrap hover:underline"}>
                 <Marked text={offer.title} words={searchWords} />
               </Link>
             </Heading>
-            <p className="mt-0.5 truncate whitespace-nowrap text-[12px] text-muted">
+            <p className={`mt-0.5 text-[12px] text-muted ${compact ? "" : "truncate whitespace-nowrap"}`}>
               {material ? <Marked text={material} words={searchWords} /> : t.common.notStated} · <span translate="no" className="whitespace-nowrap">{offer.ref}</span>
             </p>
             {hitLine && (
@@ -177,7 +178,7 @@ export function OfferCard({
           </div>
         </div>
 
-        <dl className={`grid min-w-0 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-3 ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4" : ""}`}>
+        <dl className={`grid min-w-0 gap-x-4 gap-y-2 text-[13px] ${compact ? "grid-cols-2" : "sm:grid-cols-3"} ${row ? "lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-x-4" : ""}`}>
           <div className="min-w-0">
             <dt className="text-[13px] text-muted">{t.search.available}</dt>
             <dd className="font-semibold tabular-nums">{format.quantity(offer.quantity, offer.unitKey)}</dd>

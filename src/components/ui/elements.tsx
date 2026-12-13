@@ -49,6 +49,7 @@ export function PageHeader({ title, intro, back, actions }: { title: string; int
 export function Section({
   title,
   icon,
+  help,
   children,
   aside,
   level = 2,
@@ -56,6 +57,7 @@ export function Section({
 }: {
   title: string;
   icon?: ReactNode;
+  help?: ReactNode;
   children: ReactNode;
   aside?: ReactNode;
   level?: 2 | 3;
@@ -67,7 +69,7 @@ export function Section({
       <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
         <Heading id={id} className={`flex min-w-0 items-center gap-3 leading-tight font-semibold tracking-[-0.01em] ${level === 2 ? "text-[1.375rem]" : "text-lg"}`}>
           {icon && <span className={`grid flex-none place-items-center rounded-xl bg-mint ${level === 2 ? "size-12 *:size-6" : "size-10 *:size-5"}`}>{icon}</span>}
-          <span className="min-w-0 text-balance break-words hyphens-auto">{title}</span>
+          <span className="min-w-0 text-balance break-words hyphens-auto">{title}{help}</span>
         </Heading>
         {aside}
       </div>
@@ -198,9 +200,9 @@ export function EmptyState({ icon, title, text, action, photo, steps }: { icon?:
   );
 }
 
-export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+export function BackLink({ href, children, detailBack }: { href: string; children: ReactNode; detailBack?: boolean }) {
   return (
-    <Link href={href} className="inline-flex w-fit items-center gap-1.5 rounded text-[13px] font-medium hover:underline">
+    <Link href={href} replace={detailBack} data-detail-back={detailBack} className="inline-flex w-fit items-center gap-1.5 rounded text-[13px] font-medium hover:underline">
       <span aria-hidden="true">←</span>
       {children}
     </Link>

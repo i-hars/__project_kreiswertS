@@ -3,8 +3,10 @@
 import Link from "next/link";
 import type { Locale, Messages } from "@/i18n/messages";
 import { BrandLogo } from "@/components/ui/brand-mark";
+import { UserIcon } from "@/components/ui/icons";
+import { AccountMenu } from "./account-menu";
 import { HomeNav } from "./home-nav";
-import { LanguageSwitch } from "./language-switch";
+import { IconLanguageSwitch, LanguageSwitch } from "./language-switch";
 import { ThemeSwitch } from "./theme-switch";
 import { DEMO_STATIC } from "@/lib/demo";
 import { DemoNotice } from "./demo-notice";
@@ -20,12 +22,15 @@ type Props = {
   /** Public page that is open, marked in the navigation. */
   current?: PublicPage;
   isMember?: boolean;
+  company?: string | null;
 };
 
 const action = "inline-flex h-11 items-center rounded-xl bg-brand px-5 text-sm font-semibold whitespace-nowrap text-white shadow-[0_1px_1px_rgb(0_0_0/0.08)] transition-[background-color,transform] hover:-translate-y-px hover:bg-brand-hover";
 
-export function SiteHeader({ t, locale, variant, current, isMember = false }: Props) {
+export function SiteHeader({ t, locale, variant, current, company, isMember = false }: Props) {
   const n = t.platform.nav;
+  const showAccountControls = variant === "home" || current === "regionalMap" || current === "about";
+  const showAccountMenu = showAccountControls && isMember;
   const pages: { key: PublicPage; href: string; text: string }[] = [
     { key: "regionalMap", href: ROUTES.regionalMap, text: n.regionalMap },
     { key: "about", href: ROUTES.about, text: n.about },
@@ -62,25 +67,44 @@ export function SiteHeader({ t, locale, variant, current, isMember = false }: Pr
           </nav>
         )}
 
-        <div className="flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-3 sm:ml-auto sm:w-auto sm:justify-end sm:gap-x-6">
-          <div className="flex items-center gap-3">
-            <LanguageSwitch locale={locale} label={t.common.language} />
+        <div className={`flex w-full flex-wrap items-center justify-between gap-y-3 sm:ml-auto sm:w-auto sm:justify-end sm:gap-x-6 ${showAccountMenu ? "gap-x-1" : "gap-x-4"}`}>
+          <div className={showAccountMenu ? "flex items-center gap-1 sm:gap-3" : "flex items-center gap-3"}>
+            {showAccountMenu ? (
+              <>
+                <div className="sm:hidden"><IconLanguageSwitch locale={locale} label={t.common.language} /></div>
+                <div className="max-sm:hidden"><LanguageSwitch locale={locale} label={t.common.language} /></div>
+              </>
+            ) : <LanguageSwitch locale={locale} label={t.common.language} />}
             <ThemeSwitch toDark={t.common.themeToDark} toLight={t.common.themeToLight} />
-            {DEMO_STATIC && <DemoNotice locale={locale} />}
+            {DEMO_STATIC && <DemoNotice locale={locale} trigger={!showAccountMenu} />}
           </div>
           {variant === "login" ? (
             <Link href={ROUTES.help} className="text-[15px] hover:underline">
               {t.header.needHelp}
             </Link>
+          ) : showAccountMenu ? (
+            <div className="relative ml-auto flex items-center gap-2">
+              <Link href={ROUTES.dashboard} className={`${action} max-sm:px-2`}>
+                {t.header.dashboard}
+              </Link>
+              <AccountMenu t={t} locale={locale} company={company} />
+            </div>
           ) : isMember ? (
             <Link href={ROUTES.dashboard} className={action}>
               {t.header.dashboard}
             </Link>
           ) : (
             <>
-              <Link href={ROUTES.login} className="text-[15px] font-semibold hover:underline">
-                {t.header.logIn}
-              </Link>
+              {showAccountControls ? (
+                <Link href={ROUTES.login} title={t.header.logIn} className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border border-line text-[15px] font-semibold hover:bg-mint sm:px-4">
+                  <UserIcon size={18} />
+                  <span className="max-sm:sr-only">{t.header.logIn}</span>
+                </Link>
+              ) : (
+                <Link href={ROUTES.login} className="text-[15px] font-semibold hover:underline">
+                  {t.header.logIn}
+                </Link>
+              )}
               {/* the static demo has demo logins only */}
               {!DEMO_STATIC && (
                 <Link href={ROUTES.register} className={action}>

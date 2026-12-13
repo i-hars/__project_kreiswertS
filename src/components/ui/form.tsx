@@ -9,6 +9,7 @@ const invalid = "border-danger";
 export function Field({
   id,
   label,
+  help,
   required = false,
   hint,
   error,
@@ -17,18 +18,22 @@ export function Field({
 }: {
   id: string;
   label: string;
+  help?: ReactNode;
   required?: boolean;
   hint?: ReactNode;
   error?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const fieldLabel = (
+    <label htmlFor={id} className="text-[15px] font-medium">
+      {label}
+      {required && <span aria-hidden="true"> *</span>}
+    </label>
+  );
   return (
     <div className={`grid min-w-0 content-start gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-[15px] font-medium">
-        {label}
-        {required && <span aria-hidden="true"> *</span>}
-      </label>
+      {help ? <div className="flex items-center">{fieldLabel}{help}</div> : fieldLabel}
       {children}
       {hint && !error && (
         <p id={`${id}-hint`} className="text-[13px] leading-normal text-pretty text-muted">

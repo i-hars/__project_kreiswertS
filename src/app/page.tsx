@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import { getLocale } from "@/i18n/locale";
 import { messages } from "@/i18n/messages";
+import { getMySite } from "@/server/dal/sites";
 import { getViewerOrGuest } from "@/server/viewer";
 import { getPlatformStats, type PlatformStats } from "@/server/dal/stats";
 import { publicMap, type PublicMap } from "@/server/dal/map";
@@ -48,6 +49,7 @@ export default async function HomePage() {
   const locale = await getLocale();
   const t = messages[locale];
   const [viewer, stats, map] = await Promise.all([getViewerOrGuest(await headers()), loadStats(), loadMap()]);
+  const company = viewer.role === "member" && viewer.site ? await getMySite(viewer).then((site) => site.companyName, () => null) : null;
   const isMember = viewer.role !== "guest";
   // Guests continue to the public regional map; accounts go to the offers (the platform checks the site status).
   const exploreHref = isMember ? ROUTES.offers : ROUTES.regionalMap;
@@ -67,7 +69,7 @@ export default async function HomePage() {
 
   return (
     <>
-      <SiteHeader t={t} locale={locale} variant="home" isMember={isMember} />
+      <SiteHeader t={t} locale={locale} variant="home" isMember={isMember} company={company} />
 
       <main className="w-full flex-1">
         <section className="mx-auto max-w-[1320px] px-5 pt-12 pb-16 sm:px-8 sm:pt-16 sm:pb-20 lg:px-12">

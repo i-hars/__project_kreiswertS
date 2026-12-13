@@ -4,6 +4,8 @@
 // 2026-12-10, "so schnell wie möglich ausfüllen") –, technical fields that follow category and form, a live preview
 // next to the form on wide screens, "Save as draft" and "Preview offer". The browser checks with the same schema and rules as the server – the server checks again.
 // The cover photo is chosen in the live preview and sent after the offer itself is saved (it needs the offer's id).
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -41,7 +43,8 @@ import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib
 import { Badge, Notice, buttonPrimary, buttonSecondary, grid12 } from "@/components/ui/elements";
 import { FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
 import { Choice, Field, FieldGroup, Select, TextArea, TextInput } from "@/components/ui/form";
-import { editOfferPath, previewOfferPath } from "@/components/layout/links";
+import { OfferFeedbackNotice, useOfferFeedback } from "./offer-feedback";
+import { savedFeedback } from "./offer-feedback-state";
 import { makeFormatters } from "./format";
 import { attributesOf, checkForm, emptyAttribute, fromInput, type AttributeState, type FormState } from "./offer-form-state";
 import { OfferLivePreview, type CoverPhotoState } from "./offer-live-preview";
@@ -94,12 +97,13 @@ function base64Of(file: File): Promise<string> {
 
 export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, photo: storedPhoto = null, catalogue, site, t, locale, today }: Props) {
   const router = useRouter();
+  const { setFeedback } = useOfferFeedback();
   const f = t.offerForm;
   const formRef = useRef<HTMLFormElement>(null);
   const [state, setState] = useState<FormState>(() => fromInput(initial, mode === "create"));
   const [revision, setRevision] = useState(initialRevision ?? 1);
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [message, setMessage] = useState("");
   const [busy, setBusy] = useState<"draft" | "preview" | null>(null);
   const [dirty, setDirty] = useState(false);
   const [photo, setPhoto] = useState<PhotoDraft>({ stored: storedPhoto, chosen: null, remove: false, error: null });
@@ -114,9 +118,14 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   // A published listing must stay complete; a draft only needs to be valid as far as it is filled in.
   const published = status === "active" || status === "expired";
 
+  function markDirty() {
+    setFeedback(null);
+    setDirty(true);
+  }
+
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setState((current) => ({ ...current, [key]: value }));
-    setDirty(true);
+    markDirty();
   };
   const setDelivery = (term: DeliveryTerm, change: Partial<FormState["delivery"][DeliveryTerm]>) => set("delivery", { ...state.delivery, [term]: { ...state.delivery[term], ...change } });
   const setAttribute = (key: string, change: Partial<AttributeState>) => set("attributes", { ...state.attributes, [key]: { ...(state.attributes[key] ?? emptyAttribute), ...change } });
@@ -127,14 +136,15 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
   useEffect(() => (chosenUrl ? () => URL.revokeObjectURL(chosenUrl) : undefined), [chosenUrl]);
 
   const choosePhoto = (file: File) => {
+    setFeedback(null);
     const problem = photoFileProblem(file);
     if (problem) return setPhoto((current) => ({ ...current, error: fieldErrorText(problem, t.errors) }));
     setPhoto((current) => ({ ...current, chosen: { file, url: URL.createObjectURL(file) }, remove: false, error: null }));
-    setDirty(true);
+    markDirty();
   };
   const removePhoto = () => {
     setPhoto((current) => ({ ...current, chosen: null, remove: current.stored !== null, error: null }));
-    setDirty(true);
+    markDirty();
   };
   const photoView: CoverPhotoState = {
     url: photo.chosen?.url ?? (photo.remove ? null : photo.stored),
@@ -249,7 +259,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
       unitKey: next?.unitKeys.includes(current.unitKey) ? current.unitKey : "",
       priceUnitKey: next?.unitKeys.includes(current.priceUnitKey) ? current.priceUnitKey : "",
     }));
-    setDirty(true);
+    markDirty();
   }
 
   /** Changing the form drops values that no longer apply – after asking (L1-006). */
@@ -269,7 +279,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
     }
     const kept = Object.fromEntries(Object.entries(state.attributes).filter(([key]) => !dropped.includes(key)));
     setState((current) => ({ ...current, formId: value, attributes: kept }));
-    setDirty(true);
+    markDirty();
   }
 
   function toggleDelivery(term: DeliveryTerm, on: boolean) {
@@ -292,12 +302,14 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
       for (const problem of problems) next[sectionOf(problem.field)] = true;
       return next;
     });
-    setMessage({ tone: "error", text: t.errors.summary });
+    setMessage(t.errors.summary);
     setFocusErrors((count) => count + 1);
   }
 
   async function save(target: "draft" | "preview") {
-    setMessage(null);
+    if (busy) return;
+    setFeedback(null);
+    setMessage("");
     // "Preview offer" checks everything that publishing needs (user 2026-12-06, "Pflicht:A"): missing fields are marked
     // here, with the focus in the first one, instead of a list on the preview page. A draft may stay incomplete.
     const checked = checkForm(state, catalogue, published || target === "preview" ? "publish" : "draft", today);
@@ -311,20 +323,20 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
     if (!result.ok) {
       setBusy(null);
       if (result.error.fields.length > 0) return showProblems(result.error.fields);
-      return setMessage({ tone: "error", text: apiErrorText(result.error, t.errors) });
+      return setMessage(apiErrorText(result.error, t.errors));
     }
     setRevision(result.data.revision);
     const photoSaved = await savePhoto(result.data.id);
+    const feedback = savedFeedback({
+      id: result.data.id, mode, target, status,
+      photoFailure: photoSaved ? undefined : photo.remove ? "remove" : "upload",
+    });
+    setFeedback(feedback);
+    if (photoSaved) setDirty(false);
+    if (photoSaved && target === "preview") return router.push(feedback.path);
+    if (mode === "create") return router.replace(feedback.path);
     setBusy(null);
-    if (!photoSaved) {
-      // the offer is saved, the photo is not: a new offer moves to its edit page, which says so
-      if (mode === "create") return router.replace(`${editOfferPath(result.data.id)}?saved=1&photo=failed`);
-      return setMessage({ tone: "error", text: f.photoFailed });
-    }
-    setDirty(false);
-    if (target === "preview") return router.push(previewOfferPath(result.data.id));
-    if (mode === "create") return router.replace(`${editOfferPath(result.data.id)}?saved=1`);
-    setMessage({ tone: "success", text: f.saved });
+    if (!photoSaved) return; // Keep the selected file and new revision available for retry.
     router.refresh();
   }
 
@@ -390,7 +402,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
             <Field id="title" label={f.title} required hint={f.titleHint} error={error("title")}>
               <TextInput id="title" name="title" value={state.title} onChange={(event) => set("title", event.target.value)} maxLength={200} required autoComplete="off" hasHint error={errors.title} />
             </Field>
-            <Field id="categoryId" label={f.category} required error={error("categoryId")}>
+            <Field id="categoryId" label={f.category} help={<TermHelp term="category" label={f.category} locale={locale} />} required error={error("categoryId")}>
               <Select id="categoryId" name="categoryId" value={state.categoryId} onChange={(event) => changeCategory(event.target.value)} error={errors.categoryId}>
                 <option value="">{f.choose}</option>
                 {catalogue.categories.map((candidate) => (
@@ -572,6 +584,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
                   {definitions.map((definition) => (
                     <AttributeField
                       key={definition.key}
+                      categoryKey={category?.key}
                       definition={definition}
                       value={state.attributes[definition.key] ?? emptyAttribute}
                       onChange={(change) => setAttribute(definition.key, change)}
@@ -665,9 +678,10 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
           </>,
         )}
 
+        <OfferFeedbackNotice placement="controls" />
         {message && (
-          <Notice tone={message.tone} live>
-            {message.text}
+          <Notice tone="error" live>
+            {message}
           </Notice>
         )}
         <div className="flex flex-wrap items-center gap-3">
@@ -688,6 +702,7 @@ export function OfferForm({ mode, offerId, revision: initialRevision, status = "
 
 /** One technical attribute: the control follows the data type of its definition. */
 function AttributeField({
+  categoryKey,
   definition,
   value,
   onChange,
@@ -695,6 +710,7 @@ function AttributeField({
   t,
   locale,
 }: {
+  categoryKey?: string;
   definition: AttributeDefinition;
   value: AttributeState;
   onChange: (change: Partial<AttributeState>) => void;
@@ -706,11 +722,13 @@ function AttributeField({
   const f = t.offerForm;
   const label = `${nameOf(definition, locale)}${definition.unit ? ` (${definition.unit.replaceAll(" ", "\u00a0")})` : "" /* "g/10 min" never breaks */}`;
   const hint = definition.critical ? f.critical : undefined;
+  const term = attributeTerm(categoryKey, definition.key);
+  const help = term && <TermHelp term={term} label={label} locale={locale} />;
   const invalid = error ? "x" : undefined;
 
   if (definition.dataType === "enum") {
     return (
-      <Field id={id} label={label} hint={hint} error={error}>
+      <Field id={id} label={label} help={help} hint={hint} error={error}>
         <Select id={id} value={value.text} onChange={(event) => onChange({ text: event.target.value })} hasHint={Boolean(hint)} error={invalid}>
           <option value="">{t.common.unknown}</option>
           {definition.options.map((option) => (
@@ -724,14 +742,14 @@ function AttributeField({
   }
   if (definition.dataType === "text") {
     return (
-      <Field id={id} label={label} hint={hint} error={error}>
+      <Field id={id} label={label} help={help} hint={hint} error={error}>
         <TextInput id={id} value={value.text} onChange={(event) => onChange({ text: event.target.value })} maxLength={300} autoComplete="off" hasHint={Boolean(hint)} error={invalid} />
       </Field>
     );
   }
   if (definition.dataType === "range") {
     return (
-      <Field id={id} label={label} hint={hint} error={error}>
+      <Field id={id} label={label} help={help} hint={hint} error={error}>
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <TextInput id={id} inputMode="decimal" placeholder={f.rangeFrom} value={value.min} onChange={(event) => onChange({ min: event.target.value })} autoComplete="off" hasHint={Boolean(hint)} error={invalid} />
           <span aria-hidden="true">–</span>
@@ -742,7 +760,7 @@ function AttributeField({
   }
   if (definition.dataType === "number") {
     return (
-      <Field id={id} label={label} hint={hint} error={error}>
+      <Field id={id} label={label} help={help} hint={hint} error={error}>
         <div className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)] gap-2">
           <Select id={`${id}-comparator`} aria-label={`${nameOf(definition, locale)}: ${f.comparator}`} value={value.comparator} onChange={(event) => onChange({ comparator: event.target.value })}>
             <option value="">{t.labels.comparator.eq}</option>
@@ -758,7 +776,7 @@ function AttributeField({
     );
   }
   return (
-    <Field id={id} label={label} hint={hint} error={error}>
+    <Field id={id} label={label} help={help} hint={hint} error={error}>
       <TextInput id={id} inputMode="numeric" value={value.min} onChange={(event) => onChange({ min: event.target.value })} autoComplete="off" hasHint={Boolean(hint)} error={invalid} />
     </Field>
   );
