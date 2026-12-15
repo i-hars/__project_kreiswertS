@@ -28,7 +28,7 @@ const BASE = arg("base", "http://localhost:3100");
 const ONLY = arg("only", "")
   .split(",")
   .filter(Boolean);
-const PASSWORDS = { site_a: process.env.DEMO_PASSWORD, admin: process.env.DEMO_ADMIN_PASSWORD };
+const PASSWORDS = { site_a: process.env.DEMO_PASSWORD, site_d: process.env.DEMO_PASSWORD, admin: process.env.DEMO_ADMIN_PASSWORD };
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
 
 if (!PASSWORDS.site_a || !PASSWORDS.admin) throw new Error("DEMO_PASSWORD and DEMO_ADMIN_PASSWORD are missing (the passwords the demo logins were seeded with)");
@@ -682,7 +682,103 @@ async function accountPage(browser) {
   await guest.close();
 }
 
-const GROUPS = { header, account: accountPage, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+// ── A whole deal by mouse and keyboard, both sites in their own browser session (review 2026-12-15) ──────────────────
+// e2e-level2 and e2e-functions check the rules through the API; this one proves that the pages lead through them.
+async function trade(browser) {
+  section("Deal between two sites: proposal → counterproposal → contract → exchange → payment → receipt → refund");
+  const errors = [];
+  const buyer = await context(browser); // site_a requests and pays
+  const seller = await context(browser, { user: "site_d" });
+  const { offers } = await (await seller.request.get(`${BASE}/api/my/offers`)).json();
+  const offer = offers.find((item) => item.status === "active");
+  const a = await open(buyer, `/negotiations/new?offer=${offer.id}`, errors);
+  const d = await open(seller, "/negotiations", errors);
+  for (const page of [a, d]) page.on("dialog", (dialog) => dialog.accept());
+
+  const go = async (page, urlPath) => {
+    await page.goto(BASE + urlPath);
+    await page.waitForLoadState("networkidle");
+  };
+  const press = (page, name) => page.getByRole("button", { name, exact: true }).click();
+  const appears = (page, text) => page.locator("main").getByText(text, { exact: false }).first().waitFor({ timeout: 10_000 }).then(() => true, () => false);
+
+  const form = a.locator("main form").filter({ has: a.locator("[name=validityDays]") });
+  await form.locator("[name=quantity]").fill("abc");
+  await press(a, "Vorschlag senden");
+  check("a wrong quantity is marked at its field, nothing is sent", (await form.locator("[name=quantity][aria-invalid=true]").waitFor({ timeout: 5000 }).then(() => true, () => false)) && a.url().includes("/negotiations/new"));
+  errors.length = 0; // the browser logs the refusal above as an error; from here on none is expected
+  await form.locator("[name=quantity]").fill("1,5");
+  await form.locator("[name=unitKey]").selectOption("t");
+  await form.locator("[name=paymentDirection]").selectOption("requester_pays");
+  await form.locator("[name=priceAmount]").fill("119,90");
+  await form.locator("[name=priceUnitKey]").selectOption("t");
+  await form.locator("[name=namedPlace]").fill("Werk D, Moers");
+  await press(a, "Vorschlag senden");
+  await a.waitForURL(/\/negotiations\/\d+$/, { timeout: 10_000 });
+  const deal = new URL(a.url()).pathname;
+  check("the proposal opens the negotiation with the German decimals kept", (await appears(a, "1,5")) && (await appears(a, "119,90")), deal);
+  check("the author of a proposal cannot accept it", (await a.getByRole("button", { name: "Vorschlag annehmen" }).count()) === 0);
+
+  await go(d, deal);
+  await d.locator("summary", { hasText: "Gegenvorschlag" }).click();
+  await d.locator("[name=priceAmount]").fill("130");
+  await press(d, "Gegenvorschlag senden");
+  check("the other site answers with a counterproposal", await appears(d, "130"));
+  await go(a, deal);
+  await press(a, "Vorschlag annehmen");
+  const create = a.getByRole("button", { name: "Vertrag aus den vereinbarten Bedingungen anlegen" });
+  check("after accepting, the page offers the contract", await create.waitFor({ timeout: 10_000 }).then(() => true, () => false));
+
+  await create.click();
+  await a.waitForURL(/\/contracts\/\d+$/, { timeout: 10_000 });
+  const contract = new URL(a.url()).pathname;
+  for (const page of [a, d]) {
+    await go(page, contract);
+    const sign = page.getByRole("button", { name: "Vertrag unterschreiben" });
+    const locked = await sign.isDisabled();
+    await page.getByRole("checkbox").check();
+    await sign.click();
+    const gone = await sign.waitFor({ state: "detached", timeout: 10_000 }).then(() => true, () => false);
+    check(`${page === a ? "requester" : "offerer"}: signing needs the confirmation and is done once`, locked && gone);
+  }
+
+  await go(d, deal);
+  const today = await d.locator("[name=plannedDate]").getAttribute("min");
+  await d.locator("[name=plannedDate]").fill(today);
+  await press(d, "Austausch planen");
+  await d.waitForURL(/\/exchanges\/\d+$/, { timeout: 10_000 });
+  const exchange = new URL(d.url()).pathname;
+  check("the delivering site cannot record the receipt", (await d.getByRole("button", { name: "Eingang erfassen und abschließen" }).count()) === 0);
+
+  await go(a, exchange);
+  await press(a, "Simulierte Zahlung starten");
+  await press(a, "Freigeben (simuliert)");
+  check("the released amount is reserved until the delivery", await appears(a, "Der Betrag ist reserviert"));
+  check("no site can collect it before the delivery", (await a.getByRole("button", { name: "Einziehen (simuliert)" }).count()) === 0);
+
+  await a.locator("[name=receivedQuantity]").fill("1,45");
+  await a.locator("[name=qualityResult]").selectOption("accepted");
+  await press(a, "Eingang erfassen und abschließen");
+  check("the receipt completes the exchange", (await appears(a, "Der Austausch ist abgeschlossen")) && (await appears(a, "1,45")));
+  await go(d, exchange);
+  await press(d, "Einziehen (simuliert)");
+  check("after the delivery the amount is collected", await appears(d, "Der Betrag wurde eingezogen"));
+  await d.locator("summary", { hasText: "Erstatten" }).click();
+  await d.locator("[name=reason]").last().fill("Minderlieferung, Test");
+  await press(d, "Erstatten");
+  check("the receiving site of the money can refund it", await appears(d, "Der eingezogene Betrag wurde zurückgezahlt"));
+
+  for (const [label, urlPath] of [["negotiation", deal], ["contract", contract], ["exchange", exchange]]) {
+    await a.setViewportSize({ width: 360, height: 800 });
+    await go(a, urlPath);
+    check(`${label} of a finished deal: no sideways scrolling at 360 px`, await noSidewaysScroll(a));
+  }
+  check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  await buyer.close();
+  await seller.close();
+}
+
+const GROUPS = { header, account: accountPage, trade, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
