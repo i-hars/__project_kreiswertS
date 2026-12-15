@@ -51,11 +51,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Start everything on an empty database
         run: |
+          set -o pipefail
           {
             echo "DOMAIN=localhost"
             for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET PAYMENT_WEBHOOK_SECRET; do echo "$name=$(openssl rand -hex 32)"; done
           } > .env.production
-          docker compose --env-file .env.production up -d --build
+          docker compose --env-file .env.production up -d --build 2>&1 | tee up.log
       - name: The platform answers through the proxy
         run: |
           for i in $(seq 30); do curl -fsk https://localhost/api/health && break; sleep 2; done
@@ -74,5 +75,7 @@ jobs:
           docker compose start app
           test "$(sql "select username from auth_users")" = admin
           for i in $(seq 30); do curl -fsk https://localhost/api/health && exit 0; sleep 2; done; exit 1
-      - if: failure()
-        run: docker compose --env-file .env.production logs --tail 80
+      - if: failure() # the last lines also as an annotation: readable without a login
+        run: |
+          docker compose --env-file .env.production logs --tail 80
+          echo "::error title=docker compose::$(tail -n 25 up.log | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
