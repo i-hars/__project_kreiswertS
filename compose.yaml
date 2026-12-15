@@ -1,0 +1,59 @@
+# Complete server: PostgreSQL, the app and Caddy (TLS certificate by itself). Guide: docs/OPERATIONS.md
+#   cp .env.production.example .env.production   → fill in
+#   docker compose --env-file .env.production up -d --build
+name: kreiswerts
+
+x-app: &app
+  build: .
+  image: kreiswerts:latest
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://kreiswerts:${POSTGRES_PASSWORD:?set it in .env.production}@db:5432/kreiswerts
+    BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set it in .env.production}
+    BETTER_AUTH_URL: https://${DOMAIN:?set it in .env.production}
+    PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-}
+    SMTP_URL: ${SMTP_URL:-}
+    MAIL_FROM: ${MAIL_FROM:-}
+    # set by Caddy (Caddyfile); the app itself has no published port, so nobody else can send it
+    TRUSTED_IP_HEADER: x-real-ip
+
+services:
+  db:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kreiswerts
+      POSTGRES_DB: kreiswerts
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kreiswerts"]
+      interval: 5s
+      retries: 20
+
+  # runs once per start: new migrations, then the reference data (both safe to repeat)
+  setup:
+    <<: *app
+    restart: "no"
+    command: ["sh", "-c", "node scripts/migrate.mjs && node scripts/seed.mjs"]
+    healthcheck: { disable: true }
+    depends_on:
+      db: { condition: service_healthy }
+
+  app:
+    <<: *app
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+    ports: ["80:80", "443:443"]
+    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
+    depends_on: [app]
+
+volumes:
+  db:
+  caddy:

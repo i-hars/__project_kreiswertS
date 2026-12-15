@@ -1,0 +1,8 @@
+{$DOMAIN} {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy app:3000 {
+		# overwrites whatever the browser sent: the login limit counts per this address (TRUSTED_IP_HEADER)
+		header_up X-Real-IP {remote_host}
+	}
+}

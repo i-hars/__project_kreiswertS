@@ -1,0 +1,67 @@
+# Every push and pull request: types + unit tests + build, every acceptance suite on a real PostgreSQL, and the
+# production image from an empty database to the first answer.
+name: CI
+on:
+  push:
+    branches: [main, handover]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17
+        env: { POSTGRES_USER: kreiswerts, POSTGRES_PASSWORD: ci, POSTGRES_DB: kreiswerts_e2e }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U kreiswerts" --health-interval 5s --health-retries 20
+    env:
+      E2E_DATABASE_URL: postgres://kreiswerts:ci@localhost:5432/kreiswerts_e2e
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - run: npm run e2e
+      - if: failure()
+        run: tail -n 60 e2e-logs/*.log
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start everything on an empty database
+        run: |
+          {
+            echo "DOMAIN=localhost"
+            for name in POSTGRES_PASSWORD BETTER_AUTH_SECRET PAYMENT_WEBHOOK_SECRET; do echo "$name=$(openssl rand -hex 32)"; done
+          } > .env.production
+          docker compose --env-file .env.production up -d --build
+      - name: The platform answers through the proxy
+        run: |
+          for i in $(seq 30); do curl -fsk https://localhost/api/health && break; sleep 2; done
+          curl -fsk https://localhost/api/health
+          curl -fsk https://localhost/login > /dev/null
+      - name: The administrator command works in the image
+        run: docker compose --env-file .env.production exec -T app node scripts/create-admin.mjs --username admin --email admin@example.org
+      - if: failure()
+        run: docker compose --env-file .env.production logs --tail 80

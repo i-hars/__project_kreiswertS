@@ -1,0 +1,17 @@
+# only what the build needs; above all no secrets and no local state
+.git
+.github
+.claude
+.env*
+.next
+node_modules
+CONTENT
+data-export
+demo/out
+demo/shots
+demo/sql
+demo/demo-db.tar.gz
+docs
+e2e-logs
+*.log
+*.tsbuildinfo
