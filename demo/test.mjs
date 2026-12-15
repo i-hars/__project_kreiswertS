@@ -46,7 +46,7 @@ try {
       return { status: response.status, json: await response.json().catch(() => null) };
     }, [method, route, body]);
   };
-  // Better Auth allows 3 logins per 10 s on one shared counter (AGENTS.md §5) → wait before every fourth.
+  // Better Auth allows 3 logins per 10 s on one shared counter → wait before every fourth.
   let logins = 0;
   const logIn = async (name, password) => {
     if (logins && logins % 3 === 0) await page.waitForTimeout(11_000);

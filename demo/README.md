@@ -16,7 +16,7 @@ npm run demo:test    # drives the built demo in the installed Chrome (needs demo
 | Part | File | What it does |
 |---|---|---|
 | Settings | `config.mjs` | base path, port, the public demo passwords, the public auth secret |
-| Build | `vite.config.mts` | vinext (the Next.js API on Vite) builds the app; a small plugin swaps only `src/server/db/client.ts` |
+| Build | `vite.config.mts` | vinext (the Next.js API on Vite) builds the app; a small plugin swaps `src/server/db/client.ts`, the photo re-encoding and the mail sender (none in the demo) |
 | Database | `make-db.mjs` | PGlite (PostgreSQL as WASM): schema via `drizzle-kit generate`, data via the unchanged `scripts/seed.mjs --demo` through `pglite-socket` |
 | Database client | `db-client.browser.ts` | same `db` export; PGlite inside the service worker, stored in IndexedDB, seeded dump loaded once |
 | Server in the browser | `sw/entry.js` | service worker: hands page and `/api/*` requests to the app's server code, one request at a time |
@@ -37,9 +37,8 @@ What it switches on:
 
 ## Publish (GitHub Pages)
 
-The built files live only in the pages repository (`lu4k87.github.io/web_kreiswerts/app/`, user decision 2026-11-28);
-`ai_dev_workflow_global/bin/publish_pages.py` keeps that folder on every run (`demo: app` in `config/projects.yaml`), scans
-it, adds the deep-link rule to `404.html` and the "Live demo" button to the project card.
+The built files are not in this repository. They live in the folder `web_kreiswerts/app/` of the pages repository the demo is
+published from; another host needs the path of the demo in `config.mjs` and a rule that sends unknown paths to the start page.
 
 1. Node ≥ 22 (vinext uses `glob` of `node:fs/promises`; Node 20 stops with a SyntaxError). Build from a clean, committed state – the notice shows commit and date of `HEAD`: `git worktree add --detach <tmp> HEAD`,
    clone `node_modules` into it (`cp -Rc`; a symlink makes the local-path check stop the build), `npm run demo:db && npm run demo:build`.

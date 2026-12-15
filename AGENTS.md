@@ -26,7 +26,11 @@ Adds to the shared rules of all projects (`~/.claude/CLAUDE.md` → `~/mk_dev/ai
 | `src/app/api/` | route handlers (backend), example of all 5 stations: `offers/route.ts`; every route runs inside `api()` from `src/server/http.ts` |
 | `src/server/` | `auth.ts` (Better Auth) · `viewer.ts` (guest / member with site / administrator) · `access.ts` (access rules) · `http.ts` (route frame, errors) · `validation/` (Zod) · `dal/` (data access, allow-listed views) · `domain/` (value lists, status flows, offer rules – pure) · `db/` (Drizzle schema + client) |
 | `scripts/seed.mjs` · `scripts/seed/` | reference data (material catalogue, units, parks) and fictional demo data: `npm run db:seed [-- --demo \| --reset-demo]`; demo passwords in `.env.demo` (ignored by Git) |
-| `scripts/e2e-level1.mjs` | acceptance run: the four user scenarios + negative tests against an own test instance (refuses port 3000 and any database not ending in `_e2e`) |
+| `scripts/e2e.mjs` · `scripts/e2e-*.mjs` | acceptance suites, started with `npm run e2e [-- <suite>]`: fresh database and own server per suite (refuses port 3000 and any database not ending in `_e2e`) |
+| `HANDOVER.md` · `LICENSE` | for whoever takes the project over: state, open points until market launch, rights |
+| `docs/OPERATIONS.md` · `Dockerfile` · `compose.yaml` · `Caddyfile` | running it on a server: setup, updates, backup |
+| `drizzle/` | SQL migrations (`npm run db:generate` after a schema change, `npm run db:migrate`) |
+| `.gitattributes` | `export-ignore`: what `npm run handover` leaves out of the package |
 | `docs/FEATURES.md` | what Level 1 does and why (roles, data model, rules, decisions, checks) and what Level 2 will add → add a new feature there first |
 | `docs/FRONTEND.md` | guide for building pages (folders, fetching data, roles, DE/EN, styling, pages + endpoints) → for a new page or endpoint update the table in §10 there |
 | `docs/architecture.html` · `.de.html` | architecture page for the dev team (EN + DE with switch), online at <https://lu4k87.github.io/web_kreiswerts/>; rebuild after changes: `python3 scripts/architecture/make.py` |
@@ -34,9 +38,11 @@ Adds to the shared rules of all projects (`~/.claude/CLAUDE.md` → `~/mk_dev/ai
 | `scripts/setup-postgres.sh` · `.ps1` | install PostgreSQL 17 + create user/DB: `.sh` Linux (apt, sudo) + macOS (Homebrew), `.ps1` Windows (winget) |
 
 ## 5. Way of working
-- **Node:** ≥ 20.9 (`.nvmrc` 20; Node 24 works too). Linux machine with system Node v12: `export PATH=$HOME/.local/node-v20.20.2-linux-x64/bin:$PATH` · Mac: system Node, PostgreSQL via Homebrew (`brew services`).
-- **Checks (Definition of Done):** `npm run check` (TypeScript + vitest) · `npm run build` · API/login/access changes additionally end-to-end against your own test DB (`DB_NAME=kreiswerts_e2e scripts/setup-postgres.sh`, then as in the header of `scripts/e2e-level1.mjs`: `drizzle-kit push --force`, `node scripts/seed.mjs --reset-demo`, `next start -p <own port>` with `BETTER_AUTH_URL` of that port, `node scripts/e2e-level1.mjs --base … --log …`) and stop the processes by PID afterwards. Every bug found becomes a check there or a unit test. Space out login tests: Better Auth allows 3 login/sign-up requests per 10 s (also under `next dev`), one shared counter per path for all clients; the window extends with every allowed request → pause 11 s after every 3 requests.
+- **Node:** 24 (`.nvmrc`), 20.9 is the minimum. Linux machine with system Node v12: `export PATH=$HOME/.local/node-v20.20.2-linux-x64/bin:$PATH` · Mac: system Node, PostgreSQL via Homebrew (`brew services`).
+- **Checks (Definition of Done):** `npm run check` (TypeScript + vitest) · `npm run build` · API/login/access changes additionally `npm run e2e` (starts and stops everything itself). Every bug found becomes a check there or a unit test. Space out login tests: Better Auth allows 3 login/sign-up requests per 10 s (also under `next dev`), one shared counter per path for all clients; the window extends with every allowed request → pause 11 s after every 3 requests.
 - **Source files without invisible characters:** write a no-break space as `\u00a0` inside a string, never as the character itself (`python3 scripts/escape-invisible.py [--check]`).
+- Chat log: `python3 scripts/chat-log.py` writes every prompt from the Claude Code chats on this project with date and time into `CONTENT/chat-log.md` – local only (ignored by Git), rows are kept when Claude Code deletes old chats.
+- **Handover package:** `npm run handover` writes `kreiswerts-handover.zip` from the last commit, without what `.gitattributes` marks `export-ignore`. New private files → add them there.
 - **npm:** vitest stays on 4.x – vitest 5 breaks `npm install` with npm 10 (`edgesOut` error, peer of better-auth).
 - **Commit + push:** directly in this repository (`git@github.com:lu4k87/__project_kreiswertS.git`), skill `commit`; list of all projects: `~/mk_dev/ai_dev_workflow_global/config/projects.yaml`.
 

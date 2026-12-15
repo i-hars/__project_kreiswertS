@@ -279,6 +279,31 @@ Derived from the sources while building – open for review:
 | “Today” in date rules | The calendar day in Germany (`Europe/Berlin`), not in UTC |
 | Verification list | One status per page (the waiting sites first), newest first, 50 per page |
 
+## Operation (built 2026-12-15)
+
+What a real operation needs on top of the prototype. All of it is off or unchanged without the settings in [`OPERATIONS.md`](OPERATIONS.md).
+
+| Feature | Rule | Where |
+|---|---|---|
+| E-mail | On with `SMTP_URL` + `MAIL_FROM`: reset links and address confirmation, German or English like the browser that caused the mail. Sent in the background, so the answer time tells nothing about an address | [`mail.ts`](../src/server/mail.ts), [`i18n/mail.ts`](../src/i18n/mail.ts) |
+| Confirm the address | Only with mail: no login before. The link opens `/verify-email` with a button – programs that open links in mails confirm nothing. It never logs anybody in | [`auth.ts`](../src/server/auth.ts) |
+| Login limit per visitor | `TRUSTED_IP_HEADER` names the header the proxy overwrites | `auth.ts`, [`startup-check.ts`](../src/server/startup-check.ts) |
+| Password inside a session | Closing the account and changing the password: 5 checks per 15 minutes and account | [`attempt-limits.ts`](../src/server/attempt-limits.ts) |
+| Administrator | Command on the server, no page | [`create-admin.mjs`](../scripts/create-admin.mjs) |
+| Export of the own data | One JSON file, 5 per hour. Photos as links, history without earlier versions of listings, no account ids of other people | [`dal/account.ts`](../src/server/dal/account.ts) |
+| Close the account | With the password again. See the rules below | `dal/account.ts` |
+| Legal pages | `/imprint`, `/privacy`, `/terms`: drafts with gaps in square brackets, marked as such until `LEGAL_DRAFT` is `false` | [`i18n/legal.ts`](../src/i18n/legal.ts) |
+| Database | Versioned SQL migrations; an empty database starts with reference data only | `drizzle/`, [`migrate.mjs`](../scripts/migrate.mjs) |
+
+**Closing an account**
+
+- Refused (409 `OPEN_BUSINESS`) while something binds the site: a planned exchange, an own payment in progress, or a signed contract – for both sites until the delivery is done or cancelled, then for whoever still owes money (`blocksClosing` in [`contract.ts`](../src/server/domain/contract.ts)).
+- Never negotiated: everything is deleted, the company too when this was its only site.
+- Negotiated: the other site keeps the negotiated listings, the messages about them, terms, contracts and payments with name and address of the site. Contact data, photos, calculations, saved searches and unused listings are deleted; open listings and negotiations end.
+- Nothing new can be agreed, planned or signed with a closed or declined site (409 `PARTY_UNAVAILABLE`). The administrator cannot bring it back.
+
+**Security review of 2026-12-15:** no critical or high finding. Fixed, each with a test: the library's own password check had no limit, an account could be closed despite a signed contract, the export was unlimited and held internal ids, a mail scanner could confirm an address, SMTP without forced TLS, reset links survived a new administrator password, IPv6 visitors shared one login counter.
+
 ## Safeguards (X-01 … X-10)
 
 | Rule | Where |
@@ -298,7 +323,8 @@ Derived from the sources while building – open for review:
 | Check | Command | Covers |
 |---|---|---|
 | Unit tests | `npm run check` | Rules, validation, access, projections, form state, map geometry, volume aggregation – named after the test register (AT-L1-…, NT-L1-…, AT-L2-…) |
-| Acceptance run | `node scripts/e2e-level1.mjs`, `node scripts/e2e-level2.mjs` (with `PAYMENT_WEBHOOK_SECRET` set for server and script), `node scripts/e2e-map.mjs` and `node scripts/e2e-photo.mjs` (cover photo, against a freshly started server) (header of the files: how to start the test instance) | The four user scenarios, ownership, the verification gate, registration, password recovery, expiry, and one check per finding of the security review – against an own instance and the database `kreiswerts_e2e`; the script refuses any other target |
+| Acceptance run | `npm run e2e` – all suites, each with a fresh database and an own server (`npm run e2e -- level1 account` runs single ones) | The four user scenarios, ownership, the verification gate, registration, password recovery, expiry, and one check per finding of the security review – plus mail, administrator, export and closing (`account`); the scripts refuse any database not ending in `_e2e` |
+| On GitHub | `.github/workflows/ci.yml` at every push | types, unit tests, build, known vulnerabilities · all suites on PostgreSQL 17 · the Docker setup on an empty database with backup and restore |
 | Layout | `layout_audit.py` per page at 1440, 768 and 360 px | Overlap, overflow, type scale, spacing |
 
 ### Security review of 2026-11-27

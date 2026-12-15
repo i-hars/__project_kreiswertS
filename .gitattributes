@@ -1,0 +1,10 @@
+# Left out of the handover package (npm run handover → git archive): agent settings, private notes, personal data.
+/.claude export-ignore
+/.gitattributes export-ignore
+/AGENTS.md export-ignore
+/GEMINI.md export-ignore
+/scripts/chat-log.py export-ignore
+/CONTENT/*.jpeg export-ignore
+/CONTENT/*.txt export-ignore
+/CONTENT/KreiswertS_Proposal.pdf export-ignore
+/CONTENT/KreiswertS[[:space:]]Student[[:space:]]Project.pdf export-ignore

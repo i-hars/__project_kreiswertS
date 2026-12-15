@@ -115,8 +115,9 @@ What a member sees of another site: company, branch, park and city, capabilities
 
 - `/login` – username or email + password, “remember me”; `?next=/path` returns to the page a guest came from (`safeNextPath()` only accepts paths inside the app).
 - `/register` (account + company) → `/register/site` (physical site). The new site is pending until the administrator verifies it.
+- `/verify-email` – only when the server sends mail: after the registration, behind the link of the mail, or to ask for a new link.
 - `/forgot-password` → `/reset-password?token=…` – without a mail provider the link is written to the server log.
-- `/account` – verification status, company, site, profile and visibility, password, logout.
+- `/account` – verification status, company, site, profile and visibility, password, logout, download of the own data, closing the account.
 
 | Task | Call (browser) |
 |---|---|
@@ -165,10 +166,12 @@ A status is always written as a word (`Badge`), never shown by colour alone. Whi
 | Page | URL | Data from the backend |
 |---|---|---|
 | Start page | `/` | `getPlatformStats()` (verified sites, active offers, industrial parks) · `publicMap()` for the interactive hero map |
-| About · help | `/about` · `/help` | `listDemoCases()`, `getCatalogue()` · legal sections are labelled placeholders |
+| About · help | `/about` · `/help` | `listDemoCases()`, `getCatalogue()` · contact is a labelled placeholder |
+| Legal pages | `/imprint` · `/privacy` · `/terms` | static, no backend · texts DE/EN in `src/i18n/legal.ts`, drafts until `LEGAL_DRAFT` is `false` |
+| Error pages | any unknown address · a page that fails | `src/app/not-found.tsx` · `src/app/error.tsx`, texts in `src/i18n/account.ts` |
 | Guide (function no. 46) | `/guide` | static, no backend · texts DE/EN in `src/i18n/guide.ts`, link in the footer |
 | Public regional map | `/regional-map` | `publicMap()` · `GET /api/public/map` |
-| Login · password recovery | `/login` · `/forgot-password` · `/reset-password` | Better Auth |
+| Login · password recovery · address confirmation | `/login` · `/forgot-password` · `/reset-password` · `/verify-email` | Better Auth |
 | Registration | `/register` · `/register/site` | Better Auth · `POST /api/registration/site` |
 | Dashboard | `/dashboard` | `listMyOffers()`, `listEnquiries()`, `listMyRequests()`, `listResponses()`, `listNegotiations()`, `listExchanges()`, `getMySite()` · administrator: `listSitesForReview()` |
 | Material offers | `/offers` | `searchOffers()` · `GET /api/offers` (`sort=deadline`, card field `urgent`) · “Save search”: `POST /api/my/saved-searches` |
@@ -179,7 +182,7 @@ A status is always written as a word (`Badge`), never shown by colour alone. Whi
 | Preview before publishing | `/my-offers/[id]/preview` | `getOffer()`, `getPublishProblems()` |
 | Company directory · site profile | `/companies` · `/sites/[id]` | `listSites()`, `getSiteProfile()`, `listActiveOffersOfSite()` |
 | Industrial map | `/map` | `memberMap()` · `GET /api/map` (offers, requests, collection groups) |
-| My account | `/account` | `getMySite()` · `PUT /api/my/site` · Better Auth (`changePassword`) |
+| My account | `/account` | `getMySite()` · `PUT /api/my/site` · `GET /api/my/account/export` · `POST /api/my/account/close` · Better Auth (`changePassword`) |
 | Site verification | `/admin/verification` | `listSitesForReview()` · `POST /api/admin/sites/[id]/verification` |
 | Reference data | `/admin/reference-data` | `getCatalogue()`, `listParks()` · `POST /api/admin/categories/[id]` |
 | Material requests | `/requests` | `searchRequests()` · `GET /api/requests` |
@@ -209,7 +212,7 @@ npm run build    # production build – catches e.g. server/client errors
 ```
 
 - A changed page is measured at 1440, 768 and 360 px before it counts as done (overlap, overflow, type scale), and looked at in German with the longest content.
-- Changed header, form or list layouts: run `node scripts/e2e-ui.mjs --base http://localhost:<own port>` against an own test instance (start as in the header of `scripts/e2e-level1.mjs`). Every bug found in the browser becomes a check there and is seen red once before the fix counts.
+- Changed header, form or list layouts: run `npm run e2e -- ui` (needs Google Chrome). Every bug found in the browser becomes a check there and is seen red once before the fix counts.
 - No real company or contact data: the repository is public, the prototype uses fictional demo data only.
 - Never commit `.env` or `.env.demo`, never show them in screenshots.
 - Agree on new npm packages first (vitest stays on 4.x).

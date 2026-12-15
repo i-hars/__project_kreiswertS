@@ -2,15 +2,15 @@
 
 Platform prototype for circular material exchange between businesses in and around Kamp-Lintfort: a verified company site publishes material it no longer needs, other sites find it in their own industrial park or in a wider radius, read the details and contact the supplier.
 
-**Level 1 is a clickable prototype of an offers-first marketplace**, starting with plastics, metals, wood and paper/cardboard. It is a proof of concept, not an operational marketplace: all companies, sites and listings in it are fictional demo data, and no payment, contract or logistics booking takes place.
+**Level 1 is a clickable prototype of an offers-first marketplace**, starting with plastics, metals, wood and paper/cardboard. It is a proof of concept, not an operational marketplace: all companies, sites and listings in it are fictional demo data, payments are simulated and contracts are confirmations inside the platform.
 
-What is built and why: [`docs/FEATURES.md`](docs/FEATURES.md) · architecture at a glance: [`docs/architecture.html`](docs/architecture.html).
+**Taking over the project?** Start with [`HANDOVER.md`](HANDOVER.md). What is built and why: [`docs/FEATURES.md`](docs/FEATURES.md) · running it on a server: [`docs/OPERATIONS.md`](docs/OPERATIONS.md) · architecture at a glance: [`docs/architecture.html`](docs/architecture.html).
 
 ## Tech stack
 
 | Layer | Building block |
 |---|---|
-| Language · framework · runtime | TypeScript · Next.js 16 (App Router, pages + API in one project) · Node.js ≥ 20.9 |
+| Language · framework · runtime | TypeScript · Next.js 16 (App Router, pages + API in one project) · Node.js 24 (≥ 20.9 works) |
 | User interface | React 19 · Tailwind CSS v4 (tokens in `src/app/globals.css`) · German and English · MapLibre GL JS with OpenFreeMap tiles (interactive maps) |
 | Backend & security | Better Auth (login, session cookie) · Zod (input validation) · Data Access Layer (who may do and see what) |
 | Data | Drizzle ORM · PostgreSQL 17 |
@@ -26,7 +26,7 @@ The browser never accesses the database directly.
 
 ## Run locally
 
-Requirements: Node.js ≥ 20.9 ([`.nvmrc`](.nvmrc)) and PostgreSQL 17. Works the same on Linux, macOS and Windows; only step 1 differs.
+Requirements: Node.js 24 ([`.nvmrc`](.nvmrc), 20.9 is the minimum) and PostgreSQL 17. No Docker needed. Works the same on Linux, macOS and Windows; only step 1 differs.
 
 ```bash
 # 1. Install and start PostgreSQL, create user/database (once per machine)
@@ -42,7 +42,7 @@ chmod 600 .env                  # Linux/macOS: only your own user may read the f
 #          (without a secret of at least 32 characters the server answers every request with HTTP 500)
 
 # 3. Create tables (from src/server/db/*.ts) and fill them
-npm run db:push                 # after a change of the data model: answer the questions, or add -- --force on an empty database
+npm run db:migrate              # a database created earlier with db:push: once npm run db:migrate -- --baseline
 npm run db:seed -- --demo       # reference data (material catalogue, units, industrial parks) + fictional demo data
 #                                 without --demo: reference data only · --reset-demo: remove the demo data and seed it again
 
@@ -77,14 +77,14 @@ Passwords: the sites share `DEMO_PASSWORD`, the administrator has its own `DEMO_
 
 With `.env.demo` in place, `npm run dev` shows the demo logins on the login page as in the static demo: one click logs in. The passwords stay on the server (`POST /api/dev/demo-login`, `src/server/dev-demo.ts`). The list appears only in `next dev` listening on 127.0.0.1 alone; started without `-H`, with `-H 0.0.0.0` or as a build, it is off and the route answers 404.
 
-A new account registers in two steps (`/register`, then `/register/site`) and stays pending until `admin` verifies it under “Prüfung / Verification”. Password recovery works without a mail provider: the reset link is written to the server log.
+A new account registers in two steps (`/register`, then `/register/site`) and stays pending until `admin` verifies it under “Prüfung / Verification”. Without a mail server (`SMTP_URL`) the link for a new password is written to the server log.
 
 ## Who works where
 
 | Area | Folder |
 |---|---|
 | Pages of the company platform (dashboard, offers, map, companies, account, administration) | `src/app/(platform)/` |
-| Public pages, login, registration | `src/app/page.tsx`, `src/app/about/`, `regional-map/`, `help/`, `login/`, `register/`, `forgot-password/`, `reset-password/` |
+| Public pages, login, registration | `src/app/page.tsx`, `src/app/about/`, `regional-map/`, `help/`, `login/`, `register/`, `forgot-password/`, `reset-password/`, `verify-email/`, `imprint/`, `privacy/`, `terms/` |
 | Components, DE/EN texts | `src/components/`, `src/i18n/` |
 | API (route handlers) | `src/app/api/` |
 | Login, access rules, validation, business rules | `src/server/` (`auth.ts`, `access.ts`, `http.ts`, `validation/`, `dal/`, `domain/`) |
@@ -95,14 +95,13 @@ A new account registers in two steps (`/register`, then `/register/site`) and st
 - Pages and components fetch data only via functions from `src/server/dal/` (server components) or via `/api/*` (client components), never directly from `src/server/db/`.
 - Shared types: Zod schemas in `src/server/validation/` provide validation and the TypeScript type at once; the offer form in the browser checks with the same schemas and rules as the server.
 - Guide for building on it (fetching data, roles, DE/EN, styling, pages and endpoints) → [`docs/FRONTEND.md`](docs/FRONTEND.md).
-- Chat log: `python3 scripts/chat-log.py` writes every prompt from the Claude Code chats on this project with date and time into `CONTENT/chat-log.md` – local only (ignored by Git), rows are kept when Claude Code deletes old chats.
 - Architecture at a glance: layers, feature progress, components, request path, API, server functions, database, tools → [`docs/architecture.html`](docs/architecture.html) (German: [`docs/architecture.de.html`](docs/architecture.de.html), image: [`docs/architecture.png`](docs/architecture.png)); rebuild both after changes: `python3 scripts/architecture/make.py`.
 
 ## Pages
 
 | Area | Pages |
 |---|---|
-| Public | `/` · `/about` · `/regional-map` · `/help` · `/guide` · `/login` · `/register` → `/register/site` · `/forgot-password` → `/reset-password` |
+| Public | `/` · `/about` · `/regional-map` · `/help` · `/guide` · `/login` · `/register` → `/register/site` · `/forgot-password` → `/reset-password` · `/verify-email` · `/imprint` · `/privacy` · `/terms` |
 | Company platform | `/dashboard` · `/offers` · `/offers/[id]` · `/map` · `/companies` · `/sites/[id]` · `/my-offers` · `/my-offers/new` · `/my-offers/[id]/edit` · `/my-offers/[id]/preview` · `/notifications` · `/account` |
 | Company platform, Level 2 | `/requests` · `/requests/[id]` · `/my-requests` · `/my-requests/new` · `/my-requests/[id]/edit` · `/matches` · `/matches/[requestId]/[offerId]` · `/negotiations` · `/negotiations/new` · `/negotiations/[id]` · `/exchanges` · `/exchanges/[id]` · `/contracts/[id]` · `/impact` |
 | Administration | `/admin/verification` · `/admin/reference-data` |
@@ -119,6 +118,7 @@ Same address as the app, JSON in and out, the session cookie is sent automatical
 | `POST /api/auth/sign-up/email` · `sign-in/email` · `sign-in/username` · `sign-out` · `request-password-reset` · `reset-password` · `change-password` · `GET get-session` | see Better Auth | Accounts and sessions |
 | `POST /api/registration/site` | account without a site | Second step of the registration: company + physical site (starts as pending) |
 | `GET · PUT /api/my/site` | own site | Own profile with address and verification status · change contact, capabilities, visibility |
+| `GET /api/my/account/export` · `POST /api/my/account/close` (`{ password, confirm: true }`) | own account | Everything stored as one JSON file (5 per hour) · close the account for good (403 `WRONG_PASSWORD`, 409 `OPEN_BUSINESS`) |
 | `GET · POST /api/my/offers` | own site | Own offers in every status · save a new draft |
 | `GET · PUT · DELETE /api/my/offers/[id]` | owner | Edit form data · change (with `expectedRevision`) · delete a draft |
 | `POST /api/my/offers/[id]/publish` · `/renew` · `/close` | owner (publish, renew: verified site) | Lifecycle of an offer |
@@ -162,21 +162,25 @@ Same address as the app, JSON in and out, the session cookie is sent automatical
 
 | Command | Effect |
 |---|---|
-| `npm run db:push` | Write the schema directly to the local DB (development) |
+| `npm run db:migrate` | Apply the SQL migrations in `drizzle/` that are missing (safe to repeat) |
+| `npm run db:generate` | Create a migration after a change of `schema.ts` – commit the folder `drizzle/` |
+| `npm run db:push` | Write the schema directly to the local DB, without a migration (trying something out) |
+| `npm run admin:create -- --username … --email …` | Create an administrator · `-- --username … --reset-password` sets a new password |
 | `npm run db:seed` | Reference data · `-- --demo` adds the demo data · `-- --reset-demo` replaces it |
 | `npm run data:export` · `npm run data:import` | Region data as CSV · `-- --dry-run` checks only · `-- --prune-parks` removes parks missing from `parks.csv` that no site uses |
 | `npm run db:pull` | Read the schema from an existing DB |
-| `npm run db:generate` · `npm run db:migrate` | Generate · run SQL migrations |
 | `npm run db:studio` | Browse the database in the browser |
 
 ## Known limits of the prototype
 
-- **Password recovery without mail:** the reset link is written to the server log. Connect a mail provider in `sendResetPassword` (`src/server/auth.ts`) before real use – the token must then never be logged.
-- **Sign-up reveals taken names:** it answers differently for a username or e-mail that already exists. Closing this needs e-mail confirmation.
-- **Rate limit without a proxy:** Better Auth allows 3 login/sign-up requests per 10 s and 3 password reset requests per 60 s. The server trusts no address header (a browser can set `X-Forwarded-For` itself), so all visitors share one counter per path – anyone can block logins for everyone, and the counter lives in the memory of one process. In production: run behind a reverse proxy, enter the header the proxy overwrites in `advanced.ipAddress.ipAddressHeaders` (`src/server/auth.ts`) and make the Next.js port reachable for the proxy only.
+- **Without a mail server** (`SMTP_URL`, development) the link for a new password goes to the server log and new accounts need no confirmed address. Real use needs the mail server.
+- **Sign-up reveals taken names:** a taken username is refused openly. A registered e-mail address gets the same answer as a new one once mail is on, but logging in with the password just chosen still tells the two apart (limit of the login library).
+- **Login limit:** 3 login/sign-up requests per 10 s and 3 password reset requests per 60 s. Without `TRUSTED_IP_HEADER` all visitors share one counter per path, because a browser can set address headers itself; the Docker setup counts per visitor. The counters live in the memory of one process.
 - **No document upload:** evidence (datasheet, photographs, sample) is metadata. The only upload is one optional cover photo per offer (re-encoded by the server, stored in the database); without it the listing shows the example picture of its material form – own Blender renders (`scripts/images/render.py`, no third-party licences).
 - **Positions:** industrial parks are approximate centres from public descriptions, not surveyed boundaries. A newly registered site has no coordinates until the administrator enters them at verification; distances are straight lines.
-- **Legal notice, privacy policy and terms of use** are labelled placeholders; the project team supplies the texts.
+- **Legal notice, privacy policy and terms of use** are drafts with gaps in square brackets, not legally reviewed (`src/i18n/legal.ts`).
+- **No e-mail about business:** enquiries, proposals and contracts show up in the platform only; mail is used for the address and the password.
+- **Lists show the newest 200** negotiations and exchanges; totals count all of them.
 - **Level 2 built:** material requests, responses, explained matching, negotiations and exchanges, requests on the map and volume aggregation, economic feasibility (L2-007), the environmental assessment (L2-008) and the circularity overview (PG-27). Contracts with both signatures (a platform confirmation, not a qualified electronic signature), a **simulated** payment per exchange (no money moves; built like a real provider integration with signed confirmations and idempotency keys) and the combined chain benefit once both sites released their comparison. Four emission factors are sourced (UBA, IPCC, Plastics Europe); the rest stay example values, and any result that uses one is an illustration, not a CO₂e claim.
 - **Matching runs in the application** for up to 1,000 candidate listings per own listing; beyond that it has to move into SQL.
 
@@ -187,6 +191,13 @@ npm run check    # TypeScript + unit tests (vitest)
 npm run build    # production build
 ```
 
-Changes to login, access rules or the API additionally run the acceptance script against an own test instance and the database `kreiswerts_e2e` – never against the working database; the script refuses any other target. How to start the test instance is in the header of [`scripts/e2e-level1.mjs`](scripts/e2e-level1.mjs).
+Changes to login, access rules, the API or pages also run the acceptance suites:
 
-Changes to pages run the browser checks against the same kind of test instance: [`scripts/e2e-ui.mjs`](scripts/e2e-ui.mjs) opens the header menus, the forms with their list of sections and the 12-column pages in the installed Google Chrome (`playwright-core`) at 1440, 1344, 1100 and 360 px. It refuses port 3000 and every database not ending in `_e2e`; `--only header,offer-form` runs single groups.
+```bash
+npm run e2e                      # all suites; logs in e2e-logs/
+npm run e2e -- level1 account    # single ones: level1 · level2 · functions · map · photo · account · ui
+```
+
+The command builds the app and gives every suite a fresh database and an own server on port 3100. It never reads `.env` and never touches the working database. Without `E2E_DATABASE_URL` it uses PGlite (PostgreSQL inside Node, one connection); with the address of a real database ending in `_e2e` it also proves the locks. `ui` needs Google Chrome.
+
+GitHub runs all of this at every push, plus the Docker setup on an empty database ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)).

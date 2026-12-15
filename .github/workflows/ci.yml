@@ -63,5 +63,16 @@ jobs:
           curl -fsk https://localhost/login > /dev/null
       - name: The administrator command works in the image
         run: docker compose --env-file .env.production exec -T app node scripts/create-admin.mjs --username admin --email admin@example.org
+      - name: A backup can be restored (docs/OPERATIONS.md)
+        run: |
+          export COMPOSE_ENV_FILES=.env.production
+          sql() { docker compose exec -T db psql -U kreiswerts -d kreiswerts -Atc "$1"; }
+          docker compose exec -T db pg_dump -U kreiswerts -Fc kreiswerts > test.dump
+          sql "delete from auth_users"
+          docker compose stop app
+          docker compose exec -T db pg_restore -U kreiswerts -d kreiswerts --clean --if-exists --single-transaction < test.dump
+          docker compose start app
+          test "$(sql "select username from auth_users")" = admin
+          for i in $(seq 30); do curl -fsk https://localhost/api/health && exit 0; sleep 2; done; exit 1
       - if: failure()
         run: docker compose --env-file .env.production logs --tail 80

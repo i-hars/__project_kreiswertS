@@ -837,6 +837,10 @@ FEATURE_GROUPS = [
          [("done", "sites · history"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
         ("Account settings", "Profile, contact, visibility, password",
          [("done", "sites"), ("done", "getMySite() · updateMySite()"), ("done", "GET · PUT /api/my/site"), ("done", "/account")]),
+        ("Confirm the email address", "Only with a mail server: no login before the button behind the link was pressed",
+         [("done", "auth_verifications"), ("done", "sendLink()"), ("done", "GET /api/auth/verify-email"), ("done", "/verify-email")]),
+        ("Own data", "Download everything as one file; close the account – refused while a contract, exchange or payment is open",
+         [("done", "all tables of the site"), ("done", "exportMyData() · closeMyAccount()"), ("done", "/api/my/account/export · /close"), ("done", "/account")]),
         ("German / English", "Language switch, all texts in both languages",
          [("na", ""), ("done", "getLocale()"), ("na", ""), ("done", "switch in the header")]),
     ]),
@@ -869,8 +873,10 @@ FEATURE_GROUPS = [
     ("3", "Public pages and administration", "Level 1 · live", [
         ("Public regional map", "Allow-listed projection: areas, named sites, simulated pathways",
          [("done", "demo_cases"), ("done", "publicMap()"), ("done", "GET /api/public/map"), ("done", "/regional-map")]),
-        ("About, help, legal placeholders", "What the prototype is and is not",
+        ("About, help", "What the prototype is and is not",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/about · /help")]),
+        ("Legal pages", "Legal notice, privacy policy, terms – drafts with gaps until a lawyer has written them",
+         [("na", ""), ("na", ""), ("na", ""), ("part", "/imprint · /privacy · /terms")]),
         ("Guide", "Function 46 · Duties of both sides, by-product or waste, course of a cooperation, sources – no legal advice",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/guide · footer link")]),
         ("Reference data", "Catalogue, units, parks; switch a category on or off",
@@ -981,16 +987,15 @@ COMPONENTS = [
       "Never imports <code>@/server/db</code> – data comes from DAL functions or <code>/api</code>."]),
     ("c-node", "Node.js", "runtime · runs the server",
      "The JavaScript runtime on the server. One Node.js process runs Next.js – pages, route handlers, Better Auth, Zod, the DAL and Drizzle with its database pool. The browser never runs this code.",
-     ["package.json", ".nvmrc", ".env", "scripts/seed.mjs", "scripts/data-csv.mjs", "scripts/e2e-level1.mjs · e2e-level2.mjs · e2e-map.mjs"],
+     ["package.json", ".nvmrc", ".env", "scripts/seed.mjs", "scripts/data-csv.mjs", "scripts/e2e.mjs"],
      [("npm run dev", "Development server with hot reload on <code>http://localhost:3000</code>"),
       ("npm run build · npm start", "Production build, then the production server"),
       ("npm run check", "TypeScript check + Vitest tests – must pass before every commit"),
-      ("npm run db:push · db:seed", "Write the schema to the database · reference data and (with <code>--demo</code>) the fictional demo data"),
+      ("npm run db:migrate · db:seed", "Apply the SQL migrations in <code>drizzle/</code> · reference data and (with <code>--demo</code>) the fictional demo data"),
       ("npm run data:export · data:import", "Region data as CSV for spreadsheets – how another region sets up the platform: <code>docs/REPLICATION.md</code>"),
-      ("node scripts/e2e-level1.mjs", "The four user scenarios and the negative tests against an own test instance"),
-      ("node scripts/e2e-level2.mjs", "One acceptance and one negative test per Level 2 requirement L2-001 … L2-008 and L2-011, the circularity overview"),
-      ("node scripts/e2e-map.mjs", "Requests on the map and volume aggregation (AT/NT-L2-010), public map pages")],
-     ["Version: Node.js ≥ 20.9 (<code>.nvmrc</code>: 20); Node 24 works too.",
+      ("npm run e2e", "Seven acceptance suites, each with a fresh database and an own server"),
+      ("docker compose up -d --build", "The whole platform on a server: <code>docs/OPERATIONS.md</code>")],
+     ["Version: Node.js 24 (<code>.nvmrc</code>); 20.9 is the minimum.",
       "<code>pg</code> is loaded by Node at runtime, not bundled (<code>serverExternalPackages</code>).",
       "Modules marked <code>server-only</code> can only run here – never in the browser.",
       "Vitest stays on 4.x: version 5 breaks <code>npm install</code> with npm 10."]),
@@ -1094,6 +1099,8 @@ API_GROUPS = [
          "always the same answer · the link is single-use and valid 30 minutes", "live"),
         ("POST", "/api/auth/reset-password · /change-password", "c-auth", "everyone · account", "token + newPassword · currentPassword + newPassword",
          "password changed, other sessions ended", "live"),
+        ("GET", "/api/auth/verify-email", "c-auth", "everyone", "token from the mail, callbackURL",
+         "address confirmed, nobody is logged in · only with a mail server", "live"),
         ("POST", "/api/auth/sign-out", "c-auth", "account", "–", "session deleted", "live"),
         ("POST", "/api/dev/demo-login", "c-auth", "local next dev on 127.0.0.1 only", "login (one of the demo logins)",
          "session cookie – the passwords of <code>.env.demo</code> stay on the server · 404 in every build and on a dev server reachable from the network", "live"),
@@ -1101,6 +1108,10 @@ API_GROUPS = [
          "<code>{ siteId }</code> – site created as pending · 409 if the account already has one", "live"),
         ("GET · PUT", "/api/my/site", "c-dal", "own site", "profile: description, contact, capabilities, visibility",
          "own site with address and verification status · never changes status, address or company", "live"),
+        ("GET", "/api/my/account/export", "c-dal", "own account", "–",
+         "everything stored as one JSON file · 5 per hour", "live"),
+        ("POST", "/api/my/account/close", "c-dal", "own account", "password, confirm",
+         "login deleted, records of deals stay · 403 <code>WRONG_PASSWORD</code> · 409 <code>OPEN_BUSINESS</code>", "live"),
         ("GET", "/api/health", "c-db", "everyone", "–", "<code>{ ok: true, db: \"up\" }</code> · 503 when the DB is down", "live"),
     ]),
     ("1", "Offers of the own site", [
@@ -1242,7 +1253,7 @@ def api_section():
 _DB = "PostgreSQL 17 + user + database"
 _PKG = ("Packages", "", ["npm install"])
 _ENV_NOTE = "Paste the printed secret into <code>BETTER_AUTH_SECRET</code> in <code>.env</code>."
-_TABLES = ("Tables", "", ["npm run db:push"])
+_TABLES = ("Tables", "", ["npm run db:migrate"])
 SETUP_OS = [
     ("macOS", "Terminal · Homebrew", [
         ("Tools", "Needs Homebrew (brew.sh).", ["brew install node git"]),
@@ -1292,6 +1303,7 @@ def page():
         ("listSavedSearches · createSavedSearch · deleteSavedSearch · listNotifications · markNotificationsRead · notifySavedSearches", '<span class="chip c-dal">server/dal/alerts.ts</span>', "Saved searches and notices of the own site; the check when an offer is published", "/offers, /notifications, header bell"),
         ("createEnquiry · listEnquiries · respondToEnquiry", '<span class="chip c-dal">server/dal/enquiries.ts</span>', "Contact about one offer, private between two sites", "offer detail, dashboard"),
         ("registerSite · getMySite · listSites · getSiteProfile", '<span class="chip c-dal">server/dal/sites.ts</span>', "Site step of the registration, own profile, directory", "/register/site, /account, /companies"),
+        ("exportMyData · closeMyAccount", '<span class="chip c-dal">server/dal/account.ts</span>', "Own data as one file · closing the account, records of deals stay for the other site", "/account"),
         ("memberMap · publicMap", '<span class="chip c-dal">server/dal/map.ts</span>', "Map data for members · allow-listed public projection", "/map, /regional-map"),
         ("searchRequests · getRequest · listMyRequests", '<span class="chip c-dal">server/dal/requests.ts</span>', "Open requests in the own park or a radius, one request, own requests in every status", "/requests, /my-requests"),
         ("createRequest · updateRequest · publishRequest · renewRequest · closeRequest · deleteRequestDraft", '<span class="chip c-dal">server/dal/requests.ts</span>', "Every change of an own request, with revision check", "request form, /my-requests"),
