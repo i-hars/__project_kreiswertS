@@ -27,6 +27,7 @@ docker compose exec app node scripts/create-admin.mjs --username maria --email m
 ```
 
 - The database starts empty. The container `setup` runs once per start: it applies new migrations and writes the reference data (material catalogue, units, industrial parks, emission factors). No demo data.
+- The first build downloads packages, fonts and base images. If it stops because a download failed, run `docker compose up -d --build` again; nothing is lost.
 - Caddy gets the TLS certificate by itself. Trial without a domain: `DOMAIN=localhost` (the browser warns about the certificate).
 - The administrator command prints a random password once. It logs in on `/login` and verifies new sites under “Verification”.
 
