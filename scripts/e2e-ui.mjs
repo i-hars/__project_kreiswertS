@@ -646,7 +646,43 @@ async function photoViewer(browser) {
   await ctx.close();
 }
 
-const GROUPS = { header, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+// ── Account settings on a phone, start page in the dark (layout check 2026-12-15) ─────────────────────────────────────
+async function accountPage(browser) {
+  section("Account: own data and closing the account at 360 px · start page in the dark");
+  const errors = [];
+  const ctx = await context(browser, { width: 360, height: 800 });
+  const page = await open(ctx, "/account", errors);
+  const beyond = await page.evaluate(() =>
+    [...document.querySelectorAll("main input[type=password]")].map((input) => {
+      const card = input.closest("section");
+      return Math.round(input.parentElement.getBoundingClientRect().right - (card.getBoundingClientRect().right - parseFloat(getComputedStyle(card).paddingRight)));
+    }),
+  );
+  check("password fields end inside their card", beyond.length === 3 && beyond.every((pixels) => pixels <= 1), beyond.join());
+  check("no sideways scrolling", await noSidewaysScroll(page));
+  const download = await page.getByRole("link", { name: "Meine Daten herunterladen" }).getAttribute("href");
+  check("the download link answers with a file", (await ctx.request.get(BASE + download)).headers()["content-disposition"]?.includes("attachment"));
+  check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  // the refusal below is an expected HTTP 403, which the browser logs as an error
+  await page.locator("#closePassword").fill("Falsch-Passwort-1");
+  await page.locator("#confirmClose").check();
+  await page.getByRole("button", { name: "Konto endgültig schließen" }).click();
+  const refusal = page.getByText("Das Passwort stimmt nicht", { exact: false });
+  await refusal.waitFor({ timeout: 5000 }).catch(() => {});
+  check("a wrong password is explained in the form, the account stays", (await refusal.count()) === 1 && new URL(page.url()).pathname === "/account");
+  await ctx.close();
+
+  const guest = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "dark" });
+  const home = await open(guest, "/");
+  const colours = await home.evaluate(() => {
+    const link = [...document.querySelectorAll("main a")].find((item) => item.textContent.includes("Regionalkarte öffnen"));
+    return [getComputedStyle(link).color, getComputedStyle(document.querySelector("main h2")).color];
+  });
+  check("the link to the regional map is as light as the headings", colours[0] === colours[1], colours.join(" · "));
+  await guest.close();
+}
+
+const GROUPS = { header, account: accountPage, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {

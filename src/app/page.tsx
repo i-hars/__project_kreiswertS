@@ -113,7 +113,7 @@ export default async function HomePage() {
                 <p className="mb-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">{t.home.map.badge}</p>
                 <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t.home.stats.label}</h2>
               </div>
-              <Link href={ROUTES.regionalMap} className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-brand hover:underline">
+              <Link href={ROUTES.regionalMap} className="inline-flex items-center gap-1.5 text-[14px] font-semibold hover:underline">
                 {t.home.map.open}
                 <ArrowUpRightIcon size={16} />
               </Link>

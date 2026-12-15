@@ -71,7 +71,7 @@ This list is an overview, not legal advice.
 | `docs/FRONTEND.md` | building pages |
 | `docs/REPLICATION.md` | setting up another region |
 | `docs/architecture.html` | architecture in pictures (German: `architecture.de.html`) |
-| `CONTENT/` | requirements, page tree, personas and user scenarios of the project team |
+| `CONTENT/` | requirements, page tree, personas and user scenarios of the project team from November 2026 – the planning; what was built is in `docs/FEATURES.md` |
 | `src/`, `scripts/`, `drizzle/`, `demo/` | app, tools and tests, database migrations, browser demo |
 
 Not included: passwords or keys (there are none in the files), the version history, internal notes and photos of the team.
@@ -84,7 +84,7 @@ Not included: passwords or keys (there are none in the files), the version histo
 
 **How a request runs:** route (`src/app/api/`) → who is asking (`viewer.ts`) → valid input (`validation/`) → allowed (`dal/`, `access.ts`) → database. Business rules are pure functions in `src/server/domain/` with tests next to them. Read `src/app/api/offers/route.ts` first.
 
-**Checks:** 564 unit tests and 710 end-to-end checks, all green on 15 December 2026.
+**Checks:** 564 unit tests and 716 end-to-end checks, all green on 15 December 2026.
 
 ```bash
 npm run check      # types + unit tests
