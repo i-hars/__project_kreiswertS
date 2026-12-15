@@ -75,7 +75,12 @@ jobs:
           docker compose start app
           test "$(sql "select username from auth_users")" = admin
           for i in $(seq 30); do curl -fsk https://localhost/api/health && exit 0; sleep 2; done; exit 1
+      - name: The first start works every time, not only most of the time
+        run: |
+          set -o pipefail
+          export COMPOSE_ENV_FILES=.env.production
+          for i in $(seq 8); do docker compose down -v; docker compose up -d --build 2>&1 | tee up.log; done
       - if: failure() # the last lines also as an annotation: readable without a login
         run: |
-          docker compose --env-file .env.production logs --tail 80
-          echo "::error title=docker compose::$(tail -n 25 up.log | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
+          docker compose --env-file .env.production logs --tail 80 | tee -a up.log
+          echo "::error title=docker compose::$(tail -n 60 up.log | sed 's/%/%25/g' | awk '{ printf "%s%%0A", $0 }')"
