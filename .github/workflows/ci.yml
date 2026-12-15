@@ -81,7 +81,7 @@ jobs:
         run: |
           set -o pipefail
           export COMPOSE_ENV_FILES=.env.production
-          for i in $(seq 5); do docker compose down -v --rmi local; docker builder prune -af > /dev/null; docker compose up -d --build 2>&1 | tee up.log; done
+          for i in $(seq 10); do docker compose down -v; docker image rm -f kreiswerts:latest; docker compose up -d --build 2>&1 | tee up.log; done
       - if: failure() # the last lines also as an annotation: readable without a login
         run: |
           docker compose --env-file .env.production logs --tail 80 | tee -a up.log
