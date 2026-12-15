@@ -241,7 +241,7 @@ Numbers of the function list `CONTENT/Functions_KreiswertS_EN.docx`; acceptance 
 
 **No. 41 – deadline in the listing.** The list asked for a column `available_until`; the offer already had the field “Collection deadline” (`collection_until`) with the same meaning (“by when the material must be gone”), so it is reused – no second date that could contradict the first.
 - **Urgent** = deadline today or within the next 7 days ([`isUrgent`](../src/server/domain/dates.ts), calendar day in Germany); a past deadline cannot be published (rule `DATE_PAST`). The server sets the card field `urgent`; list, map, detail page and “My offers” show the label “Urgent / Dringend”. The form explains the rule under the date field.
-- **Sort** `sort=deadline`: earliest deadline first, listings without a deadline last (newest first among them).
+- **Sort** `sort=deadline`: next deadline first, then listings without a deadline (newest first among them), passed deadlines last. A listing stays active until its validity ends, also after its collection deadline.
 
 **No. 46 – guide.** Public page `/guide`, link in every footer, static (no backend), DE/EN in [`src/i18n/guide.ts`](../src/i18n/guide.ts): waste, by-product, end of waste (KrWG §§ 3–5), waste hierarchy (§ 6), duties of the supplying and the receiving company (§§ 7, 22, 53–54), the six steps of a cooperation on the platform, what the platform does not do, and links to the original texts (gesetze-im-internet.de, EUR-Lex PPWR Art. 3, 7). Marked “no legal advice” with a date.
 
@@ -393,7 +393,7 @@ offers ◀── negotiations ──▶ requests (optional)          sites ─�
 - **Not binding:** accepting records agreed terms only – no contract, no payment, no technical approval of the material, no collection. The pages say so.
 - **Receipt:** an accepted receipt needs a quantity above 0 and a date between the agreement and today; only a completion with received material counts as an outcome.
 - **Guided course** (user request 2026-11-28, "carry out an exchange for real"): a "next step" card on the negotiation, contract and exchange pages shows the seven steps agree → create contract → both sign → plan exchange → pay (simulated) → record receipt → complete payment, who acts now (you · the other site · either) and a button to the place where it happens. Pure rule [`journey.ts`](../src/server/domain/journey.ts) (unit tests), read by `getTradeJourney()`; it never acts itself. In the static demo a second button logs in as the other site in one click, so one presenter can carry out the whole exchange.
-- **Limits:** 20 new negotiations per site and day (checked before and inside the transaction), 40 revisions per negotiation, 50 changes per exchange, lists show the newest 200, the exchange history the newest 100 entries.
+- **Limits:** 20 new negotiations per site and day (checked before and inside the transaction), 40 revisions per negotiation, 50 plan changes per exchange (completing and cancelling stay possible), lists show the newest 200 – the totals count every exchange –, the exchange history the newest 100 entries. Quantity, price and dates of a proposal, the planned date and the received quantity have the limits of a listing (`QUANTITY_TOO_LARGE`, `PRICE_TOO_HIGH`, `DATE_TOO_FAR`).
 - Status flows: `negotiationFlow` and `exchangeFlow` in [`status.ts`](../src/server/domain/status.ts) (they replace the cooperation flow prepared earlier); rules in [`negotiation.ts`](../src/server/domain/negotiation.ts).
 
 ### Decisions derived while building – open for review

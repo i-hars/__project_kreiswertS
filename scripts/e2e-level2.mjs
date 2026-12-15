@@ -351,6 +351,7 @@ async function main() {
   check("an unaccepted proposal cannot create a planned exchange (NT-L2-011)", (await c.post(`/api/my/negotiations/${seededOpen.id}/exchange`, { plannedDate: inDays(3) })).json?.reason === "NOT_AGREED");
   check("a non-party cannot plan it", (await a.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(3) })).status === 404);
   check("a planned date in the past is refused", (await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: "2020-01-01" })).status === 422);
+  check("a planned date more than two years ahead is refused", (await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(800) })).json?.fields?.some((f) => f.code === "DATE_TOO_FAR"));
   const planned = await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(3), planNote: "Abholung" });
   const exchangeId = planned.json?.id;
   check("the accepted proposal moves to planned (AT-L2-011)", planned.status === 200 && Boolean(exchangeId), planned.text.slice(0, 200));
@@ -364,6 +365,7 @@ async function main() {
   check("a stale change is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, expectedRevision: 1 })).json?.reason === "STALE");
   check("a receipt date in the future is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedOn: inDays(3), expectedRevision: 2 })).status === 422);
   check("an accepted receipt of nothing is refused (security review 2026-11-27)", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedQuantity: 0, expectedRevision: 2 })).json?.fields?.some((f) => f.field === "receivedQuantity"));
+  check("a received quantity above the limit of a listing is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedQuantity: 1e8, expectedRevision: 2 })).json?.fields?.some((f) => f.code === "QUANTITY_TOO_LARGE"));
   check("a receipt date before the agreement is refused (security review 2026-11-27)", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedOn: inDays(-5), expectedRevision: 2 })).json?.fields?.some((f) => f.code === "BEFORE_AGREEMENT"));
   const completed = await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, expectedRevision: 2 });
   check("the receiver records quantity and quality and completes it", completed.status === 200 && completed.json.status === "completed", completed.text.slice(0, 200));
@@ -371,7 +373,10 @@ async function main() {
   check("a simulated completion never counts as verified (AT-L2-011, D13)", summary.verifiedCompleted === 0 && summary.simulatedCompleted >= 1, JSON.stringify(summary));
   check("a completed exchange is final", (await d.post(`/api/my/exchanges/${exchangeId}/cancel`, { expectedRevision: 3, reason: "zu spät" })).json?.reason === "EXCHANGE_CLOSED");
   const seededExchange = (await a.get("/api/my/exchanges")).json.exchanges.find((x) => x.status === "planned");
-  const cancelled = await a.post(`/api/my/exchanges/${seededExchange.id}/cancel`, { expectedRevision: 1, reason: "Sammeltour fällt aus" });
+  // review 2026-12-15: at the ceiling of plan changes the exchange could neither be completed nor cancelled any more
+  await db.query("update exchanges set revision = 50 where id = $1", [seededExchange.id]);
+  check("the 50th plan change is the last one (CWE-770)", (await a.put(`/api/my/exchanges/${seededExchange.id}`, { expectedRevision: 50, plannedDate: inDays(5), planNote: null })).status === 429);
+  const cancelled = await a.post(`/api/my/exchanges/${seededExchange.id}/cancel`, { expectedRevision: 50, reason: "Sammeltour fällt aus" });
   const cancelledRow = (await db.query("select status, received_quantity, completed_at from exchanges where id = $1", [seededExchange.id])).rows[0];
   check("cancellation does not record a delivery (AT-L2-011)", cancelled.status === 200 && cancelledRow.status === "cancelled" && cancelledRow.received_quantity === null && cancelledRow.completed_at === null, JSON.stringify(cancelledRow));
   check("the history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from history where entity = 'exchange' and entity_id = $1", [exchangeId])).rows[0].steps === "planned,updated,completed");
@@ -604,6 +609,9 @@ async function main() {
     check("combined chain benefit €55 = offerer €8 + requester €47", both?.combined?.total === 55 && both.combined.status === "estimated", JSON.stringify(both?.combined));
     const bImpact = (await b.get("/api/my/impact")).json;
     check("the overview lists it (simulated demo pair)", bImpact?.chain?.length === 1 && bImpact.chain[0].combined.total === 55 && bImpact.chain[0].simulated === true, JSON.stringify(bImpact?.chain));
+    await db.query("update negotiations set status = 'declined', accepted_revision = null where id = $1", [negotiationId]);
+    check("a declined negotiation is not a chain benefit (review 2026-12-15)", (await b.get("/api/my/impact")).json.chain.length === 0);
+    await db.query("update negotiations set status = 'agreed', accepted_revision = 2 where id = $1", [negotiationId]);
     check("the other site never receives B's inputs", !JSON.stringify(both).includes("Prüfung") && !JSON.stringify((await d.get(consentPath)).json).includes('"baseline"'));
     check("withdrawing ends the combined figure", (await d.post(consentPath, { consent: false })).json?.consent === false && (await b.get(consentPath)).json?.combined === null && (await b.get("/api/my/impact")).json.chain.length === 0);
   
@@ -622,6 +630,27 @@ async function main() {
   check("negotiation and exchange pages render for a party", (await pageStatus(b, tradePages)).every((line) => line.endsWith(" 200")), (await pageStatus(b, tradePages)).join(", "));
   check("someone else's negotiation and exchange pages are a 404", (await c.get(`/negotiations/${negotiationId}`)).status === 404 && (await c.get(`/exchanges/${exchangeId}`)).status === 404);
   check("someone else's request edit page is a 404", (await b.get(`/my-requests/${hdpeRequest.id}/edit`)).status === 404);
+
+  // review 2026-12-15: the totals were counted from the list, which is cut off at 200 exchanges
+  const columns = (await db.query("select string_agg(quote_ident(column_name), ', ') as names from information_schema.columns where table_name = 'proposal_revisions' and column_name not in ('negotiation_id', 'revision')")).rows[0].names;
+  const before = (await b.get("/api/my/exchanges")).json.summary;
+  const copies = (
+    await db.query(
+      `insert into negotiations (offer_id, offerer_site_id, requester_site_id, status, accepted_revision, simulated, decided_at, decided_by_site_id)
+       select offer_id, offerer_site_id, requester_site_id, 'agreed', 1, true, now(), requester_site_id from negotiations, generate_series(1, 210) where id = $1 returning id`,
+      [negotiationId],
+    )
+  ).rows.map((row) => row.id);
+  await db.query(`insert into proposal_revisions (negotiation_id, revision, ${columns}) select copy, 1, ${columns} from proposal_revisions, unnest($2::bigint[]) copy where negotiation_id = $1 and revision = 1`, [negotiationId, copies]);
+  await db.query(
+    `insert into exchanges (negotiation_id, accepted_revision, offerer_site_id, requester_site_id, planned_date, simulated)
+     select id, 1, offerer_site_id, requester_site_id, current_date, true from negotiations where id = any($1::bigint[])`,
+    [copies],
+  );
+  const many = (await b.get("/api/my/exchanges")).json;
+  check("the list is cut off at 200 exchanges, the totals are not", many.exchanges.length === 200 && many.summary.planned === before.planned + 210, JSON.stringify(many.summary));
+  await db.query("delete from exchanges where negotiation_id = any($1::bigint[])", [copies]);
+  await db.query("delete from negotiations where id = any($1::bigint[])", [copies]);
 
   const counts = (await db.query("select (select count(*)::int from enquiries) as enquiries, (select count(*)::int from demo_cases) as cases")).rows[0];
   check("requests, responses and matching created no enquiry and no exchange record", counts.enquiries === 0 && counts.cases === 5, JSON.stringify(counts));

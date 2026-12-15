@@ -28,8 +28,10 @@ import {
   type Terms,
   type TransportOrganiser,
 } from "../domain/negotiation";
+import type { Unit } from "../domain/units";
 import { effectiveOfferStatus, expiryDate, type OfferStatus } from "../domain/status";
 import type { CounterProposal, NegotiationStart, TermsInput } from "../validation/negotiations";
+import { getCatalogue } from "./catalogue";
 
 /** Limits against flooding (as for responses): negotiations a site starts per day, revisions per negotiation. */
 const MAX_STARTS_PER_SITE_PER_DAY = 20;
@@ -135,8 +137,8 @@ function termsOf(row: RevisionRow): Terms {
 }
 
 /** Field problems of the terms, named like the body (`terms.priceAmount`) so the form can mark the field. */
-function checkTerms(terms: TermsInput, units: string[]): Terms {
-  const problems = termProblems(terms, units, calendarDay());
+function checkTerms(terms: TermsInput, permitted: string[], units: Unit[]): Terms {
+  const problems = termProblems(terms, permitted, units, calendarDay());
   if (problems.length > 0) throw new RuleError(problems.map((problem) => ({ field: `terms.${problem.field}`, code: problem.code })));
   return terms;
 }
@@ -251,6 +253,7 @@ export async function startNegotiation(viewer: Viewer, input: NegotiationStart):
   const { site, userId } = requireVerifiedSite(viewer);
   // Cheap refusal before any lock is waited for (as createOffer does); counted again under the lock below.
   if ((await startsToday(db, site.id)) >= MAX_STARTS_PER_SITE_PER_DAY) throw new AccessError("RATE_LIMITED");
+  const { units } = await getCatalogue(); // before the transaction: it takes connections of its own
   return db.transaction(async (tx) => {
     // Sender row locked: the daily count and the insert run one at a time per site (as for responses).
     const [own] = await tx.select({ provenance: sites.provenance }).from(sites).where(eq(sites.id, site.id)).for("no key update");
@@ -258,7 +261,7 @@ export async function startNegotiation(viewer: Viewer, input: NegotiationStart):
     await tx.select({ id: offers.id }).from(offers).where(eq(offers.id, input.offerId)).for("share");
     if (input.requestId != null) await tx.select({ id: requests.id }).from(requests).where(eq(requests.id, input.requestId)).for("share");
     const { offer, request, role, requesterSiteId, simulated } = await resolveStart(tx, site.id, own.provenance, input.offerId, input.requestId);
-    const terms = checkTerms(input.terms, await permittedUnits(tx, offer.categoryId));
+    const terms = checkTerms(input.terms, await permittedUnits(tx, offer.categoryId), units);
     const existing = await openNegotiationId(tx, offer.id, requesterSiteId);
     if (existing != null) throw new AccessError("CONFLICT", { reason: "ALREADY_NEGOTIATING", negotiationId: existing });
     if ((await startsToday(tx, site.id)) >= MAX_STARTS_PER_SITE_PER_DAY) throw new AccessError("RATE_LIMITED");
@@ -484,12 +487,13 @@ async function requireLive(tx: Tx, negotiation: NegotiationRow, siteId: number) 
 /** Counterproposal by the counterpart, or a fresh proposal by either party after expiry. Earlier revisions stay. */
 export async function counterPropose(viewer: Viewer, negotiationId: number, input: CounterProposal): Promise<{ id: number; revision: number }> {
   const { site, userId } = requireVerifiedSite(viewer);
+  const { units } = await getCatalogue();
   return db.transaction(async (tx) => {
     // counter while pending (counterpart only), repropose after expiry (either party) – lockForAction decides which applies
     const { negotiation } = await lockForAction(tx, site.id, negotiationId, input.expectedRevision, ["counter", "repropose"]);
     if (negotiation.currentRevision >= MAX_REVISIONS) throw new AccessError("RATE_LIMITED");
     const offer = await loadOffer(tx, negotiation.offerId);
-    const terms = checkTerms(input.terms, await permittedUnits(tx, offer?.categoryId ?? null));
+    const terms = checkTerms(input.terms, await permittedUnits(tx, offer?.categoryId ?? null), units);
     const revision = negotiation.currentRevision + 1;
     await tx.insert(proposalRevisions).values(revisionValues(negotiationId, revision, site.id, userId, terms, input.note, input.validityDays));
     await tx.update(negotiations).set({ currentRevision: revision, updatedAt: new Date() }).where(eq(negotiations.id, negotiationId));

@@ -25,3 +25,16 @@ export const URGENT_WITHIN_DAYS = 7;
 export function isUrgent(deadline: string | null, today: string): boolean {
   return deadline !== null && deadline >= today && deadline <= addDays(today, URGENT_WITHIN_DAYS);
 }
+
+/**
+ * Sort by deadline: the next one first, then listings without a deadline, and a passed one last – a listing stays
+ * active until its validity ends, and material that should be gone already is not the most pressing entry.
+ */
+export function byDeadline(today: string): (a: string | null, b: string | null) => number {
+  const rank = (deadline: string | null) => (deadline === null ? 1 : deadline >= today ? 0 : 2);
+  return (a, b) => {
+    const group = rank(a) - rank(b);
+    if (group !== 0 || a === null || b === null) return group;
+    return rank(a) === 2 ? b.localeCompare(a) : a.localeCompare(b);
+  };
+}

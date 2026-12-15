@@ -29,7 +29,7 @@ import {
   units,
 } from "../db/schema";
 import { isUnknown } from "../domain/attributes";
-import { calendarDay } from "../domain/dates";
+import { byDeadline, calendarDay } from "../domain/dates";
 import { INCOTERMS_VERSION, deliveryMode, isFormalTerm } from "../domain/delivery";
 import { coordinatesOf } from "../domain/geo";
 import { DELIVERY_TERMS, type DeliveryTerm } from "../domain/listing";
@@ -221,8 +221,9 @@ export async function searchOffers(viewer: Viewer, query: OfferSearchQuery): Pro
     const { units: catalogueUnits } = await getCatalogue();
     cards.sort((a, b) => compareQuantityDesc(a, b, catalogueUnits));
   } else if (sort === "deadline") {
-    // earliest collection deadline first (function no. 41); listings without one last, newest first among them
-    cards.sort((a, b) => (a.collectionUntil ?? "9999-12-31").localeCompare(b.collectionUntil ?? "9999-12-31"));
+    // next collection deadline first (function no. 41); newest first among listings without one
+    const compare = byDeadline(calendarDay(now));
+    cards.sort((a, b) => compare(a.collectionUntil, b.collectionUntil));
   }
   return {
     ...base,

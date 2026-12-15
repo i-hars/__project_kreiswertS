@@ -24,7 +24,7 @@ import {
   type PrivateFeasibilityInput,
 } from "../validation/assessments";
 import { getCatalogue } from "./catalogue";
-import { listExchanges, type ExchangeSummary } from "./exchanges";
+import { exchangeTotals, type ExchangeSummary } from "./exchanges";
 import { getMatch, type MatchDetail } from "./matches";
 import { getNegotiation, type NegotiationDetail } from "./negotiations";
 
@@ -430,10 +430,10 @@ export async function getImpactOverview(viewer: Viewer): Promise<ImpactOverview>
   const { site } = requireSite(viewer);
   const own = and(eq(assessments.siteId, site.id), eq(assessments.kind, "environmental"));
   // every released assessment (at most the site ceiling), so no sum is cut off; drafts only counted
-  const [catalogue, factors, exchangeList, rows, [{ drafts }]] = await Promise.all([
+  const [catalogue, factors, exchangeFigures, rows, [{ drafts }]] = await Promise.all([
     getCatalogue(),
     listFactors(),
-    listExchanges(viewer),
+    exchangeTotals(site.id),
     db
       .select({ assessment: assessments, offerTitle: offers.title, requestTitle: requests.title })
       .from(assessments)
@@ -444,11 +444,6 @@ export async function getImpactOverview(viewer: Viewer): Promise<ImpactOverview>
       .limit(MAX_ASSESSMENTS_PER_SITE),
     db.select({ drafts: count() }).from(assessments).where(and(own, eq(assessments.status, "draft"))),
   ]);
-
-  const received = new Map<string, number>();
-  for (const exchange of exchangeList.exchanges) {
-    if (exchange.verifiedOutcome && exchange.received) received.set(exchange.received.unitKey, round3((received.get(exchange.received.unitKey) ?? 0) + exchange.received.quantity));
-  }
 
   const totals = { actual: emptyTotals(), simulated: emptyTotals() };
   const approved: ImpactCard[] = [];
@@ -482,7 +477,7 @@ export async function getImpactOverview(viewer: Viewer): Promise<ImpactOverview>
   }
 
   return {
-    exchanges: { ...exchangeList.summary, verifiedReceived: [...received].map(([unitKey, quantity]) => ({ unitKey, quantity })) },
+    exchanges: { ...exchangeFigures.summary, verifiedReceived: exchangeFigures.verifiedReceived },
     approved,
     drafts,
     totals,

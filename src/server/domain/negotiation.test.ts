@@ -9,6 +9,7 @@ import {
   termProblems,
   type Terms,
 } from "./negotiation";
+import type { Unit } from "./units";
 
 const terms: Terms = {
   quantity: 500,
@@ -30,7 +31,11 @@ const terms: Terms = {
 };
 const units = ["kg", "t"];
 const today = "2026-11-27";
-const codes = (changed: Partial<Terms>) => termProblems({ ...terms, ...changed }, units, today).map((p) => `${p.field}:${p.code}`);
+const catalogueUnits: Unit[] = [
+  { key: "kg", dimension: "mass", toBase: 1 },
+  { key: "t", dimension: "mass", toBase: 1000 },
+];
+const codes = (changed: Partial<Terms>) => termProblems({ ...terms, ...changed }, units, catalogueUnits, today).map((p) => `${p.field}:${p.code}`);
 
 describe("changedTerms (AT-L2-006)", () => {
   it("names exactly the terms a counterproposal changed", () => {
@@ -68,6 +73,14 @@ describe("termProblems", () => {
   it("delivery window: not in the past, end not before start", () => {
     expect(codes({ deliveryFrom: "2026-11-01" })).toEqual(["deliveryFrom:DATE_PAST"]);
     expect(codes({ deliveryFrom: "2026-12-20" })).toEqual(["deliveryUntil:DATE_ORDER"]);
+  });
+  // review 2026-12-15: offers and requests had these limits, proposals did not – a payment could exceed the safe range
+  it("the limits of a listing also apply to a proposal", () => {
+    expect(codes({ quantity: 500, unitKey: "t", priceAmount: 100_000 })).toEqual([]);
+    expect(codes({ quantity: 500.001, unitKey: "t" })).toEqual(["quantity:QUANTITY_TOO_LARGE"]);
+    expect(codes({ priceAmount: 100_000.01 })).toEqual(["priceAmount:PRICE_TOO_HIGH"]);
+    expect(codes({ deliveryFrom: null, deliveryUntil: "2028-11-26" })).toEqual([]);
+    expect(codes({ deliveryFrom: null, deliveryUntil: "2028-11-27" })).toEqual(["deliveryUntil:DATE_TOO_FAR"]);
   });
 });
 

@@ -6,23 +6,26 @@ import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { AccessError, RuleError, requireCurrentRevision, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
 import { exchanges, history, negotiations, offers, proposalRevisions } from "../db/schema";
-import { calendarDay } from "../domain/dates";
-import { listingRef } from "../domain/listing";
+import { addDays, calendarDay } from "../domain/dates";
+import { findUnit } from "../domain/catalogue";
+import { MAX_DAYS_AHEAD, listingRef } from "../domain/listing";
 import {
   countsAsVerifiedOutcome,
   exchangeActions,
   exchangeRef,
+  MAX_PLAN_CHANGES,
   negotiationRef,
   type ExchangeAction,
   type ExchangeStatus,
   type QualityResult,
 } from "../domain/negotiation";
+import { withinQuantityLimit } from "../domain/units";
 import type { ExchangeCompletion, ExchangePlan, ExchangeUpdate } from "../validation/negotiations";
+import { getCatalogue } from "./catalogue";
 import { lockAgreedNegotiation, permittedUnits, siteNamesOf, termsView, type ListingLink, type Party, type SiteName, type TermsView } from "./negotiations";
 
 const MAX_LISTED = 200;
-/** Changes per exchange and history entries shown (security review 2026-11-27: unbounded history). */
-const MAX_CHANGES = 50;
+/** History entries shown. */
 const MAX_EVENTS = 100;
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -110,18 +113,29 @@ async function cards(siteId: number, rows: Row[]): Promise<ExchangeCard[]> {
 export async function listExchanges(viewer: Viewer): Promise<{ exchanges: ExchangeCard[]; summary: ExchangeSummary }> {
   const { site } = requireSite(viewer);
   const rows = await selectExchanges().where(partyOf(site.id)).orderBy(desc(exchanges.updatedAt), desc(exchanges.id)).limit(MAX_LISTED);
-  const list = await cards(site.id, rows);
-  const count = (test: (card: ExchangeCard) => boolean) => list.filter(test).length;
-  return {
-    exchanges: list,
-    summary: {
-      planned: count((card) => card.status === "planned"),
-      completed: count((card) => card.status === "completed"),
-      cancelled: count((card) => card.status === "cancelled"),
-      verifiedCompleted: count((card) => card.verifiedOutcome),
-      simulatedCompleted: count((card) => card.status === "completed" && card.simulated),
-    },
-  };
+  return { exchanges: await cards(site.id, rows), summary: (await exchangeTotals(site.id)).summary };
+}
+
+/**
+ * Counts and verified quantities over every exchange of the site – the list above is cut off at MAX_LISTED, a total
+ * must not be. The DAL modules that call this checked the access.
+ */
+export async function exchangeTotals(siteId: number): Promise<{ summary: ExchangeSummary; verifiedReceived: { unitKey: string; quantity: number }[] }> {
+  const rows = await db
+    .select({ status: exchanges.status, simulated: exchanges.simulated, qualityResult: exchanges.qualityResult, quantity: exchanges.receivedQuantity, unitKey: exchanges.receivedUnitKey })
+    .from(exchanges)
+    .where(partyOf(siteId));
+  const summary: ExchangeSummary = { planned: 0, completed: 0, cancelled: 0, verifiedCompleted: 0, simulatedCompleted: 0 };
+  const received = new Map<string, number>();
+  for (const row of rows) {
+    const status = row.status as ExchangeStatus;
+    summary[status] += 1;
+    if (status === "completed" && row.simulated) summary.simulatedCompleted += 1;
+    if (!countsAsVerifiedOutcome({ status, simulated: row.simulated, qualityResult: row.qualityResult as QualityResult | null, receivedQuantity: row.quantity })) continue;
+    summary.verifiedCompleted += 1;
+    if (row.unitKey != null && row.quantity != null) received.set(row.unitKey, Math.round(((received.get(row.unitKey) ?? 0) + row.quantity) * 1000) / 1000);
+  }
+  return { summary, verifiedReceived: [...received].map(([unitKey, quantity]) => ({ unitKey, quantity })) };
 }
 
 /** PG-26: one exchange with the accepted terms and its history. Anyone else gets "not found". */
@@ -174,14 +188,17 @@ async function writeEvent(tx: Tx, exchange: ExchangeRow, siteId: number, userId:
   await tx.insert(history).values({ entity: "exchange", entityId: exchange.id, revision: exchange.revision, siteId, actorUserId: userId, action, status: exchange.status, snapshot: snapshot(exchange) });
 }
 
-function requireFuture(date: string, field: string) {
-  if (date < calendarDay()) throw new RuleError([{ field, code: "DATE_PAST" }]);
+/** A planned date is today or later, at most as far ahead as the dates of a listing. */
+function requirePlannable(date: string, field: string) {
+  const today = calendarDay();
+  if (date < today) throw new RuleError([{ field, code: "DATE_PAST" }]);
+  if (date > addDays(today, MAX_DAYS_AHEAD)) throw new RuleError([{ field, code: "DATE_TOO_FAR" }]);
 }
 
 /** Plan the exchange of an agreed negotiation (either party). An unaccepted proposal cannot be planned (NT-L2-011). */
 export async function planExchange(viewer: Viewer, negotiationId: number, input: ExchangePlan): Promise<{ id: number; ref: string }> {
   const { site, userId } = requireVerifiedSite(viewer);
-  requireFuture(input.plannedDate, "plannedDate");
+  requirePlannable(input.plannedDate, "plannedDate");
   return db.transaction(async (tx) => {
     const negotiation = await lockAgreedNegotiation(tx, site.id, negotiationId);
     const [existing] = await tx.select({ id: exchanges.id }).from(exchanges).where(eq(exchanges.negotiationId, negotiationId));
@@ -215,7 +232,7 @@ async function change(viewer: Viewer, exchangeId: number, expectedRevision: numb
     if (exchange.status !== "planned") throw new AccessError("CONFLICT", { reason: "EXCHANGE_CLOSED" });
     requireCurrentRevision(exchange.revision, expectedRevision);
     if (!exchangeActions("planned", exchange.requesterSiteId === site.id).includes(action)) throw new AccessError("FORBIDDEN", { reason: "NOT_RECEIVER" });
-    if (exchange.revision >= MAX_CHANGES) throw new AccessError("RATE_LIMITED");
+    if (action === "update" && exchange.revision >= MAX_PLAN_CHANGES) throw new AccessError("RATE_LIMITED");
     const [updated] = await tx
       .update(exchanges)
       .set({ ...(await set(exchange, tx)), revision: exchange.revision + 1, updatedAt: new Date() })
@@ -228,15 +245,19 @@ async function change(viewer: Viewer, exchangeId: number, expectedRevision: numb
 
 /** Move the planned date or change the note (either party, while planned). */
 export function updateExchange(viewer: Viewer, exchangeId: number, input: ExchangeUpdate) {
-  requireFuture(input.plannedDate, "plannedDate");
+  requireVerifiedSite(viewer);
+  requirePlannable(input.plannedDate, "plannedDate");
   return change(viewer, exchangeId, input.expectedRevision, "update", () => ({ plannedDate: input.plannedDate, planNote: input.planNote }));
 }
 
 /** The receiver records what arrived and the quality check; the exchange is then completed. */
-export function completeExchange(viewer: Viewer, exchangeId: number, input: ExchangeCompletion) {
+export async function completeExchange(viewer: Viewer, exchangeId: number, input: ExchangeCompletion) {
+  requireVerifiedSite(viewer);
   if (input.receivedOn > calendarDay()) throw new RuleError([{ field: "receivedOn", code: "DATE_FUTURE" }]);
   // Nothing received only goes with a rejected batch – an accepted receipt of 0 would be an empty "outcome".
   if (input.receivedQuantity <= 0 && input.qualityResult !== "rejected") throw new RuleError([{ field: "receivedQuantity", code: "POSITIVE" }]);
+  const unit = findUnit(await getCatalogue(), input.receivedUnitKey);
+  if (unit && !withinQuantityLimit(input.receivedQuantity, unit)) throw new RuleError([{ field: "receivedQuantity", code: "QUANTITY_TOO_LARGE" }]);
   return change(viewer, exchangeId, input.expectedRevision, "complete", async (exchange, tx) => {
     const [agreement] = await tx
       .select({ categoryId: offers.categoryId, decidedAt: negotiations.decidedAt })

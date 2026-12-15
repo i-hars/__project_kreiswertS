@@ -4,7 +4,7 @@
 // never the baseline, the costs or the contribution of the other side (which it could only work out by subtracting
 // its own; the release text says so).
 import "server-only";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import { AccessError, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
 import { assessments, chainConsents, negotiations } from "../db/schema";
@@ -108,7 +108,7 @@ export async function listChainBenefits(viewer: Viewer): Promise<ChainCard[]> {
     .select({ negotiationId: chainConsents.negotiationId })
     .from(chainConsents)
     .innerJoin(negotiations, eq(chainConsents.negotiationId, negotiations.id))
-    .where(and(eq(chainConsents.siteId, site.id), ne(negotiations.status, "withdrawn"), other))
+    .where(and(eq(chainConsents.siteId, site.id), notInArray(negotiations.status, ["withdrawn", "declined"]), other))
     .orderBy(sql`${chainConsents.createdAt} desc`)
     .limit(MAX_LISTED);
   const cards: ChainCard[] = [];
