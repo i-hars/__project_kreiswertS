@@ -8,8 +8,9 @@ export function SiteFooter({ t }: { t: Messages }) {
   const links = [
     { label: t.footer.help, href: ROUTES.help },
     { label: t.footer.guide, href: ROUTES.guide },
-    { label: t.footer.privacy, href: `${ROUTES.help}#privacy` },
-    { label: t.footer.terms, href: `${ROUTES.help}#terms` },
+    { label: t.footer.imprint, href: ROUTES.imprint },
+    { label: t.footer.privacy, href: ROUTES.privacy },
+    { label: t.footer.terms, href: ROUTES.terms },
     { label: t.footer.contact, href: `${ROUTES.help}#contact` },
   ];
   return (

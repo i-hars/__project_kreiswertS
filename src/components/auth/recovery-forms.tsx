@@ -1,6 +1,6 @@
 "use client";
 // Password recovery (L1-002, D02): request a reset link, and set a new password with the token from that link.
-// The request answers the same for every address. Prototype: no mail provider – the link is in the server log.
+// The request answers the same for every address. Without a mail server (src/server/mail.ts) the link is in the server log.
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -10,7 +10,8 @@ import { Notice, buttonPrimary, linkClass } from "@/components/ui/elements";
 import { ROUTES } from "@/components/layout/links";
 import { PasswordInput, fieldClass, inputClass } from "./fields";
 
-export function ForgotPasswordForm({ t }: { t: Messages }) {
+/** `mail`: the server sends e-mails; without it the note says where the link is. */
+export function ForgotPasswordForm({ t, mail }: { t: Messages; mail: boolean }) {
   const r = t.platform.recovery;
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
@@ -34,7 +35,7 @@ export function ForgotPasswordForm({ t }: { t: Messages }) {
         <Notice tone="success" live>
           {r.sent}
         </Notice>
-        <Notice>{r.prototypeNote}</Notice>
+        {!mail && <Notice>{r.prototypeNote}</Notice>}
       </div>
     );
   }

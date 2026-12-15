@@ -37,6 +37,7 @@ const en = {
   },
   footer: {
     copyright: "© 2026 KreiswertS. Materials in motion.",
+    imprint: "Legal notice",
     privacy: "Privacy",
     terms: "Terms of use",
     contact: "Contact",
@@ -203,6 +204,7 @@ const de: Messages = {
   },
   footer: {
     copyright: "© 2026 KreiswertS. Materialien in Bewegung.",
+    imprint: "Impressum",
     privacy: "Datenschutz",
     terms: "Nutzungsbedingungen",
     contact: "Kontakt",

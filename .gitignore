@@ -19,3 +19,4 @@ demo/shots/
 demo/demo-db.tar.gz
 # local chat log of prompts (scripts/chat-log.py): may hold private links
 CONTENT/chat-log.md
+e2e-logs/

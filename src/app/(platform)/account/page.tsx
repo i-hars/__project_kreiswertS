@@ -5,9 +5,11 @@ import { auth } from "@/server/auth";
 import { getMySite } from "@/server/dal/sites";
 import type { Industry } from "@/server/domain/listing";
 import { Badge, Facts, Notice, PageHeader, Section, buttonQuiet, buttonSecondary } from "@/components/ui/elements";
-import { BuildingIcon, FactoryIcon, PencilIcon, ShieldCheckIcon, UserIcon } from "@/components/ui/icons";
+import { BuildingIcon, FactoryIcon, FileTextIcon, PencilIcon, ShieldCheckIcon, UserIcon } from "@/components/ui/icons";
 import { ROUTES, sitePath } from "@/components/layout/links";
 import { SignOutButton } from "@/components/layout/sign-out-button";
+import { AccountData } from "@/components/auth/account-data";
+import { DEMO_STATIC } from "@/lib/demo";
 import { ChangePasswordForm } from "@/components/auth/change-password-form";
 import { makeFormatters } from "@/components/offers/format";
 import { ProfileForm } from "@/components/sites/profile-form";
@@ -122,6 +124,13 @@ export default async function AccountPage() {
         {accountSection}
         {securitySection}
       </div>
+
+      {/* a visitor of the static demo would only delete one of the demo logins */}
+      {!DEMO_STATIC && (
+        <Section title={p.accountData.title} icon={<FileTextIcon size={18} />} id="data">
+          <AccountData t={page.t} />
+        </Section>
+      )}
     </>
   );
 }

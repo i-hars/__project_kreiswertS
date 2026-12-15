@@ -28,6 +28,7 @@ import { visualsDe, visualsEn } from "./visuals";
 import { negotiationsDe, negotiationsEn } from "./negotiations";
 import { assessmentsDe, assessmentsEn } from "./assessments";
 import { contractsDe, contractsEn } from "./contracts";
+import { accountDe, accountEn } from "./account";
 import { alertsDe, alertsEn } from "./alerts";
 
 type Labels = {
@@ -224,6 +225,9 @@ export const platformEn = {
       NOTE_REQUIRED: "Please give a reason when declining.",
       COORDINATES_INCOMPLETE: "Please enter both latitude and longitude, or neither.",
       SITE_EXISTS: "This account already has a site.",
+      ACCOUNT_CLOSED: "The owner closed this account. The site cannot be verified again.",
+      OPEN_BUSINESS: "There is still a planned exchange or an open payment. Please complete or cancel it first.",
+      WRONG_PASSWORD: "The password is not correct.",
       RATE_LIMITED: "Too many enquiries. Please try again tomorrow.",
       PHOTO_RATE_LIMITED: "Too many photos in a short time. Please try again in an hour.",
       PHOTO_BUSY: "The server is busy with other photos. Please save again in a moment.",
@@ -928,13 +932,13 @@ export const platformEn = {
     legalTitle: "Legal notice",
     privacyTitle: "Privacy policy",
     termsTitle: "Terms of use",
-    placeholder: "Placeholder: the project team provides this text before the platform is used with real data. The prototype contains fictional demo data only.",
   },
   ...level2En,
   ...negotiationsEn,
   ...assessmentsEn,
   ...contractsEn,
   ...alertsEn,
+  ...accountEn,
   ...visualsEn,
 };
 
@@ -1106,6 +1110,9 @@ export const platformDe: PlatformMessages = {
       NOTE_REQUIRED: "Bitte beim Ablehnen einen Grund angeben.",
       COORDINATES_INCOMPLETE: "Bitte Breite und Länge angeben – oder beide leer lassen.",
       SITE_EXISTS: "Dieses Konto hat schon einen Standort.",
+      ACCOUNT_CLOSED: "Der Inhaber hat dieses Konto geschlossen. Der Standort lässt sich nicht erneut prüfen.",
+      OPEN_BUSINESS: "Es gibt noch eine geplante Übergabe oder eine offene Zahlung. Bitte zuerst abschließen oder stornieren.",
+      WRONG_PASSWORD: "Das Passwort stimmt nicht.",
       RATE_LIMITED: "Zu viele Anfragen. Bitte morgen erneut versuchen.",
       PHOTO_RATE_LIMITED: "Zu viele Fotos in kurzer Zeit. Bitte in einer Stunde erneut versuchen.",
       PHOTO_BUSY: "Der Server rechnet gerade andere Fotos. Bitte gleich noch einmal speichern.",
@@ -1809,12 +1816,12 @@ export const platformDe: PlatformMessages = {
     legalTitle: "Impressum",
     privacyTitle: "Datenschutzerklärung",
     termsTitle: "Nutzungsbedingungen",
-    placeholder: "Platzhalter: Das Projektteam liefert diesen Text, bevor die Plattform mit echten Daten genutzt wird. Der Prototyp enthält nur fiktive Demo-Daten.",
   },
   ...level2De,
   ...negotiationsDe,
   ...assessmentsDe,
   ...contractsDe,
   ...alertsDe,
+  ...accountDe,
   ...visualsDe,
 };

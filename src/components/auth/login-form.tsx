@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import { authErrorText } from "@/lib/auth-errors";
-import type { Locale, Messages } from "@/i18n/messages";
+import { messages, type Locale, type Messages } from "@/i18n/messages";
 import { ArrowRightIcon, ArrowUpRightIcon } from "@/components/ui/icons";
 import { ROUTES } from "@/components/layout/links";
 import { demoMessages } from "@/i18n/demo";
@@ -16,6 +16,7 @@ import { PasswordInput, fieldClass, inputClass } from "./fields";
 export function LoginForm({ t, locale, next }: { t: Messages["login"]; locale: Locale; next: string }) {
   const router = useRouter();
   const [error, setError] = useState("");
+  const [unconfirmed, setUnconfirmed] = useState(false);
   const [busy, setBusy] = useState(false);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -31,6 +32,7 @@ export function LoginForm({ t, locale, next }: { t: Messages["login"]; locale: L
       ? await authClient.signIn.email({ email: identifier, password, rememberMe })
       : await authClient.signIn.username({ username: identifier, password, rememberMe });
     if (error) {
+      setUnconfirmed(error.code === "EMAIL_NOT_VERIFIED");
       setError(authErrorText(error, locale));
       setBusy(false);
       return;
@@ -84,7 +86,12 @@ export function LoginForm({ t, locale, next }: { t: Messages["login"]; locale: L
 
       {error && (
         <p role="alert" className="rounded-lg border border-danger/40 bg-danger-soft px-4 py-3 text-sm text-danger">
-          {error}
+          {error}{" "}
+          {unconfirmed && (
+            <Link href={ROUTES.verifyEmail} className="font-medium underline underline-offset-2">
+              {messages[locale].platform.verifyEmail.toPage}
+            </Link>
+          )}
         </p>
       )}
 

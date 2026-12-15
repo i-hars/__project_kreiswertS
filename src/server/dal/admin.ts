@@ -135,6 +135,9 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
     const from = site.status as VerificationStatus;
     const statusChanges = from !== decision.status;
     if (statusChanges && !canTransition(verificationFlow, from, decision.status)) throw new AccessError("CONFLICT", { reason: "TRANSITION" });
+    // A closed account (src/server/dal/account.ts) has no login any more: its site must not return to directory and map.
+    const [login] = await tx.select({ id: auth_users.id }).from(auth_users).where(eq(auth_users.site_id, siteId));
+    if (!login && decision.status !== "declined") throw new AccessError("CONFLICT", { reason: "ACCOUNT_CLOSED" });
     await tx
       .update(sites)
       .set({

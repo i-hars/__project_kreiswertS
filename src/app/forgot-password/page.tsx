@@ -7,6 +7,7 @@ import { AuthBrandCard } from "@/components/auth/auth-brand-card";
 import { ForgotPasswordForm } from "@/components/auth/recovery-forms";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
+import { mailEnabled } from "@/server/mail";
 import { ROUTES } from "@/components/layout/links";
 
 export default async function ForgotPasswordPage() {
@@ -25,7 +26,7 @@ export default async function ForgotPasswordPage() {
           </Link>
           <h1 className="mt-4 text-[clamp(2rem,3vw,2.5rem)] leading-tight font-semibold tracking-[-0.025em] text-balance">{r.forgotTitle}</h1>
           <p className="mt-3 text-[15px] leading-relaxed text-pretty text-muted">{r.forgotIntro}</p>
-          <ForgotPasswordForm t={t} />
+          <ForgotPasswordForm t={t} mail={mailEnabled()} />
         </section>
       </main>
       <SiteFooter t={t} />

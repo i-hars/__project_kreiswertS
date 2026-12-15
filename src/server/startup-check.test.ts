@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authEnvProblem, authSecretProblem, paymentSecretProblem, startupProblem } from "./startup-check";
+import { authEnvProblem, authSecretProblem, ipHeaderProblem, mailProblem, paymentSecretProblem, startupProblem, trustedIpHeaders } from "./startup-check";
 
 const GOOD = "Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4";
 
@@ -69,5 +69,29 @@ describe("paymentSecretProblem (security review 2026-11-27)", () => {
   });
   it("a short secret stops the server instead of being replaced silently", () => {
     expect(paymentSecretProblem({ PAYMENT_WEBHOOK_SECRET: "a".repeat(31) })).toMatch(/PAYMENT_WEBHOOK_SECRET/);
+  });
+});
+
+describe("mailProblem", () => {
+  const FROM = "KreiswertS <noreply@example.org>";
+  it("accepts no mail at all and a complete configuration", () => {
+    expect(mailProblem({})).toBeNull();
+    expect(mailProblem({ SMTP_URL: "smtps://user:p%40ss@mail.example.org:465", MAIL_FROM: FROM })).toBeNull();
+  });
+  it("stops the start on half or wrong configurations", () => {
+    expect(mailProblem({ SMTP_URL: "smtp://mail.example.org" })).toContain("MAIL_FROM");
+    expect(mailProblem({ SMTP_URL: "https://mail.example.org", MAIL_FROM: FROM })).toContain("SMTP_URL");
+    expect(mailProblem({ SMTP_URL: "mail.example.org", MAIL_FROM: FROM })).toContain("SMTP_URL");
+  });
+});
+
+describe("trusted address header", () => {
+  it("trusts nothing unless it is set", () => {
+    expect(trustedIpHeaders({})).toEqual([]);
+    expect(trustedIpHeaders({ TRUSTED_IP_HEADER: " X-Real-IP " })).toEqual(["x-real-ip"]);
+  });
+  it("refuses a list of headers", () => {
+    expect(ipHeaderProblem({ TRUSTED_IP_HEADER: "x-real-ip" })).toBeNull();
+    expect(ipHeaderProblem({ TRUSTED_IP_HEADER: "x-real-ip, x-forwarded-for" })).toContain("TRUSTED_IP_HEADER");
   });
 });

@@ -1,11 +1,12 @@
-// Help, contact & legal (PG-28): frequently asked questions, contact, and the legal sections. The legal texts are
-// labelled placeholders – the project team supplies them; nothing is invented here.
+// Help, contact & legal (PG-28): frequently asked questions, contact, and the links to the legal pages.
+import Link from "next/link";
 import { headers } from "next/headers";
 import { getLocale } from "@/i18n/locale";
 import { messages } from "@/i18n/messages";
 import { getViewerOrGuest } from "@/server/viewer";
-import { Notice, PageHeader, Section } from "@/components/ui/elements";
+import { PageHeader, Section, linkClass } from "@/components/ui/elements";
 import { FileTextIcon, InfoIcon, MailIcon } from "@/components/ui/icons";
+import { ROUTES } from "@/components/layout/links";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
 
@@ -15,9 +16,9 @@ export default async function HelpPage() {
   const h = t.platform.help;
   const viewer = await getViewerOrGuest(await headers());
   const legal = [
-    { id: "legal-notice", title: h.legalTitle },
-    { id: "privacy", title: h.privacyTitle },
-    { id: "terms", title: h.termsTitle },
+    { id: "legal-notice", title: h.legalTitle, href: ROUTES.imprint },
+    { id: "privacy", title: h.privacyTitle, href: ROUTES.privacy },
+    { id: "terms", title: h.termsTitle, href: ROUTES.terms },
   ];
 
   return (
@@ -48,13 +49,18 @@ export default async function HelpPage() {
           </Section>
         </div>
 
-        {legal.map((entry) => (
-          <div key={entry.id} id={entry.id} className="scroll-mt-6">
-            <Section title={entry.title} icon={<FileTextIcon size={18} />} id={`${entry.id}-heading`}>
-              <Notice tone="attention">{h.placeholder}</Notice>
-            </Section>
-          </div>
-        ))}
+        <Section title={t.common.footerNav} icon={<FileTextIcon size={18} />} id="legal-heading">
+          <ul className="grid gap-3 text-[15px]">
+            {legal.map((entry) => (
+              // the old anchors (#privacy, #terms) still lead here
+              <li key={entry.id} id={entry.id} className="scroll-mt-6">
+                <Link href={entry.href} className={linkClass}>
+                  {entry.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
       </main>
       <SiteFooter t={t} />
     </>

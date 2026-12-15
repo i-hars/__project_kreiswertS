@@ -6,11 +6,15 @@ export const ROUTES = {
   regionalMap: "/regional-map",
   help: "/help",
   guide: "/guide",
+  imprint: "/imprint",
+  privacy: "/privacy",
+  terms: "/terms",
   login: "/login",
   register: "/register",
   registerSite: "/register/site",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
+  verifyEmail: "/verify-email",
   dashboard: "/dashboard",
   offers: "/offers",
   map: "/map",
@@ -29,6 +33,9 @@ export const ROUTES = {
   adminVerification: "/admin/verification",
   adminReferenceData: "/admin/reference-data",
 } as const;
+
+/** Where the link of the confirmation e-mail leads after the address was confirmed. */
+export const EMAIL_CONFIRMED = `${ROUTES.verifyEmail}?done=1`;
 
 export const offerPath = (id: number) => `/offers/${id}`;
 export const editOfferPath = (id: number) => `/my-offers/${id}/edit`;
