@@ -54,6 +54,12 @@ services:
     volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
     depends_on: [app]
 
+# IPv6 inside as well: otherwise every IPv6 visitor reaches Caddy with the address of the Docker gateway and all of them
+# share one login counter. Needs Docker 27 or newer (it picks the address range itself).
+networks:
+  default:
+    enable_ipv6: true
+
 volumes:
   db:
   caddy:

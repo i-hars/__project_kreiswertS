@@ -1,9 +1,9 @@
 import { APIError } from "better-auth/api";
 import { AccessError, requireAccount } from "@/server/access";
+import { limitPasswordChecks } from "@/server/attempt-limits";
 import { auth } from "@/server/auth";
 import { closeMyAccount } from "@/server/dal/account";
 import { api, readJson } from "@/server/http";
-import { limitPasswordChecks } from "@/server/password-checks";
 import { accountClosing } from "@/server/validation/account";
 
 /** POST /api/my/account/close – close the own account for good; asks for the password again (a session alone is not enough). */

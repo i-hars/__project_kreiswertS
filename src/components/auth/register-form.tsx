@@ -8,7 +8,7 @@ import { authClient } from "@/lib/auth-client";
 import { authErrorText } from "@/lib/auth-errors";
 import type { Locale, Messages } from "@/i18n/messages";
 import { MATERIAL_INTERESTS, passwordSchema, registrationError, signUpBody } from "@/server/validation/registration";
-import { EMAIL_CONFIRMED, ROUTES } from "@/components/layout/links";
+import { ROUTES } from "@/components/layout/links";
 import { ArrowRightIcon, CheckIcon, ChevronDownIcon } from "@/components/ui/icons";
 import { PasswordInput, cardFieldClass, inputClass } from "./fields";
 
@@ -48,7 +48,7 @@ export function RegisterForm({ t, locale }: { t: Messages["register"]; locale: L
     if (body.password !== form.get("repeatPassword")) return setError(t.passwordMismatch);
 
     setBusy(true);
-    const { data, error } = await authClient.signUp.email({ ...body, callbackURL: EMAIL_CONFIRMED });
+    const { data, error } = await authClient.signUp.email(body);
     if (error) {
       setError(authErrorText(error, locale));
       setBusy(false);

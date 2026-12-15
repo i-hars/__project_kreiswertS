@@ -42,6 +42,7 @@ try {
     if (rows.length !== 1 || rows[0].role !== "admin") throw new Error(`no administrator named ${username}`);
     await client.query("update auth_accounts set password = $1, updated_at = now() where user_id = $2 and provider_id = 'credential'", [hash, rows[0].id]);
     await client.query("delete from auth_sessions where user_id = $1", [rows[0].id]);
+    await client.query("delete from auth_verifications where value = $1", [rows[0].id]); // reset links already sent
   } else {
     // never turns an existing company login into an administrator
     if (rows.length > 0) throw new Error("username or e-mail is already taken");

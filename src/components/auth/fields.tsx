@@ -9,7 +9,7 @@ const frame =
 export const fieldClass = `${frame} bg-surface`;
 /** … and inside a white card (register): fields take the page colour, as in Figma. */
 export const cardFieldClass = `${frame} bg-canvas`;
-export const inputClass = "h-full min-w-0 flex-1 rounded-lg bg-transparent px-4 text-[15px] outline-none";
+export const inputClass = "h-full w-full min-w-0 flex-1 rounded-lg bg-transparent px-4 text-[15px] outline-none";
 
 type PasswordInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> & {
   id: string;

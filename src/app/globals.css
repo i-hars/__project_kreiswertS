@@ -8,11 +8,11 @@
   --color-surface: light-dark(#ffffff, #242a2d);       /* neutral slate page, inputs and cards */
   --color-app: light-dark(#f1f4f3, #171c1f);           /* recessed slate full app area */
   --color-ink: light-dark(#263135, #edf1f1);           /* charcoal text + headings */
-  --color-muted: light-dark(#6d797b, #a7b1b2);         /* slate secondary text */
+  --color-muted: light-dark(#5f6b6d, #a7b1b2);         /* slate secondary text */
   --color-line: light-dark(#dde3e1, #3b464a);          /* neutral borders, dividers */
   --color-brand: light-dark(#19372b, #234431);         /* dark green cards + primary buttons */
   --color-brand-hover: light-dark(#24523f, #2d5940);
-  --color-highlight: light-dark(#b66c2e, #df9b56);
+  --color-highlight: light-dark(#a05b24, #df9b56);
   --color-on-brand-muted: light-dark(#c4d2c8, #b5c6b8); /* secondary text on brand */
   --color-mint: light-dark(#edf1ef, #2a3135);          /* neutral icon tiles, chips */
   --color-amber: light-dark(#c17a32, #df9b56);
@@ -132,11 +132,11 @@
   --color-surface: #ffffff;
   --color-app: #f1f4f3;
   --color-ink: #263135;
-  --color-muted: #6d797b;
+  --color-muted: #5f6b6d;
   --color-line: #dde3e1;
   --color-brand: #19372b;
   --color-brand-hover: #24523f;
-  --color-highlight: #b66c2e;
+  --color-highlight: #a05b24;
   --color-on-brand-muted: #c4d2c8;
   --color-mint: #edf1ef;
   --color-amber: #c17a32;

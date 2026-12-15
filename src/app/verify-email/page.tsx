@@ -1,6 +1,7 @@
 // Confirm the e-mail address – only used when the server sends mail (src/server/mail.ts). The states:
-// ?sent=1 right after the registration · ?done=1 where Better Auth sends the browser after the link, with ?error=…
-// added when the link does not work · neither: somebody asks for a new link.
+// ?sent=1 right after the registration · ?token=… the link from the mail: a button confirms, opening the page does not
+// (mail programs open links on their own) · ?done=1 where Better Auth sends the browser afterwards, with ?error=…
+// added when the link does not work · none: somebody asks for a new link.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale } from "@/i18n/locale";
@@ -12,7 +13,7 @@ import { AuthBrandCard } from "@/components/auth/auth-brand-card";
 import { VerifyEmailForm } from "@/components/auth/verify-email-form";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { SiteHeader } from "@/components/layout/site-header";
-import { ROUTES } from "@/components/layout/links";
+import { EMAIL_CONFIRMED, ROUTES } from "@/components/layout/links";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -22,7 +23,7 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
   const locale = await getLocale();
   const t = messages[locale];
   const v = t.platform.verifyEmail;
-  const state = query.error !== undefined ? "error" : query.sent !== undefined ? "sent" : query.done !== undefined ? "done" : "resend";
+  const state = query.error !== undefined ? "error" : typeof query.token === "string" ? "confirm" : query.sent !== undefined ? "sent" : query.done !== undefined ? "done" : "resend";
   return (
     <>
       <SiteHeader t={t} locale={locale} variant="login" />
@@ -41,6 +42,15 @@ export default async function VerifyEmailPage({ searchParams }: Props) {
                 {t.login.submit}
               </Link>
             </div>
+          ) : state === "confirm" ? (
+            <form action="/api/auth/verify-email" className="mt-6 grid gap-5">
+              <p className="text-[15px] leading-relaxed text-pretty">{v.confirmIntro}</p>
+              <input type="hidden" name="token" value={String(query.token)} />
+              <input type="hidden" name="callbackURL" value={EMAIL_CONFIRMED} />
+              <button type="submit" className={buttonPrimary}>
+                {v.confirm}
+              </button>
+            </form>
           ) : (
             <>
               {state === "sent" && (

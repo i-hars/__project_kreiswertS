@@ -10,13 +10,13 @@ import { db } from "../db/client";
 import { auth_users } from "../db/auth-schema";
 import { contracts, exchanges, history, offers, payments, proposalRevisions, requests } from "../db/schema";
 import { findUnit, type Catalogue } from "../domain/catalogue";
-import { canonicalJson, contractActions, contractExecution, contractRef, type ContractAction, type ContractStatus, type Execution } from "../domain/contract";
+import { blocksClosing, canonicalJson, contractActions, contractExecution, contractRef, type ContractAction, type ContractStatus, type Execution } from "../domain/contract";
 import { listingRef, requestRef } from "../domain/listing";
 import { exchangeRef, negotiationRef, type ExchangeStatus, type QualityResult } from "../domain/negotiation";
 import { paymentAmount, type PaymentAmount, type PaymentStatus } from "../domain/payment";
 import type { ContractSign, ContractVoid } from "../validation/contracts";
 import { getCatalogue } from "./catalogue";
-import { lockAgreedNegotiation, siteNamesOf, termsView, type ListingLink, type Party, type SiteName, type TermsView } from "./negotiations";
+import { isVerifiedSite, lockAgreedNegotiation, requireVerifiedParty, siteNamesOf, termsView, type ListingLink, type Party, type SiteName, type TermsView } from "./negotiations";
 
 /** Changes per contract (created, two signatures, void) – a ceiling far above normal use. */
 const MAX_CHANGES = 10;
@@ -149,13 +149,13 @@ async function userNames(ids: (string | null)[]): Promise<Map<string, string>> {
 }
 
 /** Delivery and payment state of the negotiation behind a contract. */
-async function executionOf(row: ContractRow, terms: TermsView, catalogue: Catalogue) {
-  const [exchange] = await db
+async function executionOf(row: ContractRow, terms: TermsView, catalogue: Catalogue, executor: Executor = db) {
+  const [exchange] = await executor
     .select({ id: exchanges.id, status: exchanges.status, qualityResult: exchanges.qualityResult, receivedQuantity: exchanges.receivedQuantity })
     .from(exchanges)
     .where(eq(exchanges.negotiationId, row.negotiationId));
   const [payment] = exchange
-    ? await db.select({ status: payments.status }).from(payments).where(and(eq(payments.exchangeId, exchange.id), eq(payments.contractId, row.id))).orderBy(desc(payments.id)).limit(1)
+    ? await executor.select({ status: payments.status }).from(payments).where(and(eq(payments.exchangeId, exchange.id), eq(payments.contractId, row.id))).orderBy(desc(payments.id)).limit(1)
     : [];
   const amount = termsAmount(terms, catalogue);
   const status = (payment?.status ?? null) as PaymentStatus | null;
@@ -220,6 +220,20 @@ export async function contractSummaryFor(viewer: Viewer, negotiationId: number):
   return { id: row.id, ref: contractRef(row.id), status: row.status as ContractStatus, execution };
 }
 
+/** For closing an account: a signed contract of the site still has to be fulfilled by it. Locks the live contracts. */
+export async function hasBindingContract(tx: Tx, siteId: number, catalogue: Catalogue): Promise<boolean> {
+  const live = await tx.select().from(contracts).where(and(partyOf(siteId), ne(contracts.status, "voided"))).for("update");
+  // one query after the other: a transaction holds one connection
+  for (const row of live.filter((contract) => contract.status === "signed")) {
+    const { execution, payment } = await executionOf(row, (row.snapshot as ContractSnapshot).terms, catalogue, tx);
+    const side: Party = row.offererSiteId === siteId ? "offerer" : "requester";
+    const payer = payment.amount?.payer ?? null;
+    const otherActive = await isVerifiedSite(tx, side === "offerer" ? row.requesterSiteId : row.offererSiteId);
+    if (blocksClosing(execution, payer && (payer === side ? "payer" : "payee"), otherActive)) return true;
+  }
+  return false;
+}
+
 // ── Signing and voiding ─────────────────────────────────────────────────────────────────────────────────
 
 async function lockOwn(tx: Tx, siteId: number, contractId: number, expectedRevision: number): Promise<ContractRow> {
@@ -242,6 +256,7 @@ export async function signContract(viewer: Viewer, contractId: number, input: Co
     if (input.snapshotHash !== row.snapshotHash) throw new AccessError("CONFLICT", { reason: "SNAPSHOT_CHANGED" });
     if (snapshotHash(row.snapshot) !== row.snapshotHash) throw new AccessError("CONFLICT", { reason: "SNAPSHOT_DAMAGED" });
     const side: Party = row.offererSiteId === site.id ? "offerer" : "requester";
+    await requireVerifiedParty(tx, side === "offerer" ? row.requesterSiteId : row.offererSiteId);
     const now = new Date();
     if ((side === "offerer" ? row.offererSignedAt : row.requesterSignedAt) != null) throw new AccessError("CONFLICT", { reason: "ALREADY_SIGNED" });
     const otherSigned = (side === "offerer" ? row.requesterSignedAt : row.offererSignedAt) != null;

@@ -479,9 +479,19 @@ async function requireLive(tx: Tx, negotiation: NegotiationRow, siteId: number) 
       .for("share");
     if (!request) throw new AccessError("CONFLICT", { reason: "REQUEST_UNAVAILABLE" });
   }
-  const otherId = negotiation.offererSiteId === siteId ? negotiation.requesterSiteId : negotiation.offererSiteId;
-  const [other] = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.id, otherId), eq(sites.verificationStatus, "verified")));
-  if (!other) throw new AccessError("CONFLICT", { reason: "PARTY_UNAVAILABLE" });
+  await requireVerifiedParty(tx, otherSiteOf(negotiation, siteId));
+}
+
+const otherSiteOf = (negotiation: NegotiationRow, siteId: number) => (negotiation.offererSiteId === siteId ? negotiation.requesterSiteId : negotiation.offererSiteId);
+
+export async function isVerifiedSite(tx: Tx, siteId: number): Promise<boolean> {
+  const rows = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.id, siteId), eq(sites.verificationStatus, "verified")));
+  return rows.length > 0;
+}
+
+/** Nothing new is agreed, planned or signed with a site that was declined or closed its account. */
+export async function requireVerifiedParty(tx: Tx, siteId: number): Promise<void> {
+  if (!(await isVerifiedSite(tx, siteId))) throw new AccessError("CONFLICT", { reason: "PARTY_UNAVAILABLE" });
 }
 
 /** Counterproposal by the counterpart, or a fresh proposal by either party after expiry. Earlier revisions stay. */
@@ -528,11 +538,12 @@ export async function endNegotiation(viewer: Viewer, negotiationId: number, expe
   });
 }
 
-/** For the exchanges module: the agreed negotiation of a party, locked, with its accepted terms. */
+/** For exchanges and contracts: the agreed negotiation of a party, locked, with its accepted terms; the other site must still be there. */
 export async function lockAgreedNegotiation(tx: Tx, siteId: number, negotiationId: number) {
   const [negotiation] = await tx.select().from(negotiations).where(and(eq(negotiations.id, negotiationId), partyOf(siteId))).for("update");
   if (!negotiation) throw new AccessError("NOT_FOUND");
   if (negotiation.status !== "agreed" || negotiation.acceptedRevision == null) throw new AccessError("CONFLICT", { reason: "NOT_AGREED" });
+  await requireVerifiedParty(tx, otherSiteOf(negotiation, siteId));
   return negotiation;
 }
 

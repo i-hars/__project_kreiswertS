@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalJson, contractActions, contractExecution, contractRef, type ExecutionInput } from "./contract";
+import { blocksClosing, canonicalJson, contractActions, contractExecution, contractRef, type ExecutionInput } from "./contract";
 
 describe("contract snapshot", () => {
   it("the same content gives the same text, whatever the key order", () => {
@@ -57,5 +57,32 @@ describe("contract execution", () => {
     // captured money of a failed delivery still has to be refunded – the contract is not over yet
     expect(contractExecution({ ...base, exchange: rejected, payment: { due: true, status: "captured" } }).state).toBe("in_execution");
     expect(contractExecution({ ...base, exchange: rejected, payment: { due: true, status: "refunded" } })).toEqual({ state: "terminated", delivery: "failed", payment: "reversed" });
+  });
+});
+
+describe("blocksClosing", () => {
+  const execution = (exchange: ExecutionInput["exchange"], status: ExecutionInput["payment"]["status"], contract: ExecutionInput["status"] = "signed") =>
+    contractExecution({ status: contract, exchange, payment: { due: true, status } });
+  const arrived: ExecutionInput["exchange"] = { status: "completed", qualityResult: "accepted", receivedQuantity: 5 };
+  const refused: ExecutionInput["exchange"] = { status: "completed", qualityResult: "rejected", receivedQuantity: 5 };
+
+  it("holds both sites until the delivery is done or cancelled", () => {
+    expect(blocksClosing(execution(null, null), "payer", true)).toBe(true);
+    expect(blocksClosing(execution(null, null), "payee", true)).toBe(true);
+    expect(blocksClosing(execution(null, null), "payee", false)).toBe(false);
+  });
+
+  it("holds whoever still owes money", () => {
+    expect(blocksClosing(execution(arrived, "authorised"), "payer", true)).toBe(true);
+    expect(blocksClosing(execution(arrived, null), "payer", false)).toBe(true);
+    expect(blocksClosing(execution(arrived, null), "payee", true)).toBe(false);
+    expect(blocksClosing(execution(refused, "captured"), "payee", true)).toBe(true);
+    expect(blocksClosing(execution(refused, "captured"), "payer", true)).toBe(false);
+  });
+
+  it("lets go of everything that is fulfilled, ended or not signed", () => {
+    expect(blocksClosing(execution(arrived, "captured"), "payer", true)).toBe(false);
+    expect(blocksClosing(execution(refused, "refunded"), "payee", true)).toBe(false);
+    expect(blocksClosing(execution(null, null, "awaiting_signatures"), "payer", true)).toBe(false);
   });
 });

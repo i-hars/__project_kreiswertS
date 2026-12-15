@@ -4,7 +4,6 @@ import { useState, type FormEvent } from "react";
 import { authClient } from "@/lib/auth-client";
 import type { Messages } from "@/i18n/messages";
 import { Notice, buttonPrimary } from "@/components/ui/elements";
-import { EMAIL_CONFIRMED } from "@/components/layout/links";
 import { fieldClass, inputClass } from "./fields";
 
 export function VerifyEmailForm({ t }: { t: Messages }) {
@@ -18,7 +17,7 @@ export function VerifyEmailForm({ t }: { t: Messages }) {
     const email = String(new FormData(event.currentTarget).get("email")).trim();
     setBusy(true);
     setMessage(null);
-    const { error } = await authClient.sendVerificationEmail({ email, callbackURL: EMAIL_CONFIRMED });
+    const { error } = await authClient.sendVerificationEmail({ email });
     setBusy(false);
     setMessage(error?.status === 429 ? { tone: "error", text: r.tooMany } : { tone: "success", text: v.sent });
   }

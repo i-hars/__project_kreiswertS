@@ -6,6 +6,8 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { username } from "better-auth/plugins/username";
+import { AccessError } from "./access";
+import { limitPasswordChecks } from "./attempt-limits";
 import { db } from "./db/client";
 import * as authSchema from "./db/auth-schema";
 import { withoutQueryDetails } from "./db/errors";
@@ -34,12 +36,13 @@ export const auth = betterAuth({
     // every address. Resetting ends all sessions of the account.
     resetPasswordTokenExpiresIn: 30 * 60,
     revokeSessionsOnPasswordReset: true,
-    // With a mail server nobody can log in before the address is confirmed. A sign-up with a registered address then
-    // gets the same answer as a new one.
+    // With a mail server nobody can log in before the address is confirmed. The sign-up itself then answers the same
+    // for a registered address; trying to log in with the password just chosen still tells the two apart (README,
+    // "Known limits").
     requireEmailVerification: mailEnabled(),
     // Without SMTP_URL (prototype, development) the link goes to the server log instead of an inbox.
     sendResetPassword: async ({ user, url }, request) => {
-      if (mailEnabled()) return sendLink("resetPassword", user.email, url, request);
+      if (mailEnabled()) return sendLink("resetPassword", user, url, request);
       console.info("[password reset] no mail provider configured – link for the account owner:", printable(url));
     },
   },
@@ -47,8 +50,9 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: mailEnabled(),
     expiresIn: 24 * 60 * 60,
-    sendVerificationEmail: async ({ user, url }, request) => {
-      if (mailEnabled()) sendLink("verifyEmail", user.email, url, request);
+    // The mail leads to the own page with a button: programs that open every link of a mail must not confirm anything.
+    sendVerificationEmail: async ({ user, url, token }, request) => {
+      if (mailEnabled()) sendLink("verifyEmail", user, new URL(`/verify-email?token=${token}`, url).href, request);
     },
   },
   user: {
@@ -107,6 +111,16 @@ export const auth = betterAuth({
       ) {
         throw APIError.from("BAD_REQUEST", { code: REGISTRATION_ERROR.password, message: REGISTRATION_ERROR.password });
       }
+      // The current password is checked here: limited like closing the account.
+      if (ctx.path === "/change-password") {
+        const session = await getSessionFromCtx(ctx);
+        try {
+          if (session) limitPasswordChecks(session.user.id);
+        } catch (error) {
+          if (error instanceof AccessError) throw APIError.from("TOO_MANY_REQUESTS", { code: error.code, message: error.code });
+          throw error;
+        }
+      }
       // Changing the password always ends the other sessions of the account, whatever the request says:
       // a session someone else got hold of must not survive the change (a reset does the same).
       if (ctx.path === "/change-password") {
@@ -138,6 +152,7 @@ export const auth = betterAuth({
   // immutableUsername: the login name is fixed after sign-up – a logged-in account cannot probe which names exist
   // by trying to rename itself.
   plugins: [username({ displayUsername: false, immutableUsername: true }), nextCookies()],
-  // Reveals without login whether a username exists; the UI does not use the endpoint.
-  disabledPaths: ["/is-username-available"],
+  // The UI uses neither: the first reveals without login whether a username exists, the second checks the password of a
+  // session without our limit (the server itself still calls auth.api.verifyPassword).
+  disabledPaths: ["/is-username-available", "/verify-password"],
 });

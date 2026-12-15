@@ -50,6 +50,7 @@ const env = {
   PAYMENT_WEBHOOK_SECRET: secret(),
   DEMO_PASSWORD: `Demo-${randomBytes(9).toString("hex")}-7K`,
   DEMO_ADMIN_PASSWORD: `Admin-${randomBytes(9).toString("hex")}-7K`,
+  E2E_SINGLE_CONNECTION: process.env.E2E_DATABASE_URL ? "0" : "1",
 };
 
 /** The account suite tests what a real operation switches on: e-mail and the address header of a proxy. */
