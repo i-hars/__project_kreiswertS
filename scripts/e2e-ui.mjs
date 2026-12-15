@@ -737,9 +737,10 @@ async function trade(browser) {
     const sign = page.getByRole("button", { name: "Vertrag unterschreiben" });
     const locked = await sign.isDisabled();
     await page.getByRole("checkbox").check();
-    await sign.click();
-    const gone = await sign.waitFor({ state: "detached", timeout: 10_000 }).then(() => true, () => false);
-    check(`${page === a ? "requester" : "offerer"}: signing needs the confirmation and is done once`, locked && gone);
+    // the label changes while the request runs → wait for the answer, not for the button, before leaving the page
+    const [answer] = await Promise.all([page.waitForResponse((response) => response.url().endsWith("/sign")), sign.click()]);
+    const gone = await page.getByRole("checkbox").waitFor({ state: "detached", timeout: 10_000 }).then(() => true, () => false);
+    check(`${page === a ? "requester" : "offerer"}: signing needs the confirmation and is done once`, locked && answer.ok() && gone);
   }
 
   await go(d, deal);
