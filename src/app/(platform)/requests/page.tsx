@@ -18,15 +18,7 @@ import { siteMarkers } from "@/components/map/site-markers";
 import { searchParamsOf } from "@/components/offers/search-filters";
 import { RequestFilters, requestParamsOf } from "@/components/requests/request-filters";
 import { platformPage } from "../gate";
-
-function previewPlacement(index: number, total: number, columns: number): "below" | "right" | "left" {
-  const lastRowStart = total - (total % columns || columns);
-  if (index < lastRowStart) return "below";
-  const column = index % columns;
-  if (column === columns - 1) return "left";
-  if (column === 0) return "right";
-  return "right";
-}
+import { previewPlacements } from "@/lib/preview-placement";
 import { CategoryTiles } from "@/components/offers/category-tiles";
 import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
@@ -157,9 +149,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                       catalogue={catalogue}
                       showDistance={member}
                       interactivePreview
-                      previewMd={previewPlacement(index, result.requests.length, 2)}
-                      previewLg={previewPlacement(index, result.requests.length, 3)}
-                      previewXl={previewPlacement(index, result.requests.length, 4)}
+                      {...previewPlacements(index, result.requests.length)}
                     />
                   </li>
                 ))}

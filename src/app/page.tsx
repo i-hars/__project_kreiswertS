@@ -57,8 +57,8 @@ export default async function HomePage() {
   // a logged-in member is not a guest → same label as the teaser button at the bottom
   const exploreLabel = isMember ? t.home.teaser.button : t.home.cta.guest;
   const number = new Intl.NumberFormat(locale);
-  const statItems = [
-    { value: stats?.businesses, label: t.home.stats.businesses, icon: <BuildingIcon size={18} /> },
+  const statItems: { value?: number; label: string; icon: ReactNode; href?: string }[] = [
+    { value: stats?.businesses, label: t.home.stats.businesses, icon: <BuildingIcon size={18} />, href: ROUTES.companies },
     { value: stats?.materials, label: t.home.stats.materials, icon: <RecycleIcon size={18} /> },
     { value: stats?.parks, label: t.home.stats.parks, icon: <MapIcon size={18} /> },
   ];
@@ -100,13 +100,12 @@ export default async function HomePage() {
               overview={t.home.preview.overview}
               title={t.home.preview.title}
               newOffer={t.home.preview.newOffer}
-              figures={statItems.map((item) => ({ value: item.value == null ? "–" : number.format(item.value), label: item.label }))}
+              figures={statItems.map((item) => ({ value: item.value == null ? "–" : number.format(item.value), label: item.label, href: item.href }))}
               verified={t.home.stats.verified}
               verifiedInfoTitle={t.home.stats.verifiedInfoTitle}
               verifiedInfoText={t.home.stats.verifiedInfoText}
               verifiedClose={t.home.stats.verifiedClose}
               network={t.home.map.badge}
-              businessesHref={ROUTES.companies}
             />
           </div>
         </section>
@@ -115,7 +114,7 @@ export default async function HomePage() {
           <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <a href="#how-it-works" className="mb-2 rounded text-[12px] font-semibold tracking-[0.14em] text-muted uppercase hover:text-ink">
+                <a href="#how-it-works" className="mb-2 inline-block rounded text-[12px] font-semibold tracking-[0.14em] text-muted uppercase hover:text-ink">
                   {t.home.map.badge}
                 </a>
                 <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t.home.stats.label}</h2>
@@ -131,34 +130,21 @@ export default async function HomePage() {
                 <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-14 size-40 rounded-full bg-mint/70 blur-3xl" />
                 <dl className="relative grid flex-1 content-center gap-3">
                   {statItems.map((item, index) => (
-                    index === 0 ? (
-                      <Link
-                        key={item.label}
-                        href={ROUTES.companies}
-                        className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
-                      >
-                        <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
-                          <span className="grid size-10 flex-none place-items-center rounded-xl bg-amber-soft text-amber transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none">{item.icon}</span>
-                          <span>{item.label}</span>
-                        </dt>
-                        <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
-                          {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
-                        </dd>
-                      </Link>
-                    ) : (
-                      <div
-                        key={item.label}
-                        className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
-                      >
-                        <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
-                          <span className={`grid size-10 flex-none place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 1 ? "bg-blue-soft text-blue" : "bg-clay-soft text-clay"}`}>{item.icon}</span>
-                          <span>{item.label}</span>
-                        </dt>
-                        <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
-                          {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
-                        </dd>
-                      </div>
-                    )
+                    <div
+                      key={item.label}
+                      className="group relative flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
+                    >
+                      <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
+                        <span className={`grid size-10 flex-none place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 1 ? "bg-blue-soft text-blue" : index === 2 ? "bg-clay-soft text-clay" : "bg-amber-soft text-amber"}`}>
+                          {item.icon}
+                        </span>
+                        {/* the link covers the whole tile (after:inset-0); a <dl> allows no <a> around the pair */}
+                        {item.href ? <Link href={item.href} className="after:absolute after:inset-0 after:rounded-2xl">{item.label}</Link> : <span>{item.label}</span>}
+                      </dt>
+                      <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
+                        {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
+                      </dd>
+                    </div>
                   ))}
                 </dl>
                 <div className="relative mt-5 border-t border-line pt-5">

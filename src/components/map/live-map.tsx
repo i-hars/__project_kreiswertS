@@ -335,7 +335,9 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
             // the level bar steps up to the whole country (≈ zoom 5 in a narrow frame)
             minZoom: region ? 4 : 6,
             maxZoom: 18,
-            cooperativeGestures: false,
+            // Mouse wheel and trackpad zoom the map directly. On a touch screen one finger keeps scrolling the page and two
+            // move the map: it fills most of a phone's width, and the page would otherwise be stuck on it.
+            cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
             dragRotate: false,
             pitchWithRotate: false,
             touchPitch: false,
@@ -360,8 +362,6 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           setState("failed"); // no WebGL
           return;
         }
-        // The mouse wheel and two-finger trackpad scroll control the map while the pointer is over it.
-        map.scrollZoom.enable();
         map.touchZoomRotate.disableRotation();
         map.keyboard.disableRotation();
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");

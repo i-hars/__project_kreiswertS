@@ -1,5 +1,6 @@
 // Result card of an offer (L1-015): the same in the search list, on the map, on site profiles and under My offers.
 // Shows only what the server put into the card projection (src/server/dal/offer-view.ts).
+import type { PreviewPlacement } from "@/lib/preview-placement";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -37,9 +38,9 @@ type Props = {
   /** Words of the free-text search: marked in title and material; a match only in the description is quoted. */
   searchWords?: string[];
   /** Responsive hover-popup placement for the final grid row. */
-  previewMd?: "below" | "right" | "left";
-  previewLg?: "below" | "right" | "left";
-  previewXl?: "below" | "right" | "left";
+  previewMd?: PreviewPlacement;
+  previewLg?: PreviewPlacement;
+  previewXl?: PreviewPlacement;
 };
 
 /** The text with every match of the search words in <mark>. */

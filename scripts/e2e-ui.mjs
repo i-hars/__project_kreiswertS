@@ -239,7 +239,7 @@ async function header(browser) {
   );
   check("360 px: logo and actions share one row", near(tops[0], tops[1], 2), tops.join());
   check("360 px: no sideways scrolling", await noSidewaysScroll(small));
-  for (const name of ["Erstellen", "Kontomenü"]) {
+  for (const name of [/^Hinweise/, "Erstellen", "Kontomenü"]) {
     const button = small.locator(":is(body, [data-platform-shell]) > header").getByRole("button", { name });
     await button.click();
     const box = await small.locator(`[id='${await button.getAttribute("aria-controls")}']`).boundingBox();
@@ -256,7 +256,7 @@ async function header(browser) {
     "admin: three entries, no Create, no bell",
     (await adminHead.locator("nav li").count()) === 3 &&
       (await adminHead.getByRole("button", { name: "Erstellen" }).count()) === 0 &&
-      (await adminHead.locator("a[href='/notifications']").count()) === 0,
+      (await adminHead.getByRole("button", { name: /^Hinweise/ }).count()) === 0,
   );
   check("admin: one row at 1440", near(await height(adminHead), HEADER_HEIGHT, 1.5), String(await height(adminHead)));
   await admin.close();
@@ -808,7 +808,110 @@ async function listMaps(browser) {
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
 }
 
-const GROUPS = { header, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+// ── PR #9: menus that react to the mouse, start page, cards (review findings 2026-12-16) ─────────────────────────────
+async function mouseAndCards(browser) {
+  section("Mouse menus, bell, hover previews, zoom, start page (PR #9)");
+  const errors = [];
+  const ctx = await context(browser);
+  const page = await open(ctx, "/offers?scope=radius&radiusKm=200", errors);
+  const drawer = page.locator("#platform-navigation-drawer");
+  const drawerOpen = () => drawer.evaluate((element) => !element.inert);
+
+  // left edge: resting opens the drawer without taking the focus, leaving the window does not open it
+  await page.locator("#search, main input[type=search], main input[type=text]").first().focus();
+  await page.mouse.move(200, 500);
+  await page.mouse.move(4, 500);
+  await page.evaluate(() => document.documentElement.dispatchEvent(new PointerEvent("pointerleave", { pointerType: "mouse" })));
+  await page.waitForTimeout(1400);
+  check("mouse leaves the window at the left edge: the drawer stays closed", !(await drawerOpen()));
+  await page.mouse.move(6, 500);
+  await page.waitForTimeout(1400);
+  check("mouse rests at the left edge: the drawer opens, the focus stays in the field", (await drawerOpen()) && (await page.evaluate(() => document.activeElement.tagName)) === "INPUT");
+  await page.waitForTimeout(900);
+  await page.mouse.move(900, 500);
+  await page.waitForTimeout(300);
+  // one drawer width (240 px) is the way out; a second, unanimated offset on top had made it vanish at once
+  const closing = await drawer.evaluate((element) => ({ right: element.getBoundingClientRect().right, inert: element.inert }));
+  check("leaving the drawer slides it out instead of cutting it off", closing.inert && closing.right > -240, JSON.stringify(closing));
+
+  // header menus: hover opens, a click that closes wins over the hover
+  const create = page.locator("header").getByRole("button", { name: "Erstellen" });
+  await create.hover();
+  await page.waitForTimeout(1300);
+  check("resting on Create opens it", (await create.getAttribute("aria-expanded")) === "true");
+  await create.click();
+  await page.waitForTimeout(1300);
+  check("a click closes it and it stays closed", (await create.getAttribute("aria-expanded")) === "false");
+
+  // bell: a menu like the others, never "no notifications" after a failed request
+  const bell = page.locator("header").getByRole("button", { name: /^Hinweise/ });
+  await bell.click();
+  const menu = page.getByTestId("bell-menu");
+  check("the bell opens a menu with a link to all notices", await menu.locator("a[href='/notifications']").isVisible());
+  await page.keyboard.press("Escape");
+  check("Escape closes the bell menu and returns to the bell", !(await menu.isVisible()) && (await page.evaluate(() => document.activeElement.getAttribute("aria-label"))).startsWith("Hinweise"));
+  await page.route("**/api/my/notifications", (route) => route.fulfill({ status: 503, json: {} }));
+  await bell.click();
+  await page.waitForTimeout(400);
+  check("bell: a failed request is named as one", (await menu.innerText()).includes("konnten nicht geladen werden"), await menu.innerText());
+  await page.unroute("**/api/my/notifications");
+  errors.splice(0, errors.length, ...errors.filter((text) => !text.includes("503")));
+  await page.keyboard.press("Escape");
+
+  // hover previews stay inside the window at every number of columns
+  for (const width of [768, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.mouse.move(width / 2, 5);
+    await page.waitForTimeout(300);
+    const boxes = await page.locator("[data-offer-preview]").evaluateAll((all) => all.map((element) => element.getBoundingClientRect()).map((box) => [Math.round(box.left), Math.round(box.right)]));
+    check(`${width}: every hover preview inside the window`, boxes.length > 3 && boxes.every(([left, right]) => left >= 0 && right <= width), JSON.stringify(boxes));
+  }
+
+  // zoom in the picture dialog: wheel without console error, the picture stays in its frame, the link is no second stop
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const card = page.locator("section[aria-labelledby=results] li > article").first();
+  await card.getByRole("button", { name: /^Bild vergrößern/ }).click();
+  const picture = page.locator("dialog[open] [data-photo-frame]").first();
+  await picture.hover();
+  for (let i = 0; i < 4; i += 1) await page.mouse.wheel(0, -100);
+  await page.waitForTimeout(200);
+  check("the wheel zooms the picture", (await page.locator("dialog[open]").innerText()).includes("160%"), (await page.locator("dialog[open]").innerText()).slice(0, 80));
+  const frame = await picture.boundingBox();
+  await page.mouse.down();
+  await page.mouse.move(frame.x + frame.width + 900, frame.y + frame.height / 2, { steps: 4 });
+  await page.mouse.up();
+  const covers = await picture.evaluate((element) => {
+    const [outer, inner] = [element.getBoundingClientRect(), element.querySelector("img").getBoundingClientRect()];
+    return inner.left <= outer.left + 1 && inner.right >= outer.right - 1;
+  });
+  check("dragging cannot pull the picture out of its frame", covers);
+  await page.keyboard.press("Escape");
+  await ctx.close();
+
+  // companies: the zoom button does not cover the "example picture" label
+  const other = await context(browser);
+  const companies = await open(other, "/companies", errors);
+  const overlap = await companies.locator("main li", { has: companies.locator("button[aria-haspopup=dialog]") }).first().evaluate((item) => {
+    const [button, label] = [item.querySelector("button[aria-haspopup=dialog]").getBoundingClientRect(), item.querySelector(".absolute.bottom-2").getBoundingClientRect()];
+    return button.bottom > label.top && button.top < label.bottom && button.right > label.left;
+  });
+  check("companies: zoom button beside the picture label", !overlap);
+
+  // my requests: the tabs show one group each
+  const mine = await open(other, "/my-requests?tab=drafts", errors);
+  check("my requests: the drafts tab is the current one", (await mine.locator("nav a[aria-current=page]", { hasText: "Entwürfe" }).count()) === 1);
+  await other.close();
+
+  // start page: valid number list, explanation as a named dialog
+  const home = await open(await context(browser), "/", errors);
+  check("start page: the number tiles are a valid list", await home.locator("#platform-numbers dl").evaluate((list) => [...list.children].every((child) => child.tagName === "DIV") && list.querySelectorAll("a[href='/companies']").length === 1));
+  await home.locator("#platform-numbers button[aria-haspopup=dialog]").click();
+  check("start page: the explanation opens with its title as name", await home.getByRole("dialog", { name: "Geprüfte Unternehmen und direkte Kontakte" }).isVisible());
+  await home.context().close();
+  check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+}
+
+const GROUPS = { header, "mouse-cards": mouseAndCards, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {

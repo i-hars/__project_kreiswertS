@@ -13,12 +13,17 @@ type Props = {
   buttonClassName: string;
   /** The entries: links and buttons. */
   children: ReactNode;
+  /** Resting the mouse on the menu for this long opens it, too. */
   hoverOpenMs?: number;
+  /** Called each time the panel opens (load its content); keep the function stable (`useCallback`). */
+  onOpen?: () => void;
 };
 
+/** The mouse may cross the gap between button and panel or slip off the edge without losing the panel. */
+const LEAVE_CLOSE_MS = 1000;
 const ENTRIES = "a[href], button:not([disabled])";
 
-export function HeaderMenu({ button, label, buttonClassName, children, hoverOpenMs }: Props) {
+export function HeaderMenu({ button, label, buttonClassName, children, hoverOpenMs, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -26,8 +31,8 @@ export function HeaderMenu({ button, label, buttonClassName, children, hoverOpen
   /** Which entry gets the focus once the panel is shown (opened with an arrow key). */
   const focusOnOpen = useRef<"first" | "last" | null>(null);
   const panelId = useId();
-  const hoverTimer = useRef<number | null>(null);
-  const leaveTimer = useRef<number | null>(null);
+  /** The one pending change by the mouse: open after resting on the menu, close after leaving it. */
+  const mouseTimer = useRef<number | undefined>(undefined);
 
   const entries = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(ENTRIES) ?? []);
 
@@ -75,12 +80,19 @@ export function HeaderMenu({ button, label, buttonClassName, children, hoverOpen
     list[next].focus();
   }
 
-  function clearHoverTimer() {
-    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
-  }
+  useEffect(() => {
+    if (open) onOpen?.();
+  }, [open, onOpen]);
 
-  function clearLeaveTimer() {
-    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+  useEffect(() => () => window.clearTimeout(mouseTimer.current), []);
+
+  function later(next: boolean, delay: number) {
+    window.clearTimeout(mouseTimer.current);
+    mouseTimer.current = window.setTimeout(() => {
+      // somebody who walks the entries with the keyboard keeps the panel, wherever the mouse lies
+      if (!next && panel.current?.contains(document.activeElement)) return;
+      setOpen(next);
+    }, delay);
   }
 
   return (
@@ -90,25 +102,26 @@ export function HeaderMenu({ button, label, buttonClassName, children, hoverOpen
       // button: right-aligned to the content edge it always stays inside the screen, whichever button opened it
       className="relative flex-none max-sm:static"
       onKeyDown={onKeyDown}
-      onMouseEnter={() => {
-        clearLeaveTimer();
-        if (hoverOpenMs && !open) {
-          clearHoverTimer();
-          hoverTimer.current = window.setTimeout(() => setOpen(true), hoverOpenMs);
-        }
+      // mouse only: a tap sends the same events and would open the panel again a second after closing it
+      onPointerEnter={(event) => {
+        if (event.pointerType !== "mouse") return;
+        window.clearTimeout(mouseTimer.current);
+        if (hoverOpenMs && !open) later(true, hoverOpenMs);
       }}
-      onMouseLeave={() => {
-        clearHoverTimer();
-        if (!open) return;
-        clearLeaveTimer();
-        leaveTimer.current = window.setTimeout(() => setOpen(false), 1000);
+      onPointerLeave={(event) => {
+        if (event.pointerType !== "mouse") return;
+        window.clearTimeout(mouseTimer.current);
+        if (open) later(false, LEAVE_CLOSE_MS);
       }}
       // the focus moved on to another element (Tab) → close; a click on empty space inside has no related target
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);
       }}
     >
-      <button ref={trigger} type="button" aria-expanded={open} aria-controls={panelId} aria-label={label} title={label} onClick={() => setOpen((value) => !value)} className={buttonClassName}>
+      <button ref={trigger} type="button" aria-expanded={open} aria-controls={panelId} aria-label={label} title={label} onClick={() => {
+          window.clearTimeout(mouseTimer.current); // the click decides, not a hover still pending
+          setOpen((value) => !value);
+        }} className={buttonClassName}>
         {button}
       </button>
       {/* Lies on the page on purpose (overlay below its button); max width keeps it inside a 360 px screen. */}

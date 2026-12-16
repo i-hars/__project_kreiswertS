@@ -1,5 +1,6 @@
 // Result card of a material request (L2-002): the same in the request search, under My requests and on the
 // dashboard. Shows only what the server put into the card projection (src/server/dal/request-view.ts).
+import type { PreviewPlacement } from "@/lib/preview-placement";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -29,13 +30,15 @@ type Props = {
   headingLevel?: 2 | 3 | 4;
   /** "row" (request list only): from 1024 px one full-width row with fixed columns – title, the three facts,
    *  details – so the same fact sits at the same place in every row. "split" (matches list only): from 1024 px
-   *  title and facts left, details right, footer below both. Below 1024 px both are the card as everywhere else. */
+   *  title and facts left, details right, footer below both. Below 1024 px both are the card as everywhere else.
+   *  "compact" (My requests): the card with smaller spacing. */
   layout?: "card" | "row" | "split" | "compact";
   /** Show the request's details in an overlay on hover/focus. */
   interactivePreview?: boolean;
-  previewMd?: "below" | "right" | "left";
-  previewLg?: "below" | "right" | "left";
-  previewXl?: "below" | "right" | "left";
+  /** Where the overlay opens per breakpoint (src/lib/preview-placement.ts). */
+  previewMd?: PreviewPlacement;
+  previewLg?: PreviewPlacement;
+  previewXl?: PreviewPlacement;
 };
 
 export function RequestCard({ request, t, locale, format, catalogue, showDistance = true, badge, footer, headingLevel = 3, layout = "card", interactivePreview = false, previewMd = "below", previewLg = "below", previewXl = "below" }: Props) {
@@ -89,7 +92,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
       data-preview-lg={previewLg}
       data-preview-xl={previewXl}
       className={compact
-      ? "group grid gap-3 rounded-2xl border border-line bg-surface p-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_10px_24px_rgb(16_32_24/0.10)] sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:p-4"
+      ? "group grid gap-3 rounded-2xl border border-line bg-surface p-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_10px_24px_rgb(16_32_24/0.10)] motion-reduce:transition-none sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-4"
       : interactivePreview
       ? "group group/preview relative h-full grid grid-cols-1 gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_14px_32px_rgb(16_32_24/0.12)] hover:z-20 focus-within:z-20 motion-reduce:transition-none sm:p-4"
       : "group grid gap-4 rounded-2xl border border-line bg-surface p-4 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-highlight/50 hover:shadow-[0_16px_36px_rgb(16_32_24/0.12)] focus-within:-translate-y-1 focus-within:border-highlight/50 focus-within:shadow-[0_16px_36px_rgb(16_32_24/0.12)] motion-reduce:transition-none sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5"}>

@@ -27,7 +27,8 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   const [mounted, setMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
-  const edgeTimer = useRef<number | null>(null);
+  /** Opened by resting the mouse at the left edge: the focus stays where the user is working. */
+  const openedByEdge = useRef(false);
   const n = t.platform.nav;
   const links: NavLink[] = isAdmin
     ? [
@@ -54,7 +55,7 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
       tabIndex={-1}
       inert={!open}
       onMouseLeave={() => setOpen(false)}
-      className={`platform-navigation-drawer fixed top-0 left-0 z-[70] flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}
+      className={`platform-navigation-drawer fixed top-0 left-0 z-[70] flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "visible" : "invisible"}`}
       aria-label={n.label}
     >
       <button
@@ -106,19 +107,26 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   useEffect(() => setMounted(true), []);
 
   useEffect(() => {
-    const onMouseMove = (event: MouseEvent) => {
-      if (open || event.clientX > 12) {
-        if (edgeTimer.current !== null) window.clearTimeout(edgeTimer.current);
-        edgeTimer.current = null;
-        return;
-      }
-      if (edgeTimer.current !== null) return;
-      edgeTimer.current = window.setTimeout(() => setOpen(true), 1000);
+    if (open) return;
+    // Resting the mouse at the left edge for a second opens the drawer; a tap, a drag or leaving the window does not.
+    let timer: number | undefined;
+    const stop = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
     };
-    window.addEventListener("mousemove", onMouseMove);
+    const onPointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.buttons !== 0 || event.clientX > 12) return stop();
+      timer ??= window.setTimeout(() => {
+        openedByEdge.current = true;
+        setOpen(true);
+      }, 1000);
+    };
+    window.addEventListener("pointermove", onPointerMove);
+    document.documentElement.addEventListener("pointerleave", stop);
     return () => {
-      window.removeEventListener("mousemove", onMouseMove);
-      if (edgeTimer.current !== null) window.clearTimeout(edgeTimer.current);
+      stop();
+      window.removeEventListener("pointermove", onPointerMove);
+      document.documentElement.removeEventListener("pointerleave", stop);
     };
   }, [open]);
 
@@ -131,7 +139,8 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
 
   useEffect(() => {
     if (!open) return;
-    drawer.current?.focus();
+    if (!openedByEdge.current) drawer.current?.focus();
+    openedByEdge.current = false;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setOpen(false);

@@ -21,15 +21,7 @@ import { LiveMap } from "@/components/map/live-map";
 import { HOME_REGION } from "@/components/map/region";
 import { siteMarkers } from "@/components/map/site-markers";
 import { platformPage } from "../gate";
-
-function previewPlacement(index: number, total: number, columns: number): "below" | "right" | "left" {
-  const lastRowStart = total - (total % columns || columns);
-  if (index < lastRowStart) return "below";
-  const column = index % columns;
-  if (column === columns - 1) return "left";
-  if (column === 0) return "right";
-  return "right";
-}
+import { previewPlacements } from "@/lib/preview-placement";
 import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -191,9 +183,7 @@ export default async function OffersPage({ searchParams }: Props) {
                       showDistance={page.viewer.role === "member"}
                       interactivePreview
                       searchWords={words}
-                      previewMd={previewPlacement(index, result.offers.length, 2)}
-                      previewLg={previewPlacement(index, result.offers.length, 3)}
-                      previewXl={previewPlacement(index, result.offers.length, 4)}
+                      {...previewPlacements(index, result.offers.length)}
                     />
                   </li>
                 ))}
