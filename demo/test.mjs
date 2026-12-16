@@ -120,7 +120,7 @@ try {
   // PR #6 replaced the hero photo and its "Built for business" badge with a stylised view of the platform
   await step("overview metrics and the hero preview stay readable in both themes", async () => {
     await open("/");
-    const preview = page.getByRole("img", { name: "Stylised view of the platform with its current figures" });
+    const preview = page.getByRole("group", { name: "Stylised view of the platform with its current figures" }); // links inside since PR #9
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
       check(await preview.isVisible(), `${theme}: the hero preview is missing`);
