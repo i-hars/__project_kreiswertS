@@ -7,7 +7,7 @@ What the platform offers businesses and what the data model and backend do for i
 | `CONTENT/KreiswertS_Backend_Functionality.xlsx` | 21 Level 1 requirements (L1-001 … L1-021), 11 Level 2 requirements, page register (PG-01 … PG-28), decisions (D01 … D20), plastics dictionary, safeguards (X-01 … X-10), 64 planned tests |
 | `CONTENT/KreiswertS_Page_Tree.pdf` | Page tree, material catalogue, main navigation, user journeys |
 | `CONTENT/KreiswertS_User_Scenarios.pdf` | 4 walkthroughs with the fictional sites A, B and C – the acceptance test of Level 1 |
-| 6 wireframes in `CONTENT/` (JPEG) | Structure of create offer, offer detail, material categories, data structure |
+| 6 wireframes of the team (November 2026, not in the repository) | Structure of create offer, offer detail, material categories, data structure |
 
 **Level 1 is an offers-first clickable prototype:** a verified site publishes material offers, other verified sites find them in their own industrial park or in a wider radius, read the details and contact the supplier. **Plastics, metals, wood and paper/cardboard** are enabled (the last three since 2026-11-28); the material model is generic. Independent requests, matching, negotiation, exchanges, feasibility and impact are **Level 2** (built on 2026-11-27, see below).
 
