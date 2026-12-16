@@ -185,6 +185,10 @@ async function main() {
   await b.get(`${hdpeSearch}&frequency=recurring`);
   check("searching requests leaves the offer search unchanged (NT-L2-002)", (await b.get("/api/offers?scope=radius&radiusKm=100")).json.total === offersBefore);
   check("a pending site cannot browse requests", (await e.get("/api/requests")).status === 403);
+  // the request list has a map with all sites found since 2026-12-16: nothing of it may reach an account without approval
+  const others = ["Musterplast", "Demo Formteile", "Beispiel Recycling"];
+  const [pendingPage, memberPage] = [(await e.get("/requests?scope=radius&radiusKm=100")).text, (await b.get("/requests?scope=radius&radiusKm=100")).text];
+  check("the request page names other sites to a member, none to a pending site", others.some((name) => memberPage.includes(name)) && !others.some((name) => pendingPage.includes(name)), others.filter((name) => pendingPage.includes(name)).join());
   check("an invalid filter is refused", (await b.get("/api/requests?scope=moon")).status === 400);
 
   section("AT-L2-003 / NT-L2-003 – respond to a request");

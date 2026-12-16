@@ -84,7 +84,7 @@ Not included: passwords or keys (there are none in the files), the version histo
 
 **How a request runs:** route (`src/app/api/`) → who is asking (`viewer.ts`) → valid input (`validation/`) → allowed (`dal/`, `access.ts`) → database. Business rules are pure functions in `src/server/domain/` with tests next to them. Read `src/app/api/offers/route.ts` first.
 
-**Checks:** 570 unit tests and 761 end-to-end checks, all green on 16 December 2026.
+**Checks:** 570 unit tests and 762 end-to-end checks, all green on 16 December 2026.
 
 ```bash
 npm run check      # types + unit tests
