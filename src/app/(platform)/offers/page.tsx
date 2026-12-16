@@ -4,6 +4,7 @@ import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { searchOffers } from "@/server/dal/offers";
+import { withStartArea } from "@/server/domain/search-area";
 import { offerSearchQuery } from "@/server/validation/offers";
 import { EmptyState, Notice, PageHeader, buttonSecondary } from "@/components/ui/elements";
 import { MapIcon, PackageIcon, SearchIcon } from "@/components/ui/icons";
@@ -16,9 +17,9 @@ import { describeFilters } from "@/components/alerts/describe";
 import { SaveSearchForm } from "@/components/alerts/save-search-form";
 import { searchWords } from "@/server/domain/text-search";
 import { memberMap } from "@/server/dal/map";
-import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
+import { LiveMap } from "@/components/map/live-map";
 import { HOME_REGION } from "@/components/map/region";
-import type { MarkerKind } from "@/components/map/marker-style";
+import { siteMarkers } from "@/components/map/site-markers";
 import { platformPage } from "../gate";
 import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
@@ -29,8 +30,10 @@ export default async function OffersPage({ searchParams }: Props) {
   const p = page.t.platform;
   if (page.blocked) return <><PageHeader title={p.search.title} />{page.blocked}</>;
 
-  const parsed = offerSearchQuery.safeParse(await searchParams);
-  const query = parsed.success ? parsed.data : offerSearchQuery.parse({}); // an invalid filter counts as no filter
+  const raw = await searchParams;
+  const parsed = offerSearchQuery.safeParse(raw);
+  const own = page.viewer.role === "member" ? page.viewer.site : null;
+  const query = withStartArea(parsed.success ? parsed.data : offerSearchQuery.parse({}), raw, own); // an invalid filter counts as no filter
   const [result, catalogue, parks, mapData] = await Promise.all([
     searchOffers(page.viewer, query),
     getCatalogue(),
@@ -40,7 +43,7 @@ export default async function OffersPage({ searchParams }: Props) {
   const words = searchWords(query.q);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const s = p.search;
-  const ownPark = page.viewer.role === "member" && page.viewer.site.parkId != null;
+  const ownPark = own?.parkId != null;
   const heading =
     result.scope === "radius"
       ? `${s.resultsRadius} ${result.radiusKm} km: ${result.total}`
@@ -55,28 +58,13 @@ export default async function OffersPage({ searchParams }: Props) {
     });
     return params ? `${ROUTES.offers}?${params}` : ROUTES.offers;
   };
-  const kindOf = (site: (typeof mapData.sites)[number]): MarkerKind =>
-    site.isOwn ? "own" : site.offerIds.length > 0 && site.requestIds.length > 0 ? "both" : site.offerIds.length > 0 ? "offers" : site.requestIds.length > 0 ? "requests" : "plain";
-  const mapMarkers: LiveMapMarker[] = mapData.sites
-    .filter((site) => site.offerIds.length > 0)
-    .map((site, index) => ({
-      id: site.id,
-      label: String(index + 1),
-      latitude: site.latitude,
-      longitude: site.longitude,
-      kind: kindOf(site),
-      title: site.companyName,
-      subtitle: site.name,
-      place: mapData.parks.find((park) => park.id === site.parkId)?.name ?? undefined,
-      stats: [
-        { label: p.map.matching, value: String(site.offerIds.length) },
-        { label: p.map.requests, value: String(site.requestIds.length) },
-      ],
-      lines: [],
-      links: [],
-    }));
+  const mapMarkers = siteMarkers(
+    mapData.sites.filter((site) => site.offerIds.length > 0),
+    mapData.parks,
+    p,
+    (site) => `${ROUTES.map}?${searchParamsOf(query, { site })}#site-${site}`,
+  );
   const mapParks = mapData.parks.map((park) => ({ ...park, links: [] }));
-  const own = page.viewer.role === "member" ? page.viewer.site : null;
   const radius = query.scope === "radius" && own?.latitude != null && own.longitude != null
     ? { latitude: own.latitude, longitude: own.longitude, km: query.radiusKm }
     : null;
@@ -122,7 +110,7 @@ export default async function OffersPage({ searchParams }: Props) {
           radius={radius}
           label={p.map.label}
           t={p.map}
-          className="h-[300px] xl:h-[340px]"
+          className="h-[400px] xl:h-[340px]"
           interactive
           region={HOME_REGION}
         />
@@ -155,7 +143,7 @@ export default async function OffersPage({ searchParams }: Props) {
                   <SearchIcon size={18} />
                   {s.widen}
                 </Link>
-              ) : (
+              ) : own && own.parkId == null && query.parkId == null ? null : (
                 <Link href={`${ROUTES.offers}?${searchParamsOf(query, { scope: "park" })}`} className={buttonSecondary}>
                   {s.backToPark}
                 </Link>

@@ -325,6 +325,23 @@ html:has(.maplibregl-pseudo-fullscreen) {
   padding: 10px;
   border-radius: 16px;
 }
+/* A popup never grows beyond its map (live-map.tsx keepInFrame): the rest scrolls, the close button stays. */
+.maplibregl-map .kw-bento {
+  max-height: var(--kw-popup-max, none);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-radius: 10px;
+}
+/* On a low map an open popup takes the place of the level bar, the zoom buttons and the scale, which would cover its
+   title and close button; the map credits stay. */
+.maplibregl-map[data-low]:has(.maplibregl-popup) :is(.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left) {
+  visibility: hidden;
+}
+@media (min-width: 768px) {
+  [data-map-stage]:has([data-low] .maplibregl-popup) [data-map-cover] {
+    visibility: hidden;
+  }
+}
 .maplibregl-map .maplibregl-popup-content:has(.kw-popup-photo) .maplibregl-popup-close-button {
   top: 16px;
   right: 16px;

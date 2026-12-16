@@ -155,6 +155,12 @@ function markerButton(visualClass: string, text: string, label: string): { eleme
   return { element, visual };
 }
 
+/** Maps lower than this (lists of offers and requests) get compact popups, and level bar, buttons and scale
+ * step back while one is open (globals.css): before, a popup was taller than the map and its lower half was cut off (found 2026-12-16). */
+const LOW_FRAME_PX = 420;
+/** Tip of the popup and the offset to its marker. */
+const POPUP_TIP = 30;
+
 /** Air between an opened popup and the map frame; more at the bottom, where the map credits sit (two lines at 360 px). */
 const POPUP_AIR = 12;
 const POPUP_AIR_BOTTOM = 52;
@@ -168,11 +174,15 @@ function keepInFrame(map: MapLibreMap, popup: Popup, reduceMotion: boolean): Pop
   const fit = () => {
     if (!popup.isOpen()) return;
     const frame = map.getContainer().getBoundingClientRect();
+    // the credits take three lines on a phone; what still does not fit above them scrolls inside the popup
+    const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect();
+    const airBottom = Math.max(POPUP_AIR_BOTTOM, credits ? frame.bottom - credits.top + POPUP_AIR : 0);
+    popup.getElement().style.setProperty("--kw-popup-max", `${Math.round(frame.height - POPUP_AIR - airBottom - POPUP_TIP)}px`);
     const box = popup.getElement().getBoundingClientRect();
     const shift = (start: number, end: number, frameStart: number, frameEnd: number, endAir: number) =>
       start < frameStart + POPUP_AIR ? start - frameStart - POPUP_AIR : end > frameEnd - endAir ? Math.min(end - frameEnd + endAir, start - frameStart - POPUP_AIR) : 0;
     const dx = shift(box.left, box.right, frame.left, frame.right, POPUP_AIR);
-    const dy = shift(box.top, box.bottom, frame.top, frame.bottom, POPUP_AIR_BOTTOM);
+    const dy = shift(box.top, box.bottom, frame.top, frame.bottom, airBottom);
     if (dx !== 0 || dy !== 0) map.panBy([dx, dy], { duration: reduceMotion ? 0 : 300 });
   };
   popup.on("open", () => requestAnimationFrame(() => (map.isMoving() ? map.once("moveend", fit) : fit())));
@@ -450,7 +460,9 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     // The popup sits in the map container: on a narrow map it keeps 20 px air on each side, so MapLibre can still
     // place it fully inside the frame (found 2026-11-28 at 360 px, where 340 px reached over both edges).
     const POPUP_WIDTH = "min(340px, calc(100% - 40px))";
-    const popupOf = (spec: PopupSpec) => keepInFrame(map, new lib.Popup({ offset: 20, maxWidth: POPUP_WIDTH, focusAfterOpen: true }).setDOMContent(popupContent(spec, navigate)), reduceMotion);
+    const low = map.getContainer().clientHeight < LOW_FRAME_PX;
+    map.getContainer().toggleAttribute("data-low", low);
+    const popupOf = (spec: PopupSpec) => keepInFrame(map, new lib.Popup({ offset: 20, maxWidth: POPUP_WIDTH, focusAfterOpen: true }).setDOMContent(popupContent({ ...spec, compact: low }, navigate)), reduceMotion);
 
     // Park areas: a click on the area opens the park popup (names and links) – the list repeats them.
     const parkPopup = keepInFrame(map, new lib.Popup({ offset: 4, maxWidth: POPUP_WIDTH }), reduceMotion);
@@ -460,7 +472,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       if (!park) return;
       parkPopup
         .setLngLat(event.lngLat)
-        .setDOMContent(popupContent({ mark: { kind: "park" }, image: PARK_PHOTO, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
+        .setDOMContent(popupContent({ mark: { kind: "park" }, compact: low, image: PARK_PHOTO, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
         .addTo(map);
     };
     map.on("click", "kw-parks-fill", onParkClick);

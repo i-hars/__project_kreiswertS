@@ -15,6 +15,8 @@ export type PopupSpec = {
   /** Example picture of the place or material (public path, material-photo.tsx); without it the mark heads the title tile. */
   image?: string;
   eyebrow?: string;
+  /** For low maps (live-map.tsx LOW_FRAME_PX): no picture, smaller title, subtitle and place in one line, links side by side. */
+  compact?: boolean;
   title: string;
   subtitle?: string;
   /** Place line with a pin. */
@@ -110,10 +112,11 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
   const root = el("div", "kw-bento grid grid-cols-6 gap-2 text-[15px] leading-snug text-ink");
 
   // Picture tile with the mark on it; the close button of MapLibre sits on its top right corner (globals.css).
-  if (spec.image) {
+  const image = spec.compact ? undefined : spec.image;
+  if (image) {
     const picture = el("div", "kw-popup-photo relative col-span-6 h-[120px] overflow-hidden rounded-xl bg-surface/55");
     const img = el("img", "size-full object-cover");
-    img.src = `${DEMO.basePath}${spec.image}`;
+    img.src = `${DEMO.basePath}${image}`;
     img.alt = ""; // example of the form; the title next to it names the place
     img.decoding = "async";
     const badge = el("span", "absolute bottom-2.5 left-2.5");
@@ -124,15 +127,18 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
 
   // Title tile: eyebrow, title, subtitle, place (the mark only without a picture).
   const head = tile("col-span-6", "flex items-start gap-3");
-  if (!spec.image) {
+  if (!image) {
     head.classList.add("pr-9"); // room for the close button
     head.append(mark(spec.mark, spec.title));
   }
   const heading = el("div", "grid min-w-0 gap-0.5");
   if (spec.eyebrow) heading.append(el("p", "text-[13px] leading-tight font-semibold tracking-wide uppercase", spec.eyebrow));
-  heading.append(el("p", "text-[17px] leading-snug font-semibold text-balance break-words", spec.title));
-  if (spec.subtitle) heading.append(el("p", "text-[15px] leading-snug break-words", spec.subtitle));
-  if (spec.place) {
+  heading.append(el("p", `${spec.compact ? "text-[15px]" : "text-[17px]"} leading-snug font-semibold text-balance break-words`, spec.title));
+  if (spec.compact) {
+    const where = [spec.subtitle, spec.place].filter(Boolean).join(" · ");
+    if (where) heading.append(el("p", "text-[13px] leading-snug text-pretty break-words", where));
+  } else if (spec.subtitle) heading.append(el("p", "text-[15px] leading-snug break-words", spec.subtitle));
+  if (spec.place && !spec.compact) {
     const place = el("p", "mt-0.5 flex items-center gap-1.5 text-[14px] leading-snug");
     place.append(icon("pin", 15), el("span", "min-w-0 break-words", spec.place));
     heading.append(place);
@@ -187,7 +193,7 @@ export function popupContent(spec: PopupSpec, navigate: (href: string) => void):
   }
 
   if (spec.links?.length) {
-    const links = tile("col-span-6", "flex flex-wrap gap-2");
+    const links = spec.compact ? el("div", "col-span-6 flex flex-wrap gap-2 *:flex-auto *:justify-center") : tile("col-span-6", "flex flex-wrap gap-2");
     spec.links.forEach((link, index) => {
       const anchor = el(
         "a",

@@ -1,7 +1,6 @@
 // Filters of the request search (L2-002): a plain GET form like the offer search, so the URL carries the whole
 // state and "Search wider area" is the same URL with another scope. Type and form find requests that accept them.
-// A bar at full width above the results like the offer list: from 1024 px each group's name in a fixed column on
-// the left, the search area in the first row, the three filters in the second.
+// A column next to the map like the offer list (user 2026-12-16): each group's name above its fields.
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
@@ -37,12 +36,13 @@ type Props = {
 export function RequestFilters({ action, query, catalogue, parks, t, locale, hasOwnPark }: Props) {
   const s = t.search;
   const r = t.requestSearch;
-  const ids = new Set(catalogue.categories.filter((category) => category.enabled).map((category) => category.id));
+  const enabled = catalogue.categories.filter((category) => category.enabled);
+  const ids = new Set((query.categoryId ? enabled.filter((category) => category.id === query.categoryId) : enabled).map((category) => category.id));
   const types = catalogue.types.filter((type) => ids.has(type.categoryId));
   const forms = catalogue.forms.filter((form) => ids.has(form.categoryId));
   const group = (id: string, legend: string, children: ReactNode, divider = false) => (
-    <div role="group" aria-labelledby={id} className={`grid gap-x-6 gap-y-3 lg:grid-cols-[9rem_minmax(0,1fr)] ${divider ? "border-t border-line pt-5" : ""}`}>
-      <p id={id} className="text-lg leading-tight font-semibold lg:pt-1.5">
+    <div role="group" aria-labelledby={id} className={`grid gap-y-3 ${divider ? "border-t border-line pt-4" : ""}`}>
+      <p id={id} className="text-lg leading-tight font-semibold">
         {legend}
       </p>
       <div className="grid min-w-0 gap-3">{children}</div>
@@ -50,15 +50,16 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
   );
   return (
     <form key={requestParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5" aria-label={s.filters}>
+      {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
       {group(
         "filter-scope",
         s.scope,
         <>
-          <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
             <Choice id="scope-park" type="radio" name="scope" value="park" defaultChecked={query.scope === "park"} label={s.scopePark} />
             <Choice id="scope-radius" type="radio" name="scope" value="radius" defaultChecked={query.scope === "radius"} label={s.scopeRadius} />
           </div>
-          <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
             <Field id="parkId" label={s.park}>
               <Select id="parkId" name="parkId" defaultValue={query.parkId ?? ""}>
                 <option value="">{hasOwnPark ? s.scopePark : s.parkChoose}</option>
@@ -86,7 +87,7 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
         "filter-more",
         s.filters,
         // `items-end` keeps the fields on one line when a label needs two lines
-        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-3 lg:gap-x-3">
+        <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-2">
           <Field id="typeId" label={r.acceptsType}>
             <Select id="typeId" name="typeId" defaultValue={query.typeId ?? ""}>
               <option value="">{t.common.all}</option>
@@ -107,7 +108,7 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
               ))}
             </Select>
           </Field>
-          <Field id="frequency" label={t.requestDetail.frequency}>
+          <Field id="frequency" label={t.requestDetail.frequency} className="sm:col-span-2">
             <Select id="frequency" name="frequency" defaultValue={query.frequency ?? ""}>
               <option value="">{r.anyFrequency}</option>
               {FREQUENCIES.map((frequency) => (

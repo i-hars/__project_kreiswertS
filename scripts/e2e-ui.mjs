@@ -28,7 +28,7 @@ const BASE = arg("base", "http://localhost:3100");
 const ONLY = arg("only", "")
   .split(",")
   .filter(Boolean);
-const PASSWORDS = { site_a: process.env.DEMO_PASSWORD, site_d: process.env.DEMO_PASSWORD, admin: process.env.DEMO_ADMIN_PASSWORD };
+const PASSWORDS = { site_a: process.env.DEMO_PASSWORD, site_b: process.env.DEMO_PASSWORD, site_d: process.env.DEMO_PASSWORD, hsrw: process.env.DEMO_PASSWORD, admin: process.env.DEMO_ADMIN_PASSWORD };
 const DATABASE_URL = process.env.DATABASE_URL ?? "";
 
 if (!PASSWORDS.site_a || !PASSWORDS.admin) throw new Error("DEMO_PASSWORD and DEMO_ADMIN_PASSWORD are missing (the passwords the demo logins were seeded with)");
@@ -464,13 +464,13 @@ async function requestList(browser) {
   // the administrator sees the requests of all sites (a site sees only the others' requests around it)
   const ctx = await context(browser, { user: "admin" });
   const page = await open(ctx, "/requests", errors);
-  const widths = await page.evaluate(() => {
-    const form = document.querySelector("main form[method=get]");
-    return { form: Math.round(form.getBoundingClientRect().width), results: Math.round(document.querySelector("section[aria-labelledby=results]").getBoundingClientRect().width) };
+  // since 2026-12-16 the filters stand next to a map like on the offer list
+  const columns = await page.evaluate(() => {
+    const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+    const [form, map] = [box("main form[method=get]"), box("main .maplibregl-map")];
+    return { side: form.right < map.left, top: Math.round(Math.abs(form.top - map.top)) };
   });
-  check("1440: filters as a bar as wide as the results", widths.form === widths.results, JSON.stringify(widths));
-  const groups = await page.locator("main form [role=group]").evaluateAll((list) => list.map((group) => getComputedStyle(group).gridTemplateColumns.split(" ").length));
-  check("1440: both filter groups with their name in a column on the left", groups.join() === "2,2", groups.join());
+  check("1440: filters on the left, map on the right", columns.side && columns.top < 60, JSON.stringify(columns));
   let list = await rows(page);
   check("several requests listed", list.length >= 2, String(list.length));
   // PR #5 (2026-12-11): the request list is a grid of cards like the offers, four across at 1440
@@ -779,7 +779,36 @@ async function trade(browser) {
   await seller.close();
 }
 
-const GROUPS = { header, account: accountPage, trade, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+// ── Maps of the offer and request list (found on the live prototype 2026-12-16) ──────────────────────────────────────
+async function listMaps(browser) {
+  section("Maps next to the lists: sites for a login without a park, popups inside the frame");
+  const errors = [];
+  for (const [user, urlPath, width] of [["hsrw", "/offers", 1440], ["hsrw", "/requests", 1440], ["site_b", "/offers?scope=radius&radiusKm=50", 360], ["site_b", "/requests?scope=radius&radiusKm=50", 768]]) {
+    const ctx = await context(browser, { user, width });
+    const page = await open(ctx, urlPath, errors);
+    const marker = page.locator("button.maplibregl-marker").first();
+    const shown = await marker.waitFor({ timeout: 20_000 }).then(() => true, () => false);
+    check(`${user} ${urlPath} ${width}: the map shows sites`, shown);
+    if (shown) {
+      await page.waitForTimeout(1000); // entrance of the markers
+      await marker.click();
+      await page.waitForTimeout(1200); // the map moves the popup into the frame
+      await page.locator(".maplibregl-map").evaluate((map) => map.scrollIntoView({ block: "center" }));
+      const popup = await page.evaluate(() => {
+        const box = document.querySelector(".maplibregl-popup-content").getBoundingClientRect();
+        const frame = document.querySelector(".maplibregl-map").getBoundingClientRect();
+        const close = document.querySelector(".maplibregl-popup-close-button").getBoundingClientRect();
+        const hit = document.elementFromPoint(close.x + close.width / 2, close.y + close.height / 2);
+        return { inside: box.top >= frame.top && box.bottom <= document.querySelector(".maplibregl-ctrl-attrib").getBoundingClientRect().top && box.left >= frame.left && box.right <= frame.right, close: Boolean(hit?.closest(".maplibregl-popup-close-button")), links: document.querySelectorAll(".maplibregl-popup a").length };
+      });
+      check(`${user} ${urlPath} ${width}: popup inside the map, can be closed, leads to the site`, popup.inside && popup.close && popup.links === 2, JSON.stringify(popup));
+    }
+    await ctx.close();
+  }
+  check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+}
+
+const GROUPS = { header, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
 
 const browser = await chromium.launch({ channel: "chrome", headless: true });
 try {
