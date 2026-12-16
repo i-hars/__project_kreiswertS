@@ -33,6 +33,7 @@ export const alertsEn = {
     savedOn: "Saved on",
     bell: "Notifications",
     bellUnread: "unread notifications",
+    viewAll: "View all notifications",
     everywhere: "All parks",
   },
 };
@@ -69,6 +70,7 @@ export const alertsDe: typeof alertsEn = {
     savedOn: "Gespeichert am",
     bell: "Hinweise",
     bellUnread: "ungelesene Hinweise",
+    viewAll: "Alle Hinweise ansehen",
     everywhere: "Alle Gewerbegebiete",
   },
 };

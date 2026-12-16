@@ -119,6 +119,9 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
                   title={offer.title}
                   label={`${t.common.enlargePhoto}: ${offer.title}`}
                   closeLabel={t.common.closeView}
+                  zoomInLabel={t.common.zoomIn}
+                  zoomOutLabel={t.common.zoomOut}
+                  resetLabel={t.common.resetZoom}
                 >
                   <MaterialPhoto form={offer.form?.key} category={offer.category?.key} photo={offer.photo} sizes="(min-width: 1024px) 320px, 100vw" className="aspect-[4/3] h-auto w-full" />
                 </PhotoViewer>

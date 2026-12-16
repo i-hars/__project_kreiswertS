@@ -101,7 +101,7 @@ export default async function MyOffersPage({ searchParams }: Props) {
       {status === "pending" && <Notice tone="attention">{p.offerForm.pendingNote}</Notice>}
       {status === "declined" && <Notice tone="attention" title={p.gate.declinedTitle}>{p.gate.declinedText}</Notice>}
 
-      <TabNav label={m.statusTabs} tabs={tabs} current={tab} compact />
+      <TabNav label={m.statusTabs} tabs={tabs} current={tab} segmented />
       {groups[tab].length > 0 ? (
         <>
           <OfferCarousel key={tab} label={m[tab]} previous={m.previousOffer} next={m.nextOffer}>

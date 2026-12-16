@@ -36,6 +36,10 @@ type Props = {
   interactivePreview?: boolean;
   /** Words of the free-text search: marked in title and material; a match only in the description is quoted. */
   searchWords?: string[];
+  /** Responsive hover-popup placement for the final grid row. */
+  previewMd?: "below" | "right" | "left";
+  previewLg?: "below" | "right" | "left";
+  previewXl?: "below" | "right" | "left";
 };
 
 /** The text with every match of the search words in <mark>. */
@@ -63,6 +67,9 @@ export function OfferCard({
   layout = "card",
   interactivePreview = false,
   searchWords = [],
+  previewMd = "below",
+  previewLg = "below",
+  previewXl = "below",
 }: Props) {
   const compact = layout === "compact";
   const row = layout === "row";
@@ -126,6 +133,9 @@ export function OfferCard({
 
   return (
     <article
+      data-preview-md={previewMd}
+      data-preview-lg={previewLg}
+      data-preview-xl={previewXl}
       className={`group group/preview relative h-full grid gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_14px_32px_rgb(16_32_24/0.12)] hover:z-20 focus-within:z-20 motion-reduce:transition-none ${articleColumns} sm:p-4 ${
         row ? "lg:grid-cols-[7.5rem_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.3fr)] lg:items-start lg:gap-x-7" : ""
       }`}
@@ -139,6 +149,10 @@ export function OfferCard({
         title={offer.title}
         label={`${t.common.enlargePhoto}: ${offer.title}`}
         closeLabel={t.common.closeView}
+        zoomInLabel={t.common.zoomIn}
+        zoomOutLabel={t.common.zoomOut}
+        resetLabel={t.common.resetZoom}
+        linkHref={href ?? offerPath(offer.id)}
         className={compact || interactivePreview ? "h-28 w-full overflow-hidden" : "hidden h-[5.625rem] w-[7.5rem] sm:block"}
       >
         <MaterialPhoto

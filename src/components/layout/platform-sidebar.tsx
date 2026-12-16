@@ -27,6 +27,7 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   const [mounted, setMounted] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const drawer = useRef<HTMLElement>(null);
+  const edgeTimer = useRef<number | null>(null);
   const n = t.platform.nav;
   const links: NavLink[] = isAdmin
     ? [
@@ -52,6 +53,7 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
       id="platform-navigation-drawer"
       tabIndex={-1}
       inert={!open}
+      onMouseLeave={() => setOpen(false)}
       className={`platform-navigation-drawer fixed top-0 left-0 z-[70] flex h-dvh flex-col border-r border-line bg-surface p-5 shadow-[24px_0_60px_rgb(16_32_24/0.18)] outline-none ${open ? "visible translate-x-0" : "invisible -translate-x-full"}`}
       aria-label={n.label}
     >
@@ -102,6 +104,23 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
   );
 
   useEffect(() => setMounted(true), []);
+
+  useEffect(() => {
+    const onMouseMove = (event: MouseEvent) => {
+      if (open || event.clientX > 12) {
+        if (edgeTimer.current !== null) window.clearTimeout(edgeTimer.current);
+        edgeTimer.current = null;
+        return;
+      }
+      if (edgeTimer.current !== null) return;
+      edgeTimer.current = window.setTimeout(() => setOpen(true), 1000);
+    };
+    window.addEventListener("mousemove", onMouseMove);
+    return () => {
+      window.removeEventListener("mousemove", onMouseMove);
+      if (edgeTimer.current !== null) window.clearTimeout(edgeTimer.current);
+    };
+  }, [open]);
 
   useEffect(() => {
     const shell = document.querySelector<HTMLElement>("[data-platform-shell]");

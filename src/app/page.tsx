@@ -14,6 +14,7 @@ import { SiteFooter } from "@/components/layout/site-footer";
 import { ROUTES } from "@/components/layout/links";
 import { MaterialMap } from "@/components/home/material-map";
 import { PlatformPreview } from "@/components/home/platform-preview";
+import { VerifiedInfo } from "@/components/home/verified-info";
 import { buttonPrimary } from "@/components/ui/elements";
 import {
   ArrowRightIcon,
@@ -101,16 +102,22 @@ export default async function HomePage() {
               newOffer={t.home.preview.newOffer}
               figures={statItems.map((item) => ({ value: item.value == null ? "–" : number.format(item.value), label: item.label }))}
               verified={t.home.stats.verified}
+              verifiedInfoTitle={t.home.stats.verifiedInfoTitle}
+              verifiedInfoText={t.home.stats.verifiedInfoText}
+              verifiedClose={t.home.stats.verifiedClose}
               network={t.home.map.badge}
+              businessesHref={ROUTES.companies}
             />
           </div>
         </section>
 
-        <section aria-label={t.home.stats.label} className="border-y border-line/80 bg-app">
+        <section id="platform-numbers" aria-label={t.home.stats.label} className="scroll-mt-6 border-y border-line/80 bg-app">
           <div className="mx-auto max-w-[1320px] px-5 py-12 sm:px-8 sm:py-16 lg:px-12">
             <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
               <div>
-                <p className="mb-2 text-[12px] font-semibold tracking-[0.14em] text-muted uppercase">{t.home.map.badge}</p>
+                <a href="#how-it-works" className="mb-2 rounded text-[12px] font-semibold tracking-[0.14em] text-muted uppercase hover:text-ink">
+                  {t.home.map.badge}
+                </a>
                 <h2 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.035em] text-balance sm:text-[2rem]">{t.home.stats.label}</h2>
               </div>
               <Link href={ROUTES.regionalMap} className="inline-flex items-center gap-1.5 text-[14px] font-semibold hover:underline">
@@ -124,29 +131,51 @@ export default async function HomePage() {
                 <div aria-hidden="true" className="pointer-events-none absolute -top-16 -right-14 size-40 rounded-full bg-mint/70 blur-3xl" />
                 <dl className="relative grid flex-1 content-center gap-3">
                   {statItems.map((item, index) => (
-                    <div
-                      key={item.label}
-                      className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
-                    >
-                      <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
-                        <span className={`grid size-10 flex-none place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 1 ? "bg-blue-soft text-blue" : index === 2 ? "bg-clay-soft text-clay" : "bg-amber-soft text-amber"}`}>
-                          {item.icon}
-                        </span>
-                        <span>{item.label}</span>
-                      </dt>
-                      <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
-                        {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
-                      </dd>
-                    </div>
+                    index === 0 ? (
+                      <Link
+                        key={item.label}
+                        href={ROUTES.companies}
+                        className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
+                      >
+                        <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
+                          <span className="grid size-10 flex-none place-items-center rounded-xl bg-amber-soft text-amber transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none">{item.icon}</span>
+                          <span>{item.label}</span>
+                        </dt>
+                        <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
+                          {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
+                        </dd>
+                      </Link>
+                    ) : (
+                      <div
+                        key={item.label}
+                        className="group flex items-center justify-between gap-3 rounded-2xl border border-line/80 bg-canvas/70 px-3.5 py-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_8px_20px_rgb(25_55_43/0.08)] motion-reduce:transition-none sm:px-4"
+                      >
+                        <dt className="flex min-w-0 items-center gap-3 text-[13px] leading-snug text-muted sm:text-[14px]">
+                          <span className={`grid size-10 flex-none place-items-center rounded-xl transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3 motion-reduce:transition-none ${index === 1 ? "bg-blue-soft text-blue" : "bg-clay-soft text-clay"}`}>{item.icon}</span>
+                          <span>{item.label}</span>
+                        </dt>
+                        <dd className="flex-none text-[1.8rem] leading-none font-semibold tracking-[-0.05em] text-ink tabular-nums sm:text-[2rem]">
+                          {item.value == null ? <span aria-label={t.home.stats.unavailable}>–</span> : number.format(item.value)}
+                        </dd>
+                      </div>
+                    )
                   ))}
                 </dl>
                 <div className="relative mt-5 border-t border-line pt-5">
-                  <p className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
-                    <span className="grid size-8 flex-none place-items-center rounded-full bg-mint text-highlight">
-                      <ShieldCheckIcon size={17} />
-                    </span>
-                    {t.home.stats.verified}
-                  </p>
+                  <VerifiedInfo
+                    title={t.home.stats.verifiedInfoTitle}
+                    text={t.home.stats.verifiedInfoText}
+                    closeLabel={t.home.stats.verifiedClose}
+                    className="rounded-lg hover:text-ink"
+                    trigger={
+                      <span className="flex items-start gap-2 text-[13px] leading-relaxed text-muted">
+                        <span className="grid size-8 flex-none place-items-center rounded-full bg-mint text-highlight">
+                          <ShieldCheckIcon size={17} />
+                        </span>
+                        {t.home.stats.verified}
+                      </span>
+                    }
+                  />
                   <Link href={exploreHref} className={`${buttonPrimary} group mt-5 w-full justify-between`}>
                     <ArrowUpRightIcon size={17} />
                     {exploreLabel}

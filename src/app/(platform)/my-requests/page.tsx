@@ -12,9 +12,15 @@ import { ListingTabs } from "@/components/requests/listing-tabs";
 import { RequestActions, type RequestActionKind } from "@/components/requests/request-actions";
 import { RequestCard } from "@/components/requests/request-card";
 import { ResponseList } from "@/components/requests/response-list";
+import { TabNav } from "@/components/ui/tab-nav";
 import { platformPage } from "../gate";
 
-export default async function MyRequestsPage() {
+type RequestTab = "active" | "drafts" | "closed";
+type Props = { searchParams: Promise<{ tab?: string | string[] }> };
+
+export default async function MyRequestsPage({ searchParams }: Props) {
+  const requestedTab = (await searchParams).tab;
+  const tab: RequestTab = requestedTab === "drafts" || requestedTab === "closed" ? requestedTab : "active";
   const page = await platformPage("site", ROUTES.myRequests);
   const p = page.t.platform;
   const m = p.myRequests;
@@ -35,6 +41,11 @@ export default async function MyRequestsPage() {
   };
   const received = responses.filter((response) => response.direction === "received");
   const sent = responses.filter((response) => response.direction === "sent");
+  const tabs = [
+    { key: "active" as const, href: ROUTES.myRequests, label: `${m.active} (${groups.active.length})` },
+    { key: "drafts" as const, href: `${ROUTES.myRequests}?tab=drafts`, label: `${m.drafts} (${groups.drafts.length})` },
+    { key: "closed" as const, href: `${ROUTES.myRequests}?tab=closed`, label: `${m.closed} (${groups.ended.length})` },
+  ];
 
   const card = (request: MyRequest) => {
     const actions: RequestActionKind[] =
@@ -50,6 +61,7 @@ export default async function MyRequestsPage() {
     return (
       <li key={request.id}>
         <RequestCard
+          layout="compact"
           request={request}
           t={p}
           locale={page.locale}
@@ -103,19 +115,18 @@ export default async function MyRequestsPage() {
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className="grid min-w-0 gap-6">
-          <Section title={`${m.active} (${groups.active.length})`} icon={<FileTextIcon size={18} />} id="active">
-            {groups.active.length === 0 ? <EmptyState title={m.emptyActive} /> : <ul className="grid gap-4">{groups.active.map(card)}</ul>}
-          </Section>
-          <Section title={`${m.drafts} (${groups.drafts.length})`} icon={<LayersIcon size={18} />} id="drafts">
-            {groups.drafts.length === 0 ? <EmptyState title={m.emptyDrafts} /> : <ul className="grid gap-4">{groups.drafts.map(card)}</ul>}
-          </Section>
-          <Section title={`${m.closed} (${groups.ended.length})`} icon={<ClockIcon size={18} />} id="closed">
-            {groups.ended.length === 0 ? (
-              <EmptyState title={m.emptyClosed} />
+          <TabNav label={m.title} tabs={tabs} current={tab} segmented />
+          <Section
+            title={tab === "active" ? `${m.active} (${groups.active.length})` : tab === "drafts" ? `${m.drafts} (${groups.drafts.length})` : `${m.closed} (${groups.ended.length})`}
+            icon={tab === "closed" ? <ClockIcon size={18} /> : tab === "drafts" ? <LayersIcon size={18} /> : <FileTextIcon size={18} />}
+            id={tab}
+          >
+            {groups[tab === "closed" ? "ended" : tab].length === 0 ? (
+              <EmptyState title={tab === "active" ? m.emptyActive : tab === "drafts" ? m.emptyDrafts : m.emptyClosed} />
             ) : (
               <>
-                <ul className="grid gap-4">{groups.ended.map(card)}</ul>
-                <p className="mt-3 text-[13px] leading-normal text-muted">{m.closedNote}</p>
+                <ul className="grid gap-3">{groups[tab === "closed" ? "ended" : tab].map(card)}</ul>
+                {tab === "closed" && <p className="mt-3 text-[13px] leading-normal text-muted">{m.closedNote}</p>}
               </>
             )}
           </Section>
