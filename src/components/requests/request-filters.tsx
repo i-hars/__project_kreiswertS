@@ -41,28 +41,29 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
   const types = catalogue.types.filter((type) => ids.has(type.categoryId));
   const forms = catalogue.forms.filter((form) => ids.has(form.categoryId));
   const group = (id: string, legend: string, children: ReactNode, divider = false) => (
-    <div role="group" aria-labelledby={id} className={`grid gap-y-3 ${divider ? "border-t border-line pt-4" : ""}`}>
-      <p id={id} className="text-lg leading-tight font-semibold">
+    <div role="group" aria-labelledby={id} className={`grid gap-y-2 ${divider ? "border-t border-line pt-3" : ""}`}>
+      <p id={id} className="text-[13px] leading-tight font-semibold">
         {legend}
       </p>
-      <div className="grid min-w-0 gap-3">{children}</div>
+      <div className="grid min-w-0 gap-1.5">{children}</div>
     </div>
   );
   return (
-    <form key={requestParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:p-5" aria-label={s.filters}>
+    <form key={requestParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="scroll-thin grid max-h-[360px] gap-1.5 overflow-y-auto rounded-2xl border border-line bg-surface p-2.5 shadow-[0_1px_2px_rgb(16_32_24/0.025)] [&_label]:text-[11px] [&_select]:h-8 [&_select]:text-[12px] [&_input:not([type=radio])]:h-8 [&_input:not([type=radio])]:text-[12px] [&_input[type=radio]]:size-4 [&_button]:h-9 [&_button]:text-[12px]" aria-label={s.filters}>
       {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
       {group(
         "filter-scope",
         s.scope,
         <>
-          <div className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             <Choice id="scope-park" type="radio" name="scope" value="park" defaultChecked={query.scope === "park"} label={s.scopePark} />
             <Choice id="scope-radius" type="radio" name="scope" value="radius" defaultChecked={query.scope === "radius"} label={s.scopeRadius} />
           </div>
-          <div className="grid gap-x-4 gap-y-3 sm:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             <Field id="parkId" label={s.park}>
               <Select id="parkId" name="parkId" defaultValue={query.parkId ?? ""}>
                 <option value="">{hasOwnPark ? s.scopePark : s.parkChoose}</option>
+                <option value="all">{t.common.all}</option>
                 {parks.map((park) => (
                   <option key={park.id} value={park.id}>
                     {park.name}, {park.city}
@@ -87,7 +88,7 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
         "filter-more",
         s.filters,
         // `items-end` keeps the fields on one line when a label needs two lines
-        <div className="grid items-end gap-x-4 gap-y-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 items-end gap-3">
           <Field id="typeId" label={r.acceptsType}>
             <Select id="typeId" name="typeId" defaultValue={query.typeId ?? ""}>
               <option value="">{t.common.all}</option>
@@ -108,7 +109,7 @@ export function RequestFilters({ action, query, catalogue, parks, t, locale, has
               ))}
             </Select>
           </Field>
-          <Field id="frequency" label={t.requestDetail.frequency} className="sm:col-span-2">
+          <Field id="frequency" label={t.requestDetail.frequency} className="col-span-2">
             <Select id="frequency" name="frequency" defaultValue={query.frequency ?? ""}>
               <option value="">{r.anyFrequency}</option>
               {FREQUENCIES.map((frequency) => (

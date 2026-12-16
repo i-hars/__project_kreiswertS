@@ -143,8 +143,13 @@ export async function searchRequests(viewer: Viewer, query: RequestSearchQuery):
   const origin = own ? coordinatesOf(own) : null;
   const now = new Date();
 
-  const parkId = query.scope === "park" ? (query.parkId ?? own?.parkId ?? null) : null;
-  const everything = account.role === "admin" && parkId === null;
+  const allParks = query.scope === "park" && query.parkId === "all";
+  const parkId = allParks
+    ? null
+    : query.scope === "park"
+      ? (typeof query.parkId === "number" ? query.parkId : own?.parkId ?? null)
+      : null;
+  const everything = allParks || (account.role === "admin" && parkId === null);
   const base: RequestSearchResult = {
     scope: query.scope,
     park: null,

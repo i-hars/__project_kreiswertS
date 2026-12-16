@@ -6,7 +6,7 @@ import type { RADIUS_STEPS_KM } from "./listing";
 /** Wide enough to reach the parks of the region from Kleve. */
 export const START_RADIUS_KM: (typeof RADIUS_STEPS_KM)[number] = 50;
 
-type Area = { scope: "park" | "radius"; parkId?: number; radiusKm: number };
+type Area = { scope: "park" | "radius"; parkId?: number | "all"; radiusKm: number };
 type SiteArea = { parkId: number | null; latitude: number | null; longitude: number | null };
 
 /** `raw` are the search parameters of the address: an area chosen there always counts, also "own park". */

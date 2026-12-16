@@ -124,7 +124,7 @@ export const MAX_SEARCH_TERM = 100;
 export const offerSearchQuery = z.object({
   scope: optionalParam(z.enum(SEARCH_SCOPES).default("park")),
   /** Explicit area when the own park is unknown (or to look into another park). */
-  parkId: optionalParam(idParam.optional()),
+  parkId: optionalParam(z.union([idParam, z.literal("all")]).optional()),
   radiusKm: optionalParam(
     z.coerce
       .number()

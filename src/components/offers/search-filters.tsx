@@ -97,6 +97,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
             <Field id="parkId" label={s.park}>
               <Select id="parkId" name="parkId" defaultValue={query.parkId ?? ""}>
                 <option value="">{hasOwnPark ? s.scopePark : s.parkChoose}</option>
+                <option value="all">{t.common.all}</option>
                 {parks.map((park) => (
                   <option key={park.id} value={park.id}>
                     {park.name}, {park.city}

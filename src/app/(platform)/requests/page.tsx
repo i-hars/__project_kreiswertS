@@ -103,7 +103,7 @@ export default async function RequestsPage({ searchParams }: Props) {
       {/* filters next to the map like the offer list (user 2026-12-16) */}
       <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
         <RequestFilters action={ROUTES.requests} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={own?.parkId != null} />
-        <LiveMap parks={mapParks} markers={mapMarkers} radius={radius} label={p.map.label} t={p.map} className="h-[400px]" interactive region={HOME_REGION} />
+        <LiveMap parks={mapParks} markers={mapMarkers} radius={radius} label={p.map.label} t={p.map} className="h-[400px] xl:h-[340px]" interactive region={HOME_REGION} />
       </div>
 
       <section id="active-requests" className="scroll-mt-24 grid min-w-0 gap-4" aria-labelledby="results">

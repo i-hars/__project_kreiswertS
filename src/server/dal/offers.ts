@@ -158,9 +158,14 @@ export async function searchOffers(viewer: Viewer, query: OfferSearchQuery): Pro
   const origin = own ? coordinatesOf(own) : null;
   const now = new Date();
 
-  const parkId = query.scope === "park" ? (query.parkId ?? own?.parkId ?? null) : null;
+  const allParks = query.scope === "park" && query.parkId === "all";
+  const parkId = allParks
+    ? null
+    : query.scope === "park"
+      ? (typeof query.parkId === "number" ? query.parkId : own?.parkId ?? null)
+      : null;
   // The administrator has no site: without a chosen park the local view lists every active offer.
-  const everything = account.role === "admin" && parkId === null;
+  const everything = allParks || (account.role === "admin" && parkId === null);
   const base: OfferSearchResult = {
     scope: query.scope,
     park: null,

@@ -13,7 +13,7 @@ export const MAX_SAVED_SEARCHES = 20;
 /** Stored filters of a saved search: the search parameters without sort order and page size. */
 export type SavedSearchFilters = {
   scope: "park" | "radius";
-  parkId?: number;
+  parkId?: number | "all";
   radiusKm: number;
   categoryId?: number;
   typeId?: number;
@@ -51,8 +51,10 @@ export type PublishedOffer = {
 export function matchesSavedSearch(filters: SavedSearchFilters, searcher: Searcher, offer: PublishedOffer): boolean {
   if (offer.siteId === searcher.siteId) return false; // own offers are never in the own search
   if (filters.scope === "park") {
-    const parkId = filters.parkId ?? searcher.parkId;
-    if (parkId === null || offer.parkId !== parkId) return false;
+    if (filters.parkId !== "all") {
+      const parkId = filters.parkId ?? searcher.parkId;
+      if (parkId === null || offer.parkId !== parkId) return false;
+    }
   } else {
     // Like the list: without coordinates on either side the radius is not applied (labelled there, never dropped).
     const distance = distanceKm(coordinatesOf(searcher), coordinatesOf(offer));

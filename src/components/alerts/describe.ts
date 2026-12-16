@@ -11,8 +11,12 @@ type Park = { id: number; name: string };
 export function describeFilters(filters: SavedSearchFilters, catalogue: Catalogue, parks: Park[], t: PlatformMessages, locale: Locale): string {
   const s = t.search;
   const find = <T extends { id: number }>(items: T[], id: number | undefined) => (id === undefined ? undefined : items.find((item) => item.id === id));
-  const park = find(parks, filters.parkId);
-  const area = filters.scope === "radius" ? `${s.scopeRadius} ${filters.radiusKm} km` : (park?.name ?? s.scopePark);
+  const park = typeof filters.parkId === "number" ? find(parks, filters.parkId) : undefined;
+  const area = filters.scope === "radius"
+    ? `${s.scopeRadius} ${filters.radiusKm} km`
+    : filters.parkId === "all"
+      ? t.common.all
+      : (park?.name ?? s.scopePark);
   const category = find(catalogue.categories, filters.categoryId);
   const type = find(catalogue.types, filters.typeId);
   const form = find(catalogue.forms, filters.formId);

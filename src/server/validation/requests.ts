@@ -88,7 +88,7 @@ export const REQUEST_SORTS = ["newest", "distance"] as const;
  */
 export const requestSearchQuery = z.object({
   scope: optionalParam(z.enum(SEARCH_SCOPES).default("park")),
-  parkId: optionalParam(idParam.optional()),
+  parkId: optionalParam(z.union([idParam, z.literal("all")]).optional()),
   radiusKm: optionalParam(
     z.coerce
       .number()

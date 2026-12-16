@@ -20,6 +20,10 @@ describe("offerSearchQuery (L1-013, L1-014)", () => {
     });
   });
 
+  it("accepts an explicit all-parks selection", () => {
+    expect(offerSearchQuery.parse({ scope: "park", parkId: "all" }).parkId).toBe("all");
+  });
+
   it("search term: white space collapsed, blank = not given, too long or control characters rejected", () => {
     expect(offerSearchQuery.parse({ q: "  PE \t Folie  " }).q).toBe("PE Folie");
     expect(offerSearchQuery.parse({ q: "   " }).q).toBeUndefined();
