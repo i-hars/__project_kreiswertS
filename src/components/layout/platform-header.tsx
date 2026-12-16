@@ -56,6 +56,7 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
           </div>
           {!isAdmin && (
             <HeaderMenu
+              hoverOpenMs={1000}
               // below 640 px only the plus sign is shown: logo, bell and both menus have to fit into 320 px
               buttonClassName={`${buttonPrimary} px-4 whitespace-nowrap max-sm:size-11 max-sm:px-0`}
               button={

@@ -325,7 +325,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
             // the level bar steps up to the whole country (≈ zoom 5 in a narrow frame)
             minZoom: region ? 4 : 6,
             maxZoom: 18,
-            cooperativeGestures: true,
+            cooperativeGestures: false,
             dragRotate: false,
             pitchWithRotate: false,
             touchPitch: false,
@@ -350,11 +350,8 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           setState("failed"); // no WebGL
           return;
         }
-        // Cooperative gestures stay on for touch (one finger scrolls the page, two fingers pan and zoom), but the
-        // mouse wheel zooms the map without Ctrl/Cmd while the pointer is over it; outside the page scrolls as usual.
-        const gestures = map.cooperativeGestures;
-        const bypassed = gestures.isBypassed.bind(gestures);
-        gestures.isBypassed = (event) => event.type === "wheel" || bypassed(event);
+        // The mouse wheel and two-finger trackpad scroll control the map while the pointer is over it.
+        map.scrollZoom.enable();
         map.touchZoomRotate.disableRotation();
         map.keyboard.disableRotation();
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");

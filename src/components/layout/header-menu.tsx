@@ -13,11 +13,12 @@ type Props = {
   buttonClassName: string;
   /** The entries: links and buttons. */
   children: ReactNode;
+  hoverOpenMs?: number;
 };
 
 const ENTRIES = "a[href], button:not([disabled])";
 
-export function HeaderMenu({ button, label, buttonClassName, children }: Props) {
+export function HeaderMenu({ button, label, buttonClassName, children, hoverOpenMs }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -25,6 +26,8 @@ export function HeaderMenu({ button, label, buttonClassName, children }: Props) 
   /** Which entry gets the focus once the panel is shown (opened with an arrow key). */
   const focusOnOpen = useRef<"first" | "last" | null>(null);
   const panelId = useId();
+  const hoverTimer = useRef<number | null>(null);
+  const leaveTimer = useRef<number | null>(null);
 
   const entries = () => Array.from(panel.current?.querySelectorAll<HTMLElement>(ENTRIES) ?? []);
 
@@ -72,6 +75,14 @@ export function HeaderMenu({ button, label, buttonClassName, children }: Props) 
     list[next].focus();
   }
 
+  function clearHoverTimer() {
+    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
+  }
+
+  function clearLeaveTimer() {
+    if (leaveTimer.current !== null) window.clearTimeout(leaveTimer.current);
+  }
+
   return (
     <div
       ref={root}
@@ -79,6 +90,19 @@ export function HeaderMenu({ button, label, buttonClassName, children }: Props) 
       // button: right-aligned to the content edge it always stays inside the screen, whichever button opened it
       className="relative flex-none max-sm:static"
       onKeyDown={onKeyDown}
+      onMouseEnter={() => {
+        clearLeaveTimer();
+        if (hoverOpenMs && !open) {
+          clearHoverTimer();
+          hoverTimer.current = window.setTimeout(() => setOpen(true), hoverOpenMs);
+        }
+      }}
+      onMouseLeave={() => {
+        clearHoverTimer();
+        if (!open) return;
+        clearLeaveTimer();
+        leaveTimer.current = window.setTimeout(() => setOpen(false), 1000);
+      }}
       // the focus moved on to another element (Tab) → close; a click on empty space inside has no related target
       onBlur={(event) => {
         if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) setOpen(false);

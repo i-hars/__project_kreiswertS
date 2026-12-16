@@ -16,6 +16,7 @@ export function AccountMenu({ t, locale, company }: Props) {
   const initials = company ? initialsOf(company) : "";
   return (
     <HeaderMenu
+      hoverOpenMs={1000}
       label={company ? `${n.accountMenu}: ${company}` : n.accountMenu}
       buttonClassName="flex min-h-11 items-center gap-1.5 rounded-full border border-line py-1 pr-2.5 pl-1.5 text-ink hover:bg-mint"
       button={

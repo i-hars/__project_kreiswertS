@@ -20,6 +20,15 @@ import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
 import { HOME_REGION } from "@/components/map/region";
 import type { MarkerKind } from "@/components/map/marker-style";
 import { platformPage } from "../gate";
+
+function previewPlacement(index: number, total: number, columns: number): "below" | "right" | "left" {
+  const lastRowStart = total - (total % columns || columns);
+  if (index < lastRowStart) return "below";
+  const column = index % columns;
+  if (column === columns - 1) return "left";
+  if (column === 0) return "right";
+  return "right";
+}
 import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
@@ -184,7 +193,7 @@ export default async function OffersPage({ searchParams }: Props) {
               />
             ) : (
               <ul className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {result.offers.map((offer) => (
+                {result.offers.map((offer, index) => (
                   <li key={offer.id} className="h-full min-w-0">
                     <OfferCard
                       offer={offer}
@@ -194,6 +203,9 @@ export default async function OffersPage({ searchParams }: Props) {
                       showDistance={page.viewer.role === "member"}
                       interactivePreview
                       searchWords={words}
+                      previewMd={previewPlacement(index, result.offers.length, 2)}
+                      previewLg={previewPlacement(index, result.offers.length, 3)}
+                      previewXl={previewPlacement(index, result.offers.length, 4)}
                     />
                   </li>
                 ))}

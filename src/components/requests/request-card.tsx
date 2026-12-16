@@ -30,14 +30,18 @@ type Props = {
   /** "row" (request list only): from 1024 px one full-width row with fixed columns – title, the three facts,
    *  details – so the same fact sits at the same place in every row. "split" (matches list only): from 1024 px
    *  title and facts left, details right, footer below both. Below 1024 px both are the card as everywhere else. */
-  layout?: "card" | "row" | "split";
+  layout?: "card" | "row" | "split" | "compact";
   /** Show the request's details in an overlay on hover/focus. */
   interactivePreview?: boolean;
+  previewMd?: "below" | "right" | "left";
+  previewLg?: "below" | "right" | "left";
+  previewXl?: "below" | "right" | "left";
 };
 
-export function RequestCard({ request, t, locale, format, catalogue, showDistance = true, badge, footer, headingLevel = 3, layout = "card", interactivePreview = false }: Props) {
+export function RequestCard({ request, t, locale, format, catalogue, showDistance = true, badge, footer, headingLevel = 3, layout = "card", interactivePreview = false, previewMd = "below", previewLg = "below", previewXl = "below" }: Props) {
   const row = layout === "row";
   const split = layout === "split";
+  const compact = layout === "compact";
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
   const c = t.requestCard;
   const types = names(request.types, locale, t.common.notStated);
@@ -80,7 +84,13 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
   );
 
   return (
-    <article className={interactivePreview
+    <article
+      data-preview-md={previewMd}
+      data-preview-lg={previewLg}
+      data-preview-xl={previewXl}
+      className={compact
+      ? "group grid gap-3 rounded-2xl border border-line bg-surface p-3 transition-[transform,border-color,box-shadow] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_10px_24px_rgb(16_32_24/0.10)] sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:p-4"
+      : interactivePreview
       ? "group group/preview relative h-full grid grid-cols-1 gap-3 rounded-2xl border border-line bg-surface p-3 shadow-[0_1px_2px_rgb(16_32_24/0.03)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-highlight/50 hover:shadow-[0_14px_32px_rgb(16_32_24/0.12)] hover:z-20 focus-within:z-20 motion-reduce:transition-none sm:p-4"
       : "group grid gap-4 rounded-2xl border border-line bg-surface p-4 transition-[transform,border-color,box-shadow] duration-300 hover:-translate-y-1 hover:border-highlight/50 hover:shadow-[0_16px_36px_rgb(16_32_24/0.12)] focus-within:-translate-y-1 focus-within:border-highlight/50 focus-within:shadow-[0_16px_36px_rgb(16_32_24/0.12)] motion-reduce:transition-none sm:grid-cols-[7.5rem_minmax(0,1fr)] sm:p-5"}>
       {/* Pictures of all accepted forms with a "wanted" band (decision of 2026-11-28, preview Gesuch:B): same frame as
@@ -91,6 +101,10 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
         title={request.title}
         label={`${t.common.enlargePhoto}: ${request.title}`}
         closeLabel={t.common.closeView}
+        zoomInLabel={t.common.zoomIn}
+        zoomOutLabel={t.common.zoomOut}
+        resetLabel={t.common.resetZoom}
+        linkHref={requestPath(request.id)}
         className={interactivePreview ? "h-28 w-full overflow-hidden" : "hidden h-[5.625rem] w-[7.5rem] sm:block"}
       >
         <FormPhotos forms={request.forms.map((form) => form.key)} category={request.category?.key} sizes={interactivePreview ? "(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw" : "120px"} className="size-full">

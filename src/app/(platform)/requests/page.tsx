@@ -12,6 +12,15 @@ import { makeFormatters } from "@/components/offers/format";
 import { RequestCard } from "@/components/requests/request-card";
 import { RequestFilters, requestParamsOf } from "@/components/requests/request-filters";
 import { platformPage } from "../gate";
+
+function previewPlacement(index: number, total: number, columns: number): "below" | "right" | "left" {
+  const lastRowStart = total - (total % columns || columns);
+  if (index < lastRowStart) return "below";
+  const column = index % columns;
+  if (column === columns - 1) return "left";
+  if (column === 0) return "right";
+  return "right";
+}
 import { CategoryTiles } from "@/components/offers/category-tiles";
 import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
@@ -110,9 +119,20 @@ export default async function RequestsPage({ searchParams }: Props) {
               <EmptyState icon={<FileTextIcon size={20} />} title={r.none} text={result.scope === "park" ? r.noneLocalHint : r.noneWiderHint} />
             ) : (
               <ul className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {result.requests.map((request) => (
+                {result.requests.map((request, index) => (
                   <li key={request.id} className="h-full min-w-0">
-                    <RequestCard request={request} t={p} locale={page.locale} format={format} catalogue={catalogue} showDistance={member} interactivePreview />
+                    <RequestCard
+                      request={request}
+                      t={p}
+                      locale={page.locale}
+                      format={format}
+                      catalogue={catalogue}
+                      showDistance={member}
+                      interactivePreview
+                      previewMd={previewPlacement(index, result.requests.length, 2)}
+                      previewLg={previewPlacement(index, result.requests.length, 3)}
+                      previewXl={previewPlacement(index, result.requests.length, 4)}
+                    />
                   </li>
                 ))}
               </ul>

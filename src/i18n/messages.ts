@@ -76,6 +76,9 @@ const en = {
       materials: "materials available",
       parks: "industrial parks",
       verified: "Verified companies. Direct connections.",
+      verifiedInfoTitle: "Verified companies and direct connections",
+      verifiedInfoText: "Every company site is checked before it can publish active offers or requests. Verified members can contact matching businesses directly, exchange enquiries, agree terms and continue each handover through the platform.",
+      verifiedClose: "Close",
       unavailable: "not available",
     },
     features: {
@@ -243,6 +246,9 @@ const de: Messages = {
       materials: "Materialien verfügbar",
       parks: "Gewerbegebiete",
       verified: "Geprüfte Unternehmen. Direkte Kontakte.",
+      verifiedInfoTitle: "Geprüfte Unternehmen und direkte Kontakte",
+      verifiedInfoText: "Jeder Unternehmensstandort wird geprüft, bevor aktive Angebote oder Gesuche veröffentlicht werden können. Geprüfte Mitglieder können passende Betriebe direkt kontaktieren, Anfragen austauschen, Konditionen vereinbaren und die Übergabe über die Plattform weiterführen.",
+      verifiedClose: "Schließen",
       unavailable: "nicht verfügbar",
     },
     features: {

@@ -149,6 +149,23 @@ export const PlusIcon = (p: IconProps) => (
   </Icon>
 );
 
+export const ZoomInIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+    <path d="M11 8v6" />
+    <path d="M8 11h6" />
+  </Icon>
+);
+
+export const ZoomOutIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-4-4" />
+    <path d="M8 11h6" />
+  </Icon>
+);
+
 export const MinusIcon = (p: IconProps) => (
   <Icon {...p}>
     <path d="M5 12h14" />
