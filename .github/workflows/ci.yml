@@ -29,7 +29,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:17
+        image: mirror.gcr.io/library/postgres:17 # Docker Hub often refuses the shared GitHub machines (429); same image
         env: { POSTGRES_USER: kreiswerts, POSTGRES_PASSWORD: ci, POSTGRES_DB: kreiswerts_e2e }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U kreiswerts" --health-interval 5s --health-retries 20
@@ -51,6 +51,12 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Pull the images of Docker Hub through its mirror (Docker Hub refuses shared machines with 429)
+        run: |
+          conf=/etc/docker/daemon.json
+          { sudo cat "$conf" 2>/dev/null || echo '{}'; } | jq '."registry-mirrors" = ["https://mirror.gcr.io"]' > daemon.json
+          sudo mv daemon.json "$conf"
+          sudo systemctl restart docker
       - name: Start everything on an empty database
         run: |
           set -o pipefail
