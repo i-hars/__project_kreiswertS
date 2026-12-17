@@ -12,6 +12,7 @@ import { Badge } from "@/components/ui/elements";
 import { ArrowRightIcon, BuildingIcon, CalendarIcon, LayersIcon, MapPinIcon, SearchIcon, TruckIcon } from "@/components/ui/icons";
 import { FormPhotos, formPhotoSrcs } from "@/components/ui/material-photo";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
+import { InterestButton } from "@/components/interests/interest-button";
 import { requestPath, sitePath } from "@/components/layout/links";
 import type { Formatters } from "@/components/offers/format";
 import { deliveryList, maxPrice, names } from "./format-request";
@@ -27,6 +28,7 @@ type Props = {
   /** Extra line in the badge row, e.g. the comparison result. */
   badge?: ReactNode;
   footer?: ReactNode;
+  interestOfferId?: number;
   headingLevel?: 2 | 3 | 4;
   /** "row" (request list only): from 1024 px one full-width row with fixed columns – title, the three facts,
    *  details – so the same fact sits at the same place in every row. "split" (matches list only): from 1024 px
@@ -41,7 +43,7 @@ type Props = {
   previewXl?: PreviewPlacement;
 };
 
-export function RequestCard({ request, t, locale, format, catalogue, showDistance = true, badge, footer, headingLevel = 3, layout = "card", interactivePreview = false, previewMd = "below", previewLg = "below", previewXl = "below" }: Props) {
+export function RequestCard({ request, t, locale, format, catalogue, showDistance = true, badge, footer, interestOfferId, headingLevel = 3, layout = "card", interactivePreview = false, previewMd = "below", previewLg = "below", previewXl = "below" }: Props) {
   const row = layout === "row";
   const split = layout === "split";
   const compact = layout === "compact";
@@ -134,6 +136,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
           </p>
         </div>
         <div className="flex flex-none flex-wrap items-center gap-1.5">
+          <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} otherId={interestOfferId} />
           {badge}
           {request.status !== "active" && <Badge tone={request.status === "draft" ? "outline" : "attention"}>{t.labels.offerStatus[request.status]}</Badge>}
           {request.closureReason && <Badge tone="outline">{t.l2labels.closureReason[request.closureReason as ClosureReason]}</Badge>}

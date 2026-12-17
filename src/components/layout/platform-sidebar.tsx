@@ -47,6 +47,7 @@ export function PlatformSidebar({ t, locale, isAdmin, company }: Props) {
         { href: ROUTES.map, label: n.map },
         { href: ROUTES.companies, label: n.companies },
         { href: ROUTES.myOffers, label: n.myListings },
+        { href: ROUTES.matches, label: t.platform.listingTabs.matches },
       ];
   const drawerContent = (
     <aside

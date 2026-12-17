@@ -750,6 +750,7 @@
 "own site · requester": "eigener Standort · Suchender",
 "received and sent responses, older request versions marked · one reply (409 if answered)": "erhaltene und gesendete Antworten, ältere Fassungen des Gesuchs markiert · eine Rückantwort (409, wenn beantwortet)",
 "per own active listing up to 20 candidates, best first; the rest and incompatible pairs only counted": "je eigenem aktivem Inserat bis zu 20 Kandidaten, beste zuerst; der Rest und unpassende Paare nur gezählt",
+"per own active listing up to 20 candidates, best first; related offers and requests as distance-ordered recommendations": "je eigenem aktivem Inserat bis zu 20 Kandidaten, beste zuerst; ähnliche Angebote und Gesuche als nach Entfernung sortierte Empfehlungen",
 "verified site, owner of one side": "geprüfter Standort, Inhaber einer Seite",
 "requestId, offerId": "requestId, offerId",
 "every criterion with its outcome, the result, preparation steps and possible processors": "jedes Kriterium mit Ausgang, das Ergebnis, Aufbereitungsschritte und mögliche Verarbeiter",

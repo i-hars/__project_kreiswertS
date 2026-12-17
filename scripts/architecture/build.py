@@ -378,6 +378,7 @@ TABLE_GROUPS = [
         ("enquiries", "main", "private question about one offer"),
         ("saved_searches", "main", "filters a site wants to keep"),
         ("notifications", "main", "a new offer matches a search"),
+        ("listing_interests", "main", "quantity and optional offer for a listing interest"),
         ("demo_cases", "demo", "illustrative cases A–E"),
     ]),
     ("Login (Better Auth)", "c-auth", [
@@ -1175,7 +1176,7 @@ API_GROUPS = [
         ("GET · POST", "/api/my/responses · /[id]/reply", "c-dal", "own site · requester", "reply",
          "received and sent responses, older request versions marked · one reply (409 if answered)", "live"),
         ("GET", "/api/matches", "c-dal", "verified site", "–",
-         "per own active listing up to 20 candidates, best first; the rest and incompatible pairs only counted", "live"),
+         "per own active listing up to 20 candidates, best first; related offers and requests as distance-ordered recommendations", "live"),
         ("GET", "/api/matches/[requestId]/[offerId]", "c-dal", "verified site, owner of one side", "requestId, offerId",
          "every criterion with its outcome, the result, preparation steps and possible processors", "live"),
     ]),

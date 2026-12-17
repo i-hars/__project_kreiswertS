@@ -258,6 +258,36 @@ async function main() {
   check("the closed request is no longer compared", (await d.get(`/api/matches/${requestId}/${sheetOffer.id}`)).status === 404);
 
   check("review: the overview lists at most 20 candidates per listing and counts the rest", [...overview.forRequests, ...overview.forOffers].every((entry) => entry.candidates.length <= 20 && typeof entry.more === "number"));
+  const orderedByDistance = (items) => items.every((item, index) => index === 0 || (items[index - 1].distanceKm ?? Infinity) <= (item.distanceKm ?? Infinity));
+  const matchedOffers = new Set(overview.forRequests.flatMap((entry) => entry.candidates.map((candidate) => candidate.id)));
+  const matchedRequests = new Set(overview.forOffers.flatMap((entry) => entry.candidates.map((candidate) => candidate.id)));
+  check("recommendations exclude displayed matches and are nearest first", overview.recommendedOffers.every((offer) => !matchedOffers.has(offer.id)) && overview.recommendedRequests.every((request) => !matchedRequests.has(request.id)) && orderedByDistance(overview.recommendedOffers) && orderedByDistance(overview.recommendedRequests));
+  const offerView = await c.get("/matches");
+  const requestView = await c.get("/matches?view=requests");
+  check("matching switch shows one direction and its recommendations at a time", offerView.status === 200 && offerView.text.includes('id="for-requests"') && offerView.text.includes('id="recommended-offers"') && !offerView.text.includes('id="for-offers"') && requestView.status === 200 && requestView.text.includes('id="for-offers"') && requestView.text.includes('id="recommended-requests"') && !requestView.text.includes('id="for-requests"'));
+  const university = await login("hsrw");
+  const saved = await university.post("/api/my/saved-searches", { name: "HDPE", query: `scope=park&parkId=all&typeId=${typeId("hdpe")}` });
+  const savedOverview = (await university.get("/api/matches")).json;
+  check("a saved search recommends offers even without an active request", saved.status === 200 && savedOverview.forRequests.length === 0 && savedOverview.recommendedOffers.some((offer) => offer.id === sheetOffer.id));
+  check("a pending site cannot read recommendations", (await e.get("/api/matches")).status === 403);
+
+  section("Interest in offers and requests");
+  const interest = await c.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, requestId: hdpeRequest.id, quantity: 10, unitKey: "kg", priceAmount: null });
+  check("a verified requester can express interest in a matched offer", interest.status === 200);
+  check("a pending site cannot express interest", (await e.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 403);
+  check("a site cannot express interest in its own offer", (await d.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 404);
+  check("an invalid unit is rejected", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "invalid" })).status === 422);
+  check("the recipient sees the interest and other sites do not", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.received && item.quantity === 10) && !(await b.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id));
+  check("a third site cannot decide an interest", (await b.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 404);
+  check("the recipient can accept and the sender sees the decision", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.status === "accepted" && !item.read));
+  check("a decision cannot be changed afterwards", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "declined" })).status === 409);
+  const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
+  check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
+  check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));
+  const metalRequest = await c.post("/api/my/requests", { ...body, title: "Aluminium test request", categoryId: metals.id, typeIds: [typeId("aluminium", metals)], formIds: [formId("sheet", metals)] });
+  const metalPublished = await c.post(`/api/my/requests/${metalRequest.json.id}/publish`, { expectedRevision: metalRequest.json.revision });
+  check("test fixture: a different-category request is active", metalRequest.status === 200 && metalPublished.status === 200);
+  check("matched-pair interest refuses listings of different material categories", (await c.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, requestId: metalRequest.json.id, quantity: 10, unitKey: "kg", priceAmount: null })).status === 404);
 
   section("Security review 2026-11-27 – limits and races");
   {

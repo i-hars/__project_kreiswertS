@@ -309,6 +309,7 @@ export const platformEn = {
   },
   offerForm: {
     createTitle: "Create material offer",
+    templates: "Use a previous offer",
     editTitle: "Edit material offer",
     backToMyOffers: "Back to My offers",
     material: "Material",
@@ -1197,6 +1198,7 @@ export const platformDe: PlatformMessages = {
   },
   offerForm: {
     createTitle: "Materialangebot erstellen",
+    templates: "Vorheriges Angebot verwenden",
     editTitle: "Materialangebot bearbeiten",
     backToMyOffers: "Zurück zu Meine Angebote",
     material: "Material",

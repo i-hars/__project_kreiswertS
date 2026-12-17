@@ -12,6 +12,7 @@ import { effectiveOfferStatus, type OfferDisplayStatus, type OfferStatus } from 
 import { savedSearchFilters, type SavedSearchInput } from "../validation/saved-searches";
 import { getCatalogue } from "./catalogue";
 import type { OfferRecord } from "./offer-view";
+import { unreadInterestCount } from "./interests";
 
 export type SavedSearch = { id: number; name: string; filters: SavedSearchFilters; createdAt: string };
 
@@ -125,7 +126,8 @@ async function countUnread(siteId: number): Promise<number> {
 /** Unread notices for the bell in the header: 0 for everyone without a site (guest, administrator, unfinished). */
 export async function unreadNotificationCount(viewer: Viewer): Promise<number> {
   if (viewer.role !== "member" || !viewer.site) return 0;
-  return countUnread(viewer.site.id);
+  const [notices, interests] = await Promise.all([countUnread(viewer.site.id), unreadInterestCount(viewer.site.id)]);
+  return notices + interests;
 }
 
 /** Mark notices of the own site as read: the given ones, or all. Ids of other sites are ignored, never revealed. */

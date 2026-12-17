@@ -15,6 +15,7 @@ import { ArrowRightIcon, BuildingIcon, CalendarIcon, MapPinIcon, RefreshIcon, Tr
 import { offerPath, sitePath } from "@/components/layout/links";
 import { MaterialPhoto, materialPhotoSrc } from "@/components/ui/material-photo";
 import { PhotoViewer } from "@/components/ui/photo-viewer";
+import { InterestButton } from "@/components/interests/interest-button";
 import type { Formatters } from "./format";
 
 type Props = {
@@ -28,6 +29,7 @@ type Props = {
   showDistance?: boolean;
   /** Buttons or extra lines under the card (My offers). */
   footer?: ReactNode;
+  interestRequestId?: number;
   headingLevel?: 2 | 3 | 4;
   /** "row" (offer list only): from 1024 px one full-width row with fixed columns – image, title, the three facts,
    *  details – so the same fact sits at the same place in every row. Below that the card as everywhere else. */
@@ -64,6 +66,7 @@ export function OfferCard({
   href,
   showDistance = true,
   footer,
+  interestRequestId,
   headingLevel = 3,
   layout = "card",
   interactivePreview = false,
@@ -195,6 +198,7 @@ export function OfferCard({
             )}
           </div>
           <div className="flex flex-none flex-wrap items-center gap-1.5">
+            <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} otherId={interestRequestId} />
             {offer.urgent && offer.status === "active" && (
               <Badge tone="attention" icon={<CalendarIcon size={14} />}>
                 {t.search.urgent}

@@ -18,6 +18,7 @@ import { offerPath, requestPath, sitePath } from "@/components/layout/links";
 import type { Formatters } from "@/components/offers/format";
 import { deliveryList, formatCriterion, maxPrice, names, originList, window } from "@/components/requests/format-request";
 import { MatchBadge, OutcomeLabel } from "./match-badge";
+import { InterestButton } from "@/components/interests/interest-button";
 
 type Props = {
   detail: MatchDetail;
@@ -154,7 +155,7 @@ export function MatchDetailView({ detail, catalogue, t, locale, format, back, tr
 
   return (
     <>
-      <PageHeader title={m.detailTitle} back={back} intro={`${request.ref} ${request.title} · ${offer.ref} ${offer.title}`} />
+      <PageHeader title={m.detailTitle} back={back} intro={`${request.ref} ${request.title} · ${offer.ref} ${offer.title}`} actions={detail.side === "request" ? <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} otherId={request.id} /> : <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} otherId={offer.id} />} />
 
 
       {/* Like the offer detail ("Detail:A", user 2026-11-28) on the shared 12-column grid: left (8 columns) the result

@@ -185,6 +185,13 @@ try {
     await page.getByRole("link", { name: /Continue as a guest/ }).first().waitFor({ timeout: 15_000 });
     check(problems.length === errors, `leaving the map logged: ${problems.slice(errors).join(" · ")}`);
   });
+  await step("demo dialog opens the manual login form", async () => {
+    await open("/login");
+    await page.getByRole("button", { name: /^(Open demo logins|Demo-Zugänge öffnen)$/ }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: /^(or with login data|oder mit Zugangsdaten)$/i }).click();
+    check(!(await page.locator("dialog[open]").count()), "demo dialog is still open");
+    check(await page.locator("#identifier").evaluate((input) => document.activeElement === input), "manual login field is not focused");
+  });
   await step("login as site_a", async () => {
     await logIn("site_a", SITE_PASSWORD);
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });

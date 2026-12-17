@@ -17,6 +17,7 @@ import { makeFormatters } from "@/components/offers/format";
 import { OfferDetailView } from "@/components/offers/offer-detail-view";
 import { OfferFeedbackNotice } from "@/components/offers/offer-feedback";
 import { DetailBackLink } from "@/components/layout/navigation-context";
+import { InterestButton } from "@/components/interests/interest-button";
 import { platformPage } from "../../gate";
 
 type Props = { params: Promise<{ id: string }> };
@@ -84,6 +85,7 @@ export default async function OfferPage({ params }: Props) {
   return (
     <>
       {offer.isOwner ? <BackLink href={myOffersPath(offer.status)}>{p.detail.backToMyOffers}</BackLink> : <DetailBackLink {...returnLink} />}
+      {!offer.isOwner && <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} />}
       {offer.isOwner && offer.status === "active" && <OfferFeedbackNotice />}
       <OfferDetailView offer={offer} catalogue={catalogue} t={p} locale={page.locale} format={format} contact={contact} compatibility={compatibility} />
     </>

@@ -124,7 +124,7 @@ async function main() {
   check("guest GET /api/map → 401", (await guest.get("/api/map")).status === 401);
   const home = await guest.get("/");
   check("start page with the map answers for a guest", home.status === 200);
-  check("… and hands the map no street address or contact of a site", !/Musterstraße|Beispielweg|@demo\.|"street"|"email"/.test(home.text));
+  check("… and exposes no street address or contact of a site", !/Musterstraße|Beispielweg|@demo\.|"street"|"email"/.test(home.text));
   check("regional map page answers for a guest", (await guest.get("/regional-map")).status === 200);
   check("industrial map page answers for a verified site", (await b.get("/map")).status === 200);
 

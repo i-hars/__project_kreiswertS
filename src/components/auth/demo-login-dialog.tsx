@@ -50,7 +50,10 @@ export function DemoLoginDialog({
           </button>
         </div>
         <div className="px-5 py-5 sm:px-7 sm:pb-7">
-          <DemoLogins locale={locale} next={next} />
+          <DemoLogins locale={locale} next={next} onManualLogin={() => {
+            dialog.current?.close();
+            document.getElementById("identifier")?.focus();
+          }} />
         </div>
       </dialog>
     </>

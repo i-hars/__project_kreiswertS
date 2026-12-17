@@ -32,7 +32,7 @@ async function devLogIn(login: DemoLogin["login"]): Promise<{ error: AuthError }
 }
 
 /** `next`: path inside the app to open after login (already checked by the page). */
-export function DemoLogins({ locale, next }: { locale: Locale; next: string }) {
+export function DemoLogins({ locale, next, onManualLogin }: { locale: Locale; next: string; onManualLogin: () => void }) {
   const t = demoMessages[locale].logins;
   const router = useRouter();
   const [busy, setBusy] = useState<DemoLogin["login"] | null>(null);
@@ -103,9 +103,9 @@ export function DemoLogins({ locale, next }: { locale: Locale; next: string }) {
           {error}
         </p>
       )}
-      <p className="mt-3 flex items-center gap-3.5 text-sm font-medium before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      <button type="button" onClick={onManualLogin} className="mt-3 flex items-center gap-3.5 text-sm font-medium underline underline-offset-4 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
         {t.or}
-      </p>
+      </button>
     </section>
   );
 }

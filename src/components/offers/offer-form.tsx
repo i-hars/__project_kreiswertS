@@ -72,6 +72,7 @@ type Props = {
   revision?: number;
   status?: OfferDisplayStatus;
   initial: OfferInput;
+  template?: boolean;
   /** URL of the stored cover photo (edit), null/absent = none yet. */
   photo?: string | null;
   catalogue: Catalogue;
@@ -95,12 +96,12 @@ function base64Of(file: File): Promise<string> {
   });
 }
 
-export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, photo: storedPhoto = null, catalogue, site, t, locale, today }: Props) {
+export function OfferForm({ mode, offerId, revision: initialRevision, status = "draft", initial, template = false, photo: storedPhoto = null, catalogue, site, t, locale, today }: Props) {
   const router = useRouter();
   const { setFeedback } = useOfferFeedback();
   const f = t.offerForm;
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, setState] = useState<FormState>(() => fromInput(initial, mode === "create"));
+  const [state, setState] = useState<FormState>(() => fromInput(initial, mode === "create" && !template));
   const [revision, setRevision] = useState(initialRevision ?? 1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");

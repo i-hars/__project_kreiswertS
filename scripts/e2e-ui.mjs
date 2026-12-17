@@ -132,6 +132,7 @@ async function header(browser) {
   check("header is one row (64 px) at 1440", near(await height(head), HEADER_HEIGHT, 1.5), String(await height(head)));
   check("'Mein Konto' is no longer a main entry", (await head.getByRole("navigation").getByRole("link", { name: "Mein Konto" }).count()) === 0);
   check("three main entries without icons", (await head.locator("nav li").count()) === 3 && (await head.locator("nav svg").count()) === 0);
+  check("matching replaces the map in the main navigation", await head.locator('nav a[href="/matches"]').count() === 1 && await head.locator('nav a[href="/map"]').count() === 0);
 
   // side menu (PR #5, label "Menü" since PR #6): every page of the platform, the account, language, appearance and log out
   const menuButton = head.getByRole("button", { name: "Menü", exact: true });
@@ -141,7 +142,7 @@ async function header(browser) {
   const drawerLinks = await drawer.getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
   check(
     "side menu: six pages and the account",
-    ["/dashboard", "/offers", "/requests", "/map", "/companies", "/my-offers", "/account"].every((href) => drawerLinks.includes(href)),
+    ["/dashboard", "/offers", "/requests", "/map", "/matches", "/companies", "/my-offers", "/account"].every((href) => drawerLinks.includes(href)),
     drawerLinks.join(),
   );
   await page.keyboard.press("Escape");
@@ -448,6 +449,54 @@ async function offerForm(browser) {
   await formPage(browser, "Offer form, new", "/my-offers/new", OFFER_FORM);
 }
 
+async function listingTemplates(browser) {
+  section("Previous listings as templates");
+  const errors = [];
+  const ctx = await context(browser);
+  const page = await open(ctx, "/my-offers/new", errors);
+  for (const [kind, plural, heading] of [["offer", "offers", "offer-templates"], ["request", "requests", "request-templates"]]) {
+    if (kind === "request") await page.goto(`${BASE}/my-requests/new`);
+    const link = page.locator(`section:has(#${heading}) a`).first();
+    const href = await link.getAttribute("href");
+    const id = new URL(href, BASE).searchParams.get("template");
+    const stored = await (await ctx.request.get(`${BASE}/api/my/${plural}/${id}`)).json();
+    await Promise.all([page.waitForURL(/template=/), link.click()]);
+    check(`${kind}: selecting an own listing fills the new title`, await page.locator("#title").inputValue() === stored.input.title);
+    check(`${kind}: selecting a template retains the quantity`, await page.locator("#quantity").inputValue() === String(stored.input.quantity ?? ""));
+    await page.goto(`${BASE}/my-${plural}`);
+    check(`${kind}: editable listings have an edit button`, await page.locator(`a[href^="/my-${plural}/"][href$="/edit"]`).count() > 0);
+  }
+  check("template pages have no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  await ctx.close();
+}
+
+async function interestWorkflow(browser) {
+  section("Interest from a listing to notifications");
+  const errors = [];
+  const buyer = await context(browser, { user: "site_a" });
+  const supplier = await context(browser, { user: "site_d" });
+  const offers = await (await supplier.request.get(`${BASE}/api/my/offers`)).json();
+  const offer = offers.offers.find((item) => item.status === "active");
+  const page = await open(buyer, `/offers/${offer.id}`, errors);
+  await page.getByRole("button", { name: "Interesse bekunden" }).click();
+  const dialog = page.locator("dialog[open]");
+  await dialog.locator('input[name="quantity"]').fill("10");
+  await dialog.locator("select").selectOption("kg");
+  await dialog.getByRole("button", { name: "Interesse senden" }).click();
+  await dialog.getByRole("status").waitFor();
+  check("an offer interest is sent from its detail page", (await dialog.innerText()).includes("Interesse gesendet"));
+  const received = await open(supplier, "/notifications", errors);
+  const item = received.locator('[data-testid="interest-notifications"] li').filter({ hasText: offer.title }).first();
+  check("the supplier sees the quantity in notifications", (await item.innerText()).includes("10"));
+  await item.getByRole("button", { name: "Annehmen" }).click();
+  await item.getByText("Angenommen").waitFor();
+  const sent = await open(buyer, "/notifications", errors);
+  check("the requester sees the acceptance", (await sent.locator('[data-testid="interest-notifications"]').innerText()).includes("Angenommen"));
+  check("interest workflow has no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
+  await buyer.close();
+  await supplier.close();
+}
+
 // ── Request list (like the offer list "Liste:B") ───────────────────────────────────────────────────────────────────
 /** Grid columns of every result row's content (beside the form photo) and the left edge of its facts. */
 const rows = (page) =>
@@ -546,14 +595,13 @@ async function matchDetail(browser) {
 
 // ── Matches list ("Treffer:C") ─────────────────────────────────────────────────────────────────────────────────────
 /** Per group of both directions: widths of the own-listing box and the candidates column, left edges. */
-const matchGroups = (page) =>
-  page.evaluate(() =>
-    ["for-requests", "for-offers"].flatMap((id) =>
-      [...document.getElementById(id).closest("section").querySelectorAll(":scope > div.grid > div")].map((group) => {
+const matchGroups = (page, id) =>
+  page.evaluate((sectionId) =>
+      [...document.getElementById(sectionId).closest("section").querySelectorAll(":scope > div.grid > div")].map((group) => {
         const [own, candidates] = [...group.children].map((child) => child.getBoundingClientRect());
         return { own: Math.round(own.width), candidates: Math.round(candidates.width), ownLeft: Math.round(own.left), candidatesLeft: Math.round(candidates.left) };
       }),
-    ),
+    id,
   );
 
 async function matchList(browser) {
@@ -561,11 +609,11 @@ async function matchList(browser) {
   const errors = [];
   const ctx = await context(browser);
   const page = await open(ctx, "/matches", errors);
-  let groups = await matchGroups(page);
-  check("groups in both directions", groups.length >= 2, String(groups.length));
+  let groups = await matchGroups(page, "for-requests");
+  check("offer matches are shown first", groups.length > 0 && await page.locator("#recommended-offers").count() === 1 && await page.locator("#for-offers").count() === 0, String(groups.length));
   check("1440: own listing in 4 columns, its candidates in 8 beside it", groups.every((g) => g.candidatesLeft > g.ownLeft + g.own && near(g.candidates, 2 * g.own + 24, 3)), JSON.stringify(groups));
   const split = await page.evaluate(() =>
-    [...document.querySelectorAll("main li > article")].map((article) => {
+    [...document.querySelectorAll('section[aria-labelledby="for-requests"] li > article')].map((article) => {
       const dl = article.querySelector("dl").getBoundingClientRect();
       const ul = article.querySelector("ul").getBoundingClientRect();
       return { details: Math.round(ul.left), facts: Math.round(dl.right), top: Math.round(ul.top - article.querySelector("dl").closest("article").getBoundingClientRect().top) };
@@ -574,11 +622,15 @@ async function matchList(browser) {
   check("1440: candidate cards show their details right of the facts", split.length > 0 && split.every((card) => card.details >= card.facts), JSON.stringify(split));
   await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForTimeout(300);
-  groups = await matchGroups(page);
+  groups = await matchGroups(page, "for-requests");
   check("360: box above its candidates in one column", groups.every((g) => near(g.ownLeft, g.candidatesLeft, 1) && near(g.own, g.candidates, 1)), JSON.stringify(groups));
   check("360: no sideways scrolling", await noSidewaysScroll(page));
   const outside = await sticksOut(page, "main li:first-child > article");
   check("360: nothing sticks out of a candidate card", outside.length === 0, outside.join(", "));
+  await page.locator('nav a[href="/matches?view=requests"]').click();
+  await page.locator("#for-offers").waitFor();
+  groups = await matchGroups(page, "for-offers");
+  check("360: switch shows request matches and recommendations", groups.length > 0 && await page.locator("#recommended-requests").count() === 1 && await page.locator("#for-requests").count() === 0 && await noSidewaysScroll(page), String(groups.length));
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
   await ctx.close();
 }
@@ -904,6 +956,7 @@ async function mouseAndCards(browser) {
 
   // start page: valid number list, explanation as a named dialog
   const home = await open(await context(browser), "/", errors);
+  check("start page: the overview map is visible", await home.locator("#platform-numbers .maplibregl-map").isVisible());
   check("start page: the number tiles are a valid list", await home.locator("#platform-numbers dl").evaluate((list) => [...list.children].every((child) => child.tagName === "DIV") && list.querySelectorAll("a[href='/companies']").length === 1));
   await home.locator("#platform-numbers button[aria-haspopup=dialog]").click();
   check("start page: the explanation opens with its title as name", await home.getByRole("dialog", { name: "Geprüfte Unternehmen und direkte Kontakte" }).isVisible());
@@ -911,9 +964,9 @@ async function mouseAndCards(browser) {
   check("no console or page errors", errors.length === 0, errors.join(" || ").slice(0, 600));
 }
 
-const GROUPS = { header, "mouse-cards": mouseAndCards, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, registration };
+const GROUPS = { header, "mouse-cards": mouseAndCards, account: accountPage, trade, "list-maps": listMaps, photos: photoViewer, "offer-form": offerForm, "request-list": requestList, "request-detail": requestDetail, "request-form": requestForm, "match-detail": matchDetail, "match-list": matchList, "listing-templates": listingTemplates, "interest-workflow": interestWorkflow, registration };
 
-const browser = await chromium.launch({ channel: "chrome", headless: true });
+const browser = await chromium.launch(process.env.E2E_BROWSER_PATH ? { executablePath: process.env.E2E_BROWSER_PATH, headless: true } : { channel: "chrome", headless: true });
 try {
   for (const [name, run] of Object.entries(GROUPS)) if (ONLY.length === 0 || ONLY.includes(name)) await run(browser);
 } catch (error) {

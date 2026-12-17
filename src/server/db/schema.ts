@@ -1036,6 +1036,37 @@ export const notifications = pgTable(
   ],
 );
 
+export const listingInterests = pgTable(
+  "listing_interests",
+  {
+    id: id(),
+    targetKind: varchar("target_kind", { length: 10 }).notNull(),
+    offerId: ref("offer_id").references(() => offers.id, { onDelete: "cascade" }),
+    requestId: ref("request_id").references(() => requests.id, { onDelete: "cascade" }),
+    fromSiteId: ref("from_site_id").notNull().references(() => sites.id),
+    toSiteId: ref("to_site_id").notNull().references(() => sites.id),
+    senderUserId: text("sender_user_id").notNull(),
+    quantity: decimal("quantity", 14, 3).notNull(),
+    unitKey: varchar("unit_key", { length: 10 }).notNull().references(() => units.key),
+    priceAmount: decimal("price_amount", 14, 2),
+    status: varchar("status", { length: 10 }).notNull().default("pending"),
+    createdAt: createdAt(),
+    decidedAt: timestamp("decided_at", { withTimezone: true }),
+    receiverReadAt: timestamp("receiver_read_at", { withTimezone: true }),
+    senderReadAt: timestamp("sender_read_at", { withTimezone: true }),
+  },
+  (table) => [
+    oneOf("listing_interests_kind_check", table.targetKind, ["offer", "request"]),
+    oneOf("listing_interests_status_check", table.status, ["pending", "accepted", "declined"]),
+    check("listing_interests_target_check", sql`(${table.targetKind} = 'offer' and ${table.offerId} is not null and ${table.priceAmount} is null) or (${table.targetKind} = 'request' and ${table.requestId} is not null and ${table.priceAmount} is not null and ${table.priceAmount} >= 0)`),
+    check("listing_interests_quantity_check", sql`${table.quantity} > 0`),
+    check("listing_interests_sites_check", sql`${table.fromSiteId} <> ${table.toSiteId}`),
+    check("listing_interests_decision_check", sql`(${table.status} = 'pending') = (${table.decidedAt} is null)`),
+    index("listing_interests_receiver_idx").on(table.toSiteId, table.createdAt),
+    index("listing_interests_sender_idx").on(table.fromSiteId, table.createdAt),
+  ],
+);
+
 /** Binary column (PostgreSQL bytea): `pg` returns a Buffer, PGlite (demo) a Uint8Array – both are Uint8Array. */
 const bytea = customType<{ data: Uint8Array; driverData: Uint8Array }>({ dataType: () => "bytea" });
 

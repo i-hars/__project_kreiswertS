@@ -26,7 +26,7 @@ export function PlatformHeader({ t, locale, isAdmin, unread = 0, company }: Prop
   const topItems: NavItem[] = [
     { href: ROUTES.offers, label: n.offers },
     { href: ROUTES.requests, label: n.requests },
-    { href: ROUTES.map, label: n.map },
+    isAdmin ? { href: ROUTES.companies, label: n.companies } : { href: ROUTES.matches, label: t.platform.listingTabs.matches },
   ];
 
   return (

@@ -19,6 +19,7 @@ import { RequestActions, type RequestActionKind } from "@/components/requests/re
 import { RequestDetailView } from "@/components/requests/request-detail-view";
 import { RespondForm } from "@/components/requests/respond-form";
 import { ResponseList } from "@/components/requests/response-list";
+import { InterestButton } from "@/components/interests/interest-button";
 import { platformPage } from "../../gate";
 
 type Props = { params: Promise<{ id: string }> };
@@ -148,6 +149,7 @@ export default async function RequestPage({ params }: Props) {
     const requestId = request.id;
     aside = (
       <>
+        <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} />
         <OwnMatchList locale={page.locale} items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
         <Section title={mine.length > 0 ? r.yours : r.respondTitle} icon={<SendIcon size={18} />} id="respond">
           {mine.length > 0 ? (

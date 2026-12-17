@@ -51,6 +51,8 @@ const env = {
   DEMO_PASSWORD: `Demo-${randomBytes(9).toString("hex")}-7K`,
   DEMO_ADMIN_PASSWORD: `Admin-${randomBytes(9).toString("hex")}-7K`,
   E2E_SINGLE_CONNECTION: process.env.E2E_DATABASE_URL ? "0" : "1",
+  ...(process.env.E2E_BROWSER_PATH ? { E2E_BROWSER_PATH: process.env.E2E_BROWSER_PATH } : {}),
+  ...(process.env.E2E_BROWSER_LIBRARY_PATH ? { LD_LIBRARY_PATH: process.env.E2E_BROWSER_LIBRARY_PATH } : {}),
 };
 
 /** The account suite tests what a real operation switches on: e-mail and the address header of a proxy. */

@@ -33,7 +33,7 @@ async function loadMap(): Promise<PublicMap | null> {
     return await publicMap();
   } catch (error) {
     console.error("Start page: map data could not be loaded", error instanceof Error ? error.name : "");
-    return null; // the map still shows the region, without park areas
+    return null;
   }
 }
 

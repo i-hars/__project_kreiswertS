@@ -29,6 +29,7 @@ type Props = {
   revision?: number;
   status?: OfferDisplayStatus;
   initial: RequestInput;
+  template?: boolean;
   catalogue: Catalogue;
   t: PlatformMessages;
   locale: Locale;
@@ -57,11 +58,11 @@ function sectionOf(field: string): SectionKey {
 /** Toggle one value in a ticked list. */
 const toggle = (list: string[], value: string, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((entry) => entry !== value));
 
-export function RequestForm({ mode, requestId, revision: initialRevision, status = "draft", initial, catalogue, t, locale, today, aside }: Props) {
+export function RequestForm({ mode, requestId, revision: initialRevision, status = "draft", initial, template = false, catalogue, t, locale, today, aside }: Props) {
   const router = useRouter();
   const f = t.requestForm;
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, setState] = useState<RequestFormState>(() => fromInput(initial, mode === "create"));
+  const [state, setState] = useState<RequestFormState>(() => fromInput(initial, mode === "create" && !template));
   const [revision, setRevision] = useState(initialRevision ?? 1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
