@@ -24,10 +24,15 @@ import {
   VAT_BASES,
 } from "../domain/listing";
 import { MAX_ATTRIBUTE_TEXT } from "../domain/attributes";
+import { MAX_OTHER_NAME } from "../domain/catalogue";
+import { MAX_PHOTO_BASE64 } from "../domain/photo";
 import { HAS_LETTER_OR_DIGIT, decimal, idParam, isoDate, line, nullable, optionalParam, paragraph } from "./common";
 
 /** No category has anywhere near this many attributes; the limit keeps bodies and history snapshots small. */
 const MAX_ATTRIBUTES = 100;
+
+/** Name of a chosen "other" entry (material type, form, loading equipment). */
+const otherName = nullable(line(MAX_OTHER_NAME).regex(HAS_LETTER_OR_DIGIT));
 
 const positive = (decimals: number) => decimal(decimals).refine((value) => value > 0);
 
@@ -55,6 +60,8 @@ export const offerInput = z.object({
   categoryId: nullable(idParam),
   typeId: nullable(idParam),
   formId: nullable(idParam),
+  typeOther: otherName,
+  formOther: otherName,
   origin: nullable(z.enum(ORIGINS)),
   legalStatus: nullable(z.enum(LEGAL_STATUSES)),
   wasteCode: nullable(line(20)),
@@ -80,6 +87,7 @@ export const offerInput = z.object({
   maxDeliveryDistanceKm: nullable(z.number().int().min(1).max(2000)),
   packaging: nullable(z.enum(PACKAGING)),
   loadingEquipment: nullable(z.enum(LOADING_EQUIPMENT)),
+  loadingEquipmentOther: otherName,
   evidenceStatus: nullable(z.enum(EVIDENCE_STATUSES)),
   datasheetAvailable: z.boolean().default(false),
   datasheetAccess: z.enum(DOCUMENT_ACCESS).default("on_enquiry"),
@@ -110,10 +118,13 @@ export const DELIVERY_FILTERS = ["collection", "delivered"] as const;
  * Filters of GET /api/offers, /offers and /map (L1-013, L1-014): the same parameters for the local and the wider
  * search, so widening keeps every filter.
  */
+/** Longest search term in characters. */
+export const MAX_SEARCH_TERM = 100;
+
 export const offerSearchQuery = z.object({
   scope: optionalParam(z.enum(SEARCH_SCOPES).default("park")),
   /** Explicit area when the own park is unknown (or to look into another park). */
-  parkId: optionalParam(idParam.optional()),
+  parkId: optionalParam(z.union([idParam, z.literal("all")]).optional()),
   radiusKm: optionalParam(
     z.coerce
       .number()
@@ -128,6 +139,8 @@ export const offerSearchQuery = z.object({
   delivery: optionalParam(z.enum(DELIVERY_FILTERS).optional()),
   /** Minimum current stock in kg; listings in a unit that is not a mass cannot be compared and drop out. */
   minQuantityKg: optionalParam(z.coerce.number().positive().max(1e9).optional()),
+  /** Free-text search term (title, description, "other" names); white space collapsed, empty = not given. */
+  q: z.preprocess((value) => (typeof value === "string" ? value.replace(/\s+/gu, " ").trim() || undefined : value), line(MAX_SEARCH_TERM).optional()),
   sort: optionalParam(z.enum(SEARCH_SORTS).optional()),
   limit: optionalParam(z.coerce.number().int().min(1).max(100).default(50)),
 });
@@ -143,3 +156,12 @@ export type EnquiryInput = z.infer<typeof enquiryInput>;
 
 /** Body of POST /api/my/enquiries/[id]/response. */
 export const enquiryResponseInput = z.object({ response: paragraph(2000).min(2).regex(HAS_LETTER_OR_DIGIT) });
+
+/**
+ * Body of PUT /api/my/offers/[id]/photo: the file as base64 inside JSON – the route frame accepts writes only as JSON
+ * (no cross-site form can send it). Type, size and content are checked on the decoded bytes (src/server/domain/photo.ts).
+ */
+export const photoUpload = z.strictObject({ data: z.base64().min(4).max(MAX_PHOTO_BASE64) });
+
+/** Largest JSON body of a photo upload: the base64 text plus the few characters around it. */
+export const PHOTO_UPLOAD_MAX_BYTES = MAX_PHOTO_BASE64 + 64;

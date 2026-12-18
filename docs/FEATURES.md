@@ -7,7 +7,7 @@ What the platform offers businesses and what the data model and backend do for i
 | `CONTENT/KreiswertS_Backend_Functionality.xlsx` | 21 Level 1 requirements (L1-001 … L1-021), 11 Level 2 requirements, page register (PG-01 … PG-28), decisions (D01 … D20), plastics dictionary, safeguards (X-01 … X-10), 64 planned tests |
 | `CONTENT/KreiswertS_Page_Tree.pdf` | Page tree, material catalogue, main navigation, user journeys |
 | `CONTENT/KreiswertS_User_Scenarios.pdf` | 4 walkthroughs with the fictional sites A, B and C – the acceptance test of Level 1 |
-| 6 wireframes in `CONTENT/` (JPEG) | Structure of create offer, offer detail, material categories, data structure |
+| 6 wireframes of the team (November 2026, not in the repository) | Structure of create offer, offer detail, material categories, data structure |
 
 **Level 1 is an offers-first clickable prototype:** a verified site publishes material offers, other verified sites find them in their own industrial park or in a wider radius, read the details and contact the supplier. **Plastics, metals, wood and paper/cardboard** are enabled (the last three since 2026-11-28); the material model is generic. Independent requests, matching, negotiation, exchanges, feasibility and impact are **Level 2** (built on 2026-11-27, see below).
 
@@ -21,8 +21,8 @@ All company data is fictional demo data. Nothing in the prototype is a real offe
 | L1-002 | Login, logout, password recovery | `/login`, `/forgot-password`, `/reset-password` | Better Auth (`/api/auth/*`) |
 | L1-003 | Site verification by an administrator | `/admin/verification`, `/account` | `GET /api/admin/sites`, `POST /api/admin/sites/[id]/verification` |
 | L1-004 | Dashboard and ownership | `/dashboard`, `/my-offers` | `GET /api/my/offers`, `GET /api/my/enquiries` |
-| L1-005 – 010 | Publish an offer: material, properties, availability, price, delivery, evidence | `/my-offers/new`, `/my-offers/[id]/edit`, `/my-offers/[id]/preview` | `POST /api/my/offers`, `PUT /api/my/offers/[id]`, `POST …/publish` |
-| L1-011 | Edit an offer with stale-edit detection | `/my-offers/[id]/edit` | `PUT /api/my/offers/[id]` (`expectedRevision`) |
+| L1-005 – 010 | Publish an offer: material, properties, availability, price, delivery, evidence, cover photo | `/my-offers/new`, `/my-offers/[id]/edit`, `/my-offers/[id]/preview` | `POST /api/my/offers`, `PUT /api/my/offers/[id]`, `PUT · DELETE …/photo`, `POST …/publish` |
+| L1-011 | Edit an offer with stale-edit detection; My offers provides an edit button for drafts and active offers; Create offer can copy a previous listing | `/my-offers`, `/my-offers/[id]/edit`, `/my-offers/new?template=<id>` | `PUT /api/my/offers/[id]` (`expectedRevision`) |
 | L1-012 | Close an offer (idempotent), renew an expired one | `/my-offers` | `POST …/close`, `POST …/renew` |
 | L1-013 – 015 | Search in the own park, widen to a radius, result cards | `/offers` | `GET /api/offers` |
 | L1-016 | Offer detail | `/offers/[id]` | `GET /api/offers/[id]` |
@@ -58,19 +58,18 @@ guest ──register──▶ member without site ──site step──▶ membe
 - **Verification is about identity, not about material quality:** a verified site with a self-declared grade shows both statuses side by side.
 - **Duplicate claims** (same company and same normalised address as an existing site) stay `pending`, carry a reference to the existing site and are resolved by the administrator. The answer of the registration does not say whether an address is already registered.
 - **A VAT ID is only a claim until verification:** a pending site sees nothing of the company's other sites, and the name of a company becomes binding with its first verified site. After the site step an account can no longer change its company name or VAT ID.
-- Every status change of a site is a row in `site_verification_events` (who, when, from → to, note).
+- Every status change of a site is a row in `history` with `entity = 'site'` (who, when, from → to, note).
 
 ## Data model
 
 Defined in [`src/server/db/schema.ts`](../src/server/db/schema.ts); the login tables of Better Auth are in `auth-schema.ts`.
 
 ```text
-companies ─┬─▶ sites ─┬─▶ offers ─┬─▶ offer_delivery_options
-           │          │           ├─▶ offer_attribute_values ──▶ attribute_definitions
-industrial_parks ─────┘           ├─▶ offer_revisions (history)
-                                  └─▶ enquiries (from site → to site)
-auth_users ──▶ sites (1 : 1)      site_verification_events
-material_categories ─┬─▶ material_types          units ──▶ category_units
+companies ─┬─▶ sites ─┬─▶ offers ─┬─ delivery_options · attributes (JSON on the row)
+           │          │           ├─▶ offer_photos (cover photo)
+industrial_parks ─────┘           └─▶ enquiries (from site → to site)
+auth_users ──▶ sites (1 : 1)      history (every saved state: offers, requests, exchanges, contracts, site checks)
+material_categories ─┬─▶ material_types          units ◀── material_categories.unit_keys (JSON)
                      ├─▶ material_forms          demo_cases (A–E, simulated pathways)
                      └─▶ attribute_definitions
 ```
@@ -80,15 +79,13 @@ material_categories ─┬─▶ material_types          units ──▶ categor
 | `companies` | Name, VAT ID (unique when given) |
 | `industrial_parks` | Name, city, approximate centre, radius, source note, provenance |
 | `sites` | Company, branch name, industry, address, park (optional), coordinates (optional – unknown stays `NULL`), contact, capabilities, verification status + reviewer + time + note, duplicate reference, visibility switches, provenance |
-| `material_categories` · `material_types` · `material_forms` | Catalogue; a category is `enabled` or not. Types and forms belong to a category |
-| `units` · `category_units` | Unit, dimension (mass, count, volume, area), factor to the base unit; permitted units per category |
+| `material_categories` · `material_types` · `material_forms` | Catalogue; a category is `enabled` or not and lists its permitted units (`unit_keys`, JSON). Types and forms belong to a category |
+| `units` | Unit, dimension (mass, count, volume, area), factor to the base unit |
 | `attribute_definitions` | Per category: key, names, data type, unit, limits, forms it applies to, flags `required` / `critical`, `required_with` (e.g. test conditions when a melt flow rate is given) |
-| `offers` | Owner site, status, title, description, category/type/form, origin, legal status, waste code, quantity + unit, minimum lot, frequency + period + expected quantity, dates, price fields, logistics fields, evidence fields, provenance, `revision` |
-| `offer_delivery_options` | One row per accepted arrangement: EXW, FCA, DAP, DPU or custom, with named place and Incoterms version for formal terms |
-| `offer_attribute_values` | The values entered for an offer; no row = unknown |
-| `offer_revisions` | Snapshot of every saved state with actor and status – history and stale-edit evidence |
+| `offers` | Owner site, status, title, description, category/type/form (+ names of a chosen "other" type/form), origin, legal status, waste code, quantity + unit, minimum lot, frequency + period + expected quantity, dates, price fields, logistics fields (+ name of "other" loading equipment), evidence fields, provenance, `revision`; `delivery_options` (JSON: one entry per accepted arrangement – EXW, FCA, DAP, DPU or custom, with named place and Incoterms version for formal terms) and `attributes` (JSON by attribute key; a missing key = unknown) |
+| `offer_photos` | One cover photo per offer, re-encoded by the server (WebP, no metadata), kept apart so lists never load it; goes with the offer |
+| `history` | One row per saved state of an offer, request, exchange or contract and per site verification: entity + id, revision, actor, action, status, snapshot – history and stale-edit evidence |
 | `enquiries` | Offer, sending site, receiving site, topic, message, one optional response |
-| `site_verification_events` | Audit trail of verification |
 | `demo_cases` | The five illustrative cases A–E with pathway label; always marked as simulated |
 
 The former tables `users` and `agreements` of the 2026-11-18 diagram are gone: Better Auth owns the logins, and agreements belong to Level 2.
@@ -99,11 +96,12 @@ The former tables `users` and `agreements` of the 2026-11-18 diagram are gone: B
 
 | Category (enabled) | Types | Forms | Key attributes |
 |---|---|---|---|
-| Plastics | HDPE … PS, other, mixed, unknown | sheets, granulate, regrind, film, components, mixed | grade, MFR, contamination, dimensions |
-| Metals (2026-11-28) | steel, stainless steel, aluminium, copper, brass, mixed, unknown | sheets, swarf, profiles, components, mixed scrap | alloy/grade (critical), oil residue on swarf (critical), foreign material |
-| Wood (2026-11-28) | softwood, hardwood, particleboard, MDF, plywood, mixed | offcuts, panel residues, pallets, chips, sawdust | waste wood class A I–A IV after the German AltholzV (critical), moisture, pallet type |
-| Paper and cardboard (2026-11-28) | corrugated, folding boxboard, office, print, coated, mixed | bales, loose, reel ends, sheets, used packaging | grade after EN 643 (critical), moisture, non-paper components, bale weight |
+| Plastics | HDPE … PS, other, mixed, unknown | sheets, granulate, regrind, film, components, mixed, other | grade, MFR, contamination, dimensions |
+| Metals (2026-11-28) | steel, stainless steel, aluminium, copper, brass, other, mixed, unknown | sheets, swarf, profiles, components, mixed scrap, other | alloy/grade (critical), oil residue on swarf (critical), foreign material |
+| Wood (2026-11-28) | softwood, hardwood, particleboard, MDF, plywood, other, mixed | offcuts, panel residues, pallets, chips, sawdust, other | waste wood class A I–A IV after the German AltholzV (critical), moisture, pallet type |
+| Paper and cardboard (2026-11-28) | corrugated, folding boxboard, office, print, coated, other, mixed | bales, loose, reel ends, sheets, used packaging, other | grade after EN 643 (critical), moisture, non-paper components, bale weight |
 
+- **"Other" with a name** (testers' wish, user decision 2026-12-06 "Sonst:B"): every enabled category has a type and a form with the key `other`, and the loading equipment has `other` too. Choosing one opens a field "Name the …" right under the list – required to publish (a draft may leave it empty), at most 80 characters, at least one letter or digit. Stored in `offers.type_other`, `form_other`, `loading_equipment_other`; a name without "other" chosen is refused (rules in [`publish.ts`](../src/server/domain/publish.ts), the database checks the loading equipment). Offer page, result card, live preview and match page show "Other: <name>" ("Sonstiges: …"). Requests can accept "other" as a type or form, but name nothing. A free-text search over these names does not exist yet – a preview of a search field comes first (user 2026-12-06).
 - A non-plastics listing shows the picture of its category, not of its form (a metal sheet must not look like a plastic one).
 - An existing database keeps the switch made on the admin page; `npm run db:seed -- --demo` / `--reset-demo` switches on the categories the demo listings use. Otherwise switch them on in `/admin/reference-data`.
 
@@ -137,6 +135,9 @@ draft ──publish──▶ active ──close──▶ closed
 - Default validity 30 days (1–90 selectable). Renewal runs the publish validation again and sets a new expiry date.
 - Closing is idempotent, keeps the offer under My offers, removes it from search and map and disables contact. **Closing never records an exchange.**
 - A draft may be incomplete (only a title is required). It becomes active only when [`publishProblems`](../src/server/domain/publish.ts) returns no problem.
+- The listing description is optional for offers and requests (user 2026-12-10, “why do I have to describe the material?”); the form calls it “Listing description”.
+- **Form order** (user 2026-12-10, “erst die zwingenden Felder, weiter unten die optionalen”): the offer form shows the four sections with required fields first – material; quantity and availability; origin, evidence and price; handover and delivery – and below the heading “Optional details” three closed sections – description and technical values; minimum lot and timing; logistics, waste code and documents. The request form: material and quantity first, then description and technical requirements, minimum lot and timing, origin and evidence, commercial requirements. When editing every section is open; a problem opens its section.
+- The preview page (offer) and the page of an own request draft show the Publish button below the listing too, not only at the top.
 
 ### Quantity and units (L1-007)
 
@@ -144,6 +145,7 @@ draft ──publish──▶ active ──close──▶ closed
 - Minimum lot and expected recurring quantity use the offer's unit; the minimum lot may not exceed the current stock.
 - **Current stock and expected future output are separate fields** and are shown separately.
 - Only kg and t are converted into each other. Mass, count, volume and area are never converted across dimensions.
+- **Upper limits** (user 2026-12-10, “999 999 kg is possible – set sensible limits”), checked in drafts already, in the browser and on the server ([`units.ts`](../src/server/domain/units.ts), [`listing.ts`](../src/server/domain/listing.ts)): at most 500 t (500 000 kg), 100 000 items, 5 000 m³ or 50 000 m² per listing – for stock, minimum lot and expected output, and for the need and minimum lot of a request (`QUANTITY_TOO_LARGE`); a price or price ceiling of at most 100 000 € per unit (`PRICE_TOO_HIGH`); dates at most two years ahead (`DATE_TOO_FAR`).
 
 ### Price (L1-008, D06)
 
@@ -183,7 +185,7 @@ Currency EUR; VAT basis net, gross or unspecified; the entered price unit is kep
 
 ### Evidence (L1-010, D09 fallback)
 
-Metadata only: evidence status (self-declared, document provided, tested, unknown), datasheet available (to members or on enquiry), photographs available, sample available (yes, no, unknown). **No file upload and no file storage.** Offer images are example pictures per material form (`src/components/ui/material-photo.tsx`) and labelled as such; the guide shows one picture per legal status above the title. All pictures – material forms, categories, legal statuses, kinds of company and the brand-card flakes – are own 3D renders (`scripts/images/render.py`, Blender, decision of 2026-11-28: no third-party photos, no licence terms). The same pictures are used in the category filter of the offer search, on request cards (all accepted forms with a “wanted” band), on company cards (kind of company), in empty lists (with three steps) and in the trade band of a negotiation.
+Metadata only: evidence status (self-declared, document provided, tested, unknown), datasheet available (to members or on enquiry), photographs available, sample available (yes, no, unknown). **No document upload.** The one exception is the **cover photo** (user decision 2026-12-06, F4): one real photo per offer, chosen in the picture area of the live preview next to the offer form and sent when the offer is saved (`PUT · DELETE /api/my/offers/[id]/photo`, JSON with the file as base64 – the route frame accepts writes only as JSON). The server accepts JPG, PNG and WebP up to 5 MB, checks the type by the first bytes, refuses pictures over 40 megapixels, and stores only a picture it drew anew (sharp: upright, at most 1600 px, WebP; the static demo draws it with the browser's canvas) – camera data, location and anything hidden in the file are gone. At most 20 uploads per site and hour and two re-encodings at a time (429 otherwise; security review 2026-12-06). It lives in `offer_photos` (one row per offer, deleted with the offer and when the offer is closed – nobody sees it then; the owner may remove it in every state); `GET /api/offers/[id]/photo` serves it to exactly those who may see the offer (the owner always; others only an active listing of a verified site). It replaces the example picture on the card, the detail page (caption “photo of this batch, provided by the supplier”) and in the form; without one the example picture stays. Example pictures per material form (`src/components/ui/material-photo.tsx`) are labelled as such; the guide shows one picture per legal status above the title. All pictures – material forms, categories, legal statuses, kinds of company and the brand-card flakes – are own 3D renders (`scripts/images/render.py`, Blender, decision of 2026-11-28: no third-party photos, no licence terms). The same pictures are used in the category filter of the offer search, on request cards (all accepted forms with a “wanted” band), on company cards (kind of company), in empty lists (with three steps) and in the trade band of a negotiation.
 
 ### Visibility (D08, D12)
 
@@ -239,7 +241,7 @@ Numbers of the function list `CONTENT/Functions_KreiswertS_EN.docx`; acceptance 
 
 **No. 41 – deadline in the listing.** The list asked for a column `available_until`; the offer already had the field “Collection deadline” (`collection_until`) with the same meaning (“by when the material must be gone”), so it is reused – no second date that could contradict the first.
 - **Urgent** = deadline today or within the next 7 days ([`isUrgent`](../src/server/domain/dates.ts), calendar day in Germany); a past deadline cannot be published (rule `DATE_PAST`). The server sets the card field `urgent`; list, map, detail page and “My offers” show the label “Urgent / Dringend”. The form explains the rule under the date field.
-- **Sort** `sort=deadline`: earliest deadline first, listings without a deadline last (newest first among them).
+- **Sort** `sort=deadline`: next deadline first, then listings without a deadline (newest first among them), passed deadlines last. A listing stays active until its validity ends, also after its collection deadline.
 
 **No. 46 – guide.** Public page `/guide`, link in every footer, static (no backend), DE/EN in [`src/i18n/guide.ts`](../src/i18n/guide.ts): waste, by-product, end of waste (KrWG §§ 3–5), waste hierarchy (§ 6), duties of the supplying and the receiving company (§§ 7, 22, 53–54), the six steps of a cooperation on the platform, what the platform does not do, and links to the original texts (gesetze-im-internet.de, EUR-Lex PPWR Art. 3, 7). Marked “no legal advice” with a date.
 
@@ -247,7 +249,7 @@ Numbers of the function list `CONTENT/Functions_KreiswertS_EN.docx`; acceptance 
 - **Data:** `saved_searches` (site, author, name, filters as JSON) and `notifications` (site, saved search, offer, read at). Both belong to a **site**: every member of the site sees and manages them, no other site ever does (every query filters by the session's site; someone else's id answers 404, marking it as read changes nothing).
 - **Saving:** “Save search” under the filters of `/offers` sends the query string; the server parses it with the search schema itself (`savedSearchFilters` = search filters without sort and page size), so only filters the search knows are stored. Only a verified site can save; at most 20 per site (`TOO_MANY`, checked under a row lock).
 - **Check:** when an offer is published, [`matchesSavedSearch`](../src/server/domain/saved-search.ts) runs the same filters as the list (park or radius, category, type, form, origin, frequency, handover, minimum kg) for every saved search of the **other verified** sites. One notice per site and offer (unique key) – two matching searches or republishing after expiry do not notify twice. The check runs after the publish transaction and never fails or undoes the publication. Offers published before the search raise no notice.
-- **Showing:** the bell in the header shows the number of unread notices (server-side on every page load, no polling); `/notifications` lists the newest 50 with offer, matching search and time, “Mark all as read”, and the saved searches with “Show results” and “Delete” (deletes its notices too). A notice whose offer was closed or expired stays, labelled, without a link; offers of a site that lost its verification disappear.
+- **Showing:** the bell in the header shows the number of unread notices (server-side on every page load, no polling) and opens a menu with the five newest and a link to all (PR #9); `/notifications` lists the newest 50 with offer, matching search and time, “Mark all as read”, and the saved searches with “Show results” and “Delete” (deletes its notices too). A notice whose offer was closed or expired stays, labelled, without a link; offers of a site that lost its verification disappear.
 - **Not yet:** e-mail (no. 20) and a setting to switch notices off.
 
 ## Decisions
@@ -259,7 +261,7 @@ Taken by the user on 2026-11-26:
 | F1 | New sites are pending; a demo administrator verifies them. Pending sites may edit their profile and drafts only. Eleven verified demo sites and one pending are seeded |
 | F2 | ~~An own drawn map, no tile server~~ – replaced on 2026-11-27 by the user: interactive MapLibre map with OpenFreeMap tiles, also on the start page |
 | F3 | Built in this repository; tests run against the database `kreiswerts_e2e` on an own port |
-| F4 | Evidence as metadata plus example photos per form (2026-11-28, before: illustrations); no upload |
+| F4 | Evidence as metadata plus example photos per form (2026-11-28, before: illustrations); no document upload. Since 2026-12-06 (user, preview variant “Bild:B”) one optional cover photo per offer replaces the example picture |
 
 Derived from the sources while building – open for review:
 
@@ -277,6 +279,31 @@ Derived from the sources while building – open for review:
 | “Today” in date rules | The calendar day in Germany (`Europe/Berlin`), not in UTC |
 | Verification list | One status per page (the waiting sites first), newest first, 50 per page |
 
+## Operation (built 2026-12-15)
+
+What a real operation needs on top of the prototype. All of it is off or unchanged without the settings in [`OPERATIONS.md`](OPERATIONS.md).
+
+| Feature | Rule | Where |
+|---|---|---|
+| E-mail | On with `SMTP_URL` + `MAIL_FROM`: reset links and address confirmation, German or English like the browser that caused the mail. Sent in the background, so the answer time tells nothing about an address | [`mail.ts`](../src/server/mail.ts), [`i18n/mail.ts`](../src/i18n/mail.ts) |
+| Confirm the address | Only with mail: no login before. The link opens `/verify-email` with a button – programs that open links in mails confirm nothing. It never logs anybody in | [`auth.ts`](../src/server/auth.ts) |
+| Login limit per visitor | `TRUSTED_IP_HEADER` names the header the proxy overwrites | `auth.ts`, [`startup-check.ts`](../src/server/startup-check.ts) |
+| Password inside a session | Closing the account and changing the password: 5 checks per 15 minutes and account | [`attempt-limits.ts`](../src/server/attempt-limits.ts) |
+| Administrator | Command on the server, no page | [`create-admin.mjs`](../scripts/create-admin.mjs) |
+| Export of the own data | One JSON file, 5 per hour. Photos as links, history without earlier versions of listings, no account ids of other people | [`dal/account.ts`](../src/server/dal/account.ts) |
+| Close the account | With the password again. See the rules below | `dal/account.ts` |
+| Legal pages | `/imprint`, `/privacy`, `/terms`: drafts with gaps in square brackets, marked as such until `LEGAL_DRAFT` is `false` | [`i18n/legal.ts`](../src/i18n/legal.ts) |
+| Database | Versioned SQL migrations; an empty database starts with reference data only | `drizzle/`, [`migrate.mjs`](../scripts/migrate.mjs) |
+
+**Closing an account**
+
+- Refused (409 `OPEN_BUSINESS`) while something binds the site: a planned exchange, an own payment in progress, or a signed contract – for both sites until the delivery is done or cancelled, then for whoever still owes money (`blocksClosing` in [`contract.ts`](../src/server/domain/contract.ts)).
+- Never negotiated: everything is deleted, the company too when this was its only site.
+- Negotiated: the other site keeps the negotiated listings, the messages about them, terms, contracts and payments with name and address of the site. Contact data, photos, calculations, saved searches and unused listings are deleted; open listings and negotiations end.
+- Nothing new can be agreed, planned or signed with a closed or declined site (409 `PARTY_UNAVAILABLE`). The administrator cannot bring it back.
+
+**Security review of 2026-12-15:** no critical or high finding. Fixed, each with a test: the library's own password check had no limit, an account could be closed despite a signed contract, the export was unlimited and held internal ids, a mail scanner could confirm an address, SMTP without forced TLS, reset links survived a new administrator password, IPv6 visitors shared one login counter.
+
 ## Safeguards (X-01 … X-10)
 
 | Rule | Where |
@@ -286,7 +313,7 @@ Derived from the sources while building – open for review:
 | Stale edits rejected | The revision sent by the browser must equal the one just read (`requireCurrentRevision`), and the write is applied to exactly that revision (`UPDATE … WHERE revision = <read>`), HTTP 409 otherwise – what was validated is what gets changed |
 | Names cannot look alike | Text fields reject control characters and every invisible format character (`validation/common.ts`) |
 | Limits hold under parallel requests | Enquiry limits are counted and written under a row lock of the sending site |
-| Audit trail | `offer_revisions`, `site_verification_events` |
+| Audit trail | `history` (offers, requests, exchanges, contracts, site verifications) |
 | Public data as an allow-list | `publicMap()` in `dal/map.ts` |
 | Structured errors with a request ID, no internals | [`src/server/http.ts`](../src/server/http.ts) |
 | Cross-site requests rejected on writes | Origin check + JSON-only bodies in `http.ts` |
@@ -296,7 +323,8 @@ Derived from the sources while building – open for review:
 | Check | Command | Covers |
 |---|---|---|
 | Unit tests | `npm run check` | Rules, validation, access, projections, form state, map geometry, volume aggregation – named after the test register (AT-L1-…, NT-L1-…, AT-L2-…) |
-| Acceptance run | `node scripts/e2e-level1.mjs`, `node scripts/e2e-level2.mjs` (with `PAYMENT_WEBHOOK_SECRET` set for server and script) and `node scripts/e2e-map.mjs` (header of the files: how to start the test instance) | The four user scenarios, ownership, the verification gate, registration, password recovery, expiry, and one check per finding of the security review – against an own instance and the database `kreiswerts_e2e`; the script refuses any other target |
+| Acceptance run | `npm run e2e` – all suites, each with a fresh database and an own server (`npm run e2e -- level1 account` runs single ones) | The four user scenarios, ownership, the verification gate, registration, password recovery, expiry, and one check per finding of the security review – plus mail, administrator, export and closing (`account`); the scripts refuse any database not ending in `_e2e` |
+| On GitHub | `.github/workflows/ci.yml` at every push | types, unit tests, build, known vulnerabilities · all suites on PostgreSQL 17 · the Docker setup on an empty database with backup and restore |
 | Layout | `layout_audit.py` per page at 1440, 768 and 360 px | Overlap, overflow, type scale, spacing |
 
 ### Security review of 2026-11-27
@@ -318,19 +346,19 @@ Decided by the user on 2026-11-27: build requests (PG-17 – PG-20) and matching
 | ID | Function | Pages | Backend |
 |---|---|---|---|
 | L2-001 | Publish a material request without referring to an offer: accepted types and forms, origin, quantity and smallest batch, timing, technical criteria, price ceiling, preferred delivery | `/my-requests/new`, `/my-requests/[id]/edit`, `/requests/[id]` (owner: publish) | `POST /api/my/requests`, `PUT /api/my/requests/[id]`, `POST …/publish` |
-| L2-002 | Browse open requests: own park first, wider area with the same filters | `/requests`, `/requests/[id]` | `GET /api/requests`, `GET /api/requests/[id]` |
+| L2-002 | Browse open requests: own park first, wider area with the same filters, next to a map of the sites found. A site without an industrial park starts with a radius of 50 km (offers and map, too) | `/requests`, `/requests/[id]` | `GET /api/requests`, `GET /api/requests/[id]` |
 | L2-003 | Respond to a request once, optionally pointing at an own active offer; the requester replies once | `/requests/[id]`, `/my-requests` | `POST /api/requests/[id]/responses`, `POST /api/my/responses/[id]/reply` |
-| L2-004 | Manage requests: edit with history and stale-edit detection, close as fulfilled or withdrawn, renew, delete a draft | `/my-requests`, `/requests/[id]` | `PUT /api/my/requests/[id]`, `POST …/close`, `…/renew`, `DELETE /api/my/requests/[id]` |
+| L2-004 | Manage requests: My requests provides edit controls, with history and stale-edit detection; Create request can copy a previous listing | `/my-requests`, `/my-requests/[id]/edit`, `/my-requests/new?template=<id>`, `/requests/[id]` | `PUT /api/my/requests/[id]`, `POST …/close`, `…/renew`, `DELETE /api/my/requests/[id]` |
 | L2-005 | Explained matching: request against offer, criterion by criterion, four results, no score | `/matches`, `/matches/[requestId]/[offerId]`, “Compatibility” on `/requests/[id]` and `/offers/[id]` | `GET /api/matches`, `GET /api/matches/[requestId]/[offerId]` |
 | L2-009 (part) | Preparation steps and possible processors (verified sites declaring the capability) on the comparison page | `/matches/[requestId]/[offerId]` | inside `getMatch()` |
+| Interest | Express interest in another verified site's active offer or request, enter a quantity (the unit is fixed to the listing's own unit), optionally offer a price or free material, and accept or decline | Every listing card, offer/request detail, match detail, `/notifications` | `POST /api/my/interests`, `GET /api/my/interests`, `POST /api/my/interests/[id]/decision`, `POST /api/my/interests/read` |
 
 ### Data model
 
 ```text
-requests ─┬─▶ request_types ──▶ material_types        sites ──▶ requests (owner)
-          ├─▶ request_forms ──▶ material_forms
-          ├─▶ request_criteria ──▶ attribute_definitions
-          ├─▶ request_revisions (history)
+requests ─┬─ type_ids · form_ids (JSON, catalogue ids)   sites ──▶ requests (owner)
+          ├─ criteria (JSON by attribute key)
+          ├─ history (entity = 'request')
           └─▶ request_responses (from site → to site, optional offer, answered revision)
 ```
 
@@ -353,14 +381,18 @@ requests ─┬─▶ request_types ──▶ material_types        sites ──
 | Technical criteria | as marked | numbers by interval (inside → met, outside → failed, partly → unknown); enum equal or failed; free text: contained → met, otherwise unknown (text cannot prove a mismatch) |
 | Recurring supply, price ceiling, delivery | preference | reported next to the result only; free material and paid recovery are below any ceiling, “on enquiry” is unknown |
 
-Result: any failed requirement → **incompatible**; else any processing → **processing required** (steps named); else any unknown → **conditional**; else **compatible on declared data**. A preference never changes the result. Lists show only pairs that are not incompatible and count the others.
+Result: any failed requirement → **incompatible**; else any processing → **processing required** (steps named); else any unknown → **conditional**; else **compatible on declared data**. A preference never changes the result. Match lists show only pairs that are not incompatible and count the others.
+
+The matching page switches between offers for the site's requests and requests for its offers. Below the matches, recommendations show other active listings from the same material categories, plus offers matching saved searches. These are not verified matches and can fail requirements. Matching listings are excluded from recommendations; recommendations are ordered by straight-line distance from the site, with unknown distances last, and limited to 20 per direction. Each source considers at most 1,000 recent listings. Saved searches can include parks and radii; there is no separate location-following feature. The platform map is in the navigation drawer; the public home page retains its regional map.
+
+**Interest and discovery:** recommendations can be filtered by material category and type, and sorted by distance, price or category before the displayed limit. A verified site can express interest in another site's active offer or request with a quantity in the unit of that listing (the server refuses any other unit); an offer responding to a request includes a price or free-of-charge choice. The receiving site can accept or decline, and both parties see the interest and its decision in notifications. Accepting is refused when the accepted quantities would exceed the listing's quantity. The dashboard shows, per own listing, the accepted shares per site and the quantity left, and what other sites provide to or take from the site. An expression of interest is non-binding and does not change stock, publish an offer, or create a negotiation or contract.
 
 ### Decisions derived while building – open for review
 
 | Topic | Choice |
 |---|---|
 | German term | “Gesuch” for a request, so it is never confused with “Anfrage” (an enquiry about an offer) |
-| Navigation | Level 2 navigation of the page tree: Materialangebote, Materialgesuche, “Meine Inserate” with tabs My offers · My requests · Matches; Create request next to Create offer |
+| Navigation | Material offers, material requests and matches in the platform header; the map in the navigation drawer; Create request next to Create offer |
 | Preview of a request | The owner's view of `/requests/[id]` is the preview: it lists what is missing and carries the Publish button |
 | Free-text criteria | No automatic failure, only “unknown” – review by people |
 | Processors | Verified sites that declare the capability, nearest to the offer first – candidates, not acceptances |
@@ -381,7 +413,7 @@ Decided by the user on 2026-11-27: build PG-23 – PG-26 now; the freight-adjust
 offers ◀── negotiations ──▶ requests (optional)          sites ──▶ negotiations (offerer, requester)
               ├─▶ proposal_revisions (insert only: one row per proposal, terms + validity)
               └─▶ exchanges ──▶ proposal_revisions (the accepted one)
-                     └─▶ exchange_events (history)
+                     └─ history (entity = 'exchange')
 ```
 
 - **Parties come from the server:** the owner of the offer is the offerer. If the viewer owns the offer, the request names the requester (an open request of another verified site); otherwise the viewer is the requester and a request given must be its own open one. A site never negotiates with itself. At most one **open** negotiation per offer and requesting site (partial unique index).
@@ -392,7 +424,7 @@ offers ◀── negotiations ──▶ requests (optional)          sites ─�
 - **Not binding:** accepting records agreed terms only – no contract, no payment, no technical approval of the material, no collection. The pages say so.
 - **Receipt:** an accepted receipt needs a quantity above 0 and a date between the agreement and today; only a completion with received material counts as an outcome.
 - **Guided course** (user request 2026-11-28, "carry out an exchange for real"): a "next step" card on the negotiation, contract and exchange pages shows the seven steps agree → create contract → both sign → plan exchange → pay (simulated) → record receipt → complete payment, who acts now (you · the other site · either) and a button to the place where it happens. Pure rule [`journey.ts`](../src/server/domain/journey.ts) (unit tests), read by `getTradeJourney()`; it never acts itself. In the static demo a second button logs in as the other site in one click, so one presenter can carry out the whole exchange.
-- **Limits:** 20 new negotiations per site and day (checked before and inside the transaction), 40 revisions per negotiation, 50 changes per exchange, lists show the newest 200, the exchange history the newest 100 entries.
+- **Limits:** 20 new negotiations per site and day (checked before and inside the transaction), 40 revisions per negotiation, 50 plan changes per exchange (completing and cancelling stay possible), lists show the newest 200 – the totals count every exchange –, the exchange history the newest 100 entries. Quantity, price and dates of a proposal, the planned date and the received quantity have the limits of a listing (`QUANTITY_TOO_LARGE`, `PRICE_TOO_HIGH`, `DATE_TOO_FAR`).
 - Status flows: `negotiationFlow` and `exchangeFlow` in [`status.ts`](../src/server/domain/status.ts) (they replace the cooperation flow prepared earlier); rules in [`negotiation.ts`](../src/server/domain/negotiation.ts).
 
 ### Decisions derived while building – open for review
@@ -488,7 +520,7 @@ Decided by the user on 2026-11-27: build the rest of Level 2. No real payment pr
 ### Data model
 
 ```text
-negotiations ──▶ contracts (snapshot + hash, signatures) ──▶ contract_events
+negotiations ──▶ contracts (snapshot + hash, signatures) ── history (entity = 'contract')
 exchanges ──▶ payments (amount, lines, provider ref, keys) ──▶ payment_events (site or provider, event id once)
 negotiations ──▶ chain_consents (site, assessment + revision, proposal revision)
 impact_factors + source_url (required unless example)

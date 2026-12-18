@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { URGENT_WITHIN_DAYS, addDays, calendarDay, isUrgent } from "./dates";
+import { URGENT_WITHIN_DAYS, addDays, byDeadline, calendarDay, isUrgent } from "./dates";
 
 describe("calendarDay (review 2026-11-26: \"today\" is the day in Germany, not in UTC)", () => {
   it("is already the next day shortly after midnight in Germany", () => {
@@ -31,5 +31,12 @@ describe("isUrgent (function no. 41: deadline in the listing)", () => {
   it("counts calendar days across month and year ends", () => {
     expect(addDays("2026-12-28", 7)).toBe("2027-01-04");
     expect(addDays("2028-02-27", 2)).toBe("2028-02-29");
+  });
+});
+
+describe("byDeadline (sort of the offer list, review 2026-12-15)", () => {
+  it("puts the next deadline first, then listings without one, and a passed deadline last", () => {
+    const sorted = ["2026-11-20", null, "2026-12-24", "2026-11-27", "2026-11-26"].sort(byDeadline("2026-11-27"));
+    expect(sorted).toEqual(["2026-11-27", "2026-12-24", null, "2026-11-26", "2026-11-20"]);
   });
 });

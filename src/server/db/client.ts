@@ -23,7 +23,7 @@ class AppPool extends Pool {
   connect(callback: ConnectCallback): void;
   connect(callback?: ConnectCallback): Promise<PoolClient> | void {
     if (this.url) return callback ? super.connect(callback) : super.connect();
-    const error = new Error("DATABASE_URL fehlt – .env aus .env.example anlegen");
+    const error = new Error("DATABASE_URL is missing – create .env from .env.example");
     if (!callback) return Promise.reject(error);
     callback(error, undefined, () => {});
   }
@@ -37,7 +37,7 @@ function createPool(): Pool {
     query_timeout: 15_000, // emergency brake in the client in case the server stops answering
   });
   // Without a listener, an error on an idle connection (DB restart, dropped connection) ends the process.
-  pool.on("error", (error) => console.error("PostgreSQL: ruhende Verbindung verloren –", error.message));
+  pool.on("error", (error) => console.error("PostgreSQL: idle connection lost –", error.message));
   return pool;
 }
 

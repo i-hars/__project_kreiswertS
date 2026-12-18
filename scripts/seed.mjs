@@ -44,15 +44,16 @@ async function seedReference(db) {
   for (const [index, category] of CATEGORIES.entries()) {
     // `enabled` is only set for a new category: a switch made on the admin page survives a re-seed.
     const { rows } = await db.query(
-      `insert into material_categories (key, name_en, name_de, enabled, sort_order) values ($1, $2, $3, $4, $5)
-       on conflict (key) do update set name_en = excluded.name_en, name_de = excluded.name_de, sort_order = excluded.sort_order
+      `insert into material_categories (key, name_en, name_de, enabled, sort_order, unit_keys) values ($1, $2, $3, $4, $5, $6)
+       on conflict (key) do update set name_en = excluded.name_en, name_de = excluded.name_de, sort_order = excluded.sort_order,
+         unit_keys = excluded.unit_keys
        returning id`,
-      [category.key, category.nameEn, category.nameDe, category.enabled, index],
+      [category.key, category.nameEn, category.nameDe, category.enabled, index, json(category.units ?? [])],
     );
     const categoryId = rows[0].id;
-    for (const unitKey of category.units ?? []) {
-      await db.query(`insert into category_units (category_id, unit_key) values ($1, $2) on conflict do nothing`, [categoryId, unitKey]);
-    }
+    // permitted units are a list on the category (no foreign key per entry) → each must be a known unit
+    const unknownUnit = (category.units ?? []).find((unitKey) => !UNITS.some((unit) => unit.key === unitKey));
+    if (unknownUnit) throw new Error(`category ${category.key}: unknown unit ${unknownUnit}`);
     for (const [table, items] of [["material_types", category.types], ["material_forms", category.forms]]) {
       for (const [order, [key, nameEn, nameDe]] of (items ?? []).entries()) {
         await db.query(
@@ -107,6 +108,15 @@ async function resetDemo(db) {
                        or id in (select site_id from auth_users where email like $1 and site_id is not null)`;
   const domain = [`%@${DEMO_EMAIL_DOMAIN}`];
   await db.query(`delete from demo_cases`);
+  // history has no foreign key on its records (one table for all of them) → remove the demo records' rows first
+  await db.query(
+    `delete from history where (entity = 'site' and entity_id in (${demoSites}))
+       or (entity = 'offer' and entity_id in (select id from offers where site_id in (${demoSites})))
+       or (entity = 'request' and entity_id in (select id from requests where site_id in (${demoSites})))
+       or (entity = 'exchange' and entity_id in (select id from exchanges where offerer_site_id in (${demoSites}) or requester_site_id in (${demoSites})))
+       or (entity = 'contract' and entity_id in (select id from contracts where offerer_site_id in (${demoSites}) or requester_site_id in (${demoSites})))`,
+    domain,
+  );
   await db.query(`delete from enquiries where from_site_id in (${demoSites}) or to_site_id in (${demoSites})`, domain);
   await db.query(`delete from request_responses where from_site_id in (${demoSites}) or to_site_id in (${demoSites})`, domain);
   // exchanges first (they point at negotiations), revisions and history go with their parent rows
@@ -148,6 +158,12 @@ async function seedDemo(db, password, adminPassword) {
   }
   const passwordHash = await hashPassword(password);
   const lookup = async (table, where, params) => (await db.query(`select id from ${table} where ${where}`, params)).rows[0]?.id;
+  // catalogue entries stored inside JSON columns have no foreign key → a missing one stops the seed here
+  const required = async (table, where, params) => {
+    const id = await lookup(table, where, params);
+    if (id == null) throw new Error(`${table}: nothing for ${JSON.stringify(params)}`);
+    return Number(id); // bigint comes back as text from pg – JSON lists must hold numbers like the API writes them
+  };
   // Demo listings name their category (default plastics). A category the demo uses is switched on here: a listing in a
   // disabled category would be invisible, and an existing database keeps its earlier switch on a plain re-seed.
   const categoryKeys = [...new Set([...OFFERS, ...REQUESTS].map((entry) => entry.category ?? "plastics"))];
@@ -185,7 +201,8 @@ async function seedDemo(db, password, adminPassword) {
     siteIds[site.key] = rows[0].id;
     if (verified) {
       await db.query(
-        `insert into site_verification_events (site_id, actor_user_id, from_status, to_status, note) values ($1, $2, 'pending', 'verified', $3)`,
+        `insert into history (entity, entity_id, site_id, actor_user_id, action, from_status, status, note)
+         values ('site', $1, $1, $2, 'verification', 'pending', 'verified', $3)`,
         [rows[0].id, adminId, "Fictional demo site, verified by the seed."],
       );
     }
@@ -203,39 +220,35 @@ async function seedDemo(db, password, adminPassword) {
     const formId = await lookup("material_forms", "category_id = $1 and key = $2", [categoryId, offer.form]);
     const amount = offer.priceMode === "free" ? 0 : (offer.priceAmount ?? null);
     const payer = offer.priceMode === "paid_recovery" ? "offerer" : ["fixed", "negotiable"].includes(offer.priceMode) ? "requester" : null;
+    const site = SITES.find((entry) => entry.key === offer.site);
+    const deliveryOptions = offer.delivery.map((option) => {
+      const formal = option.term !== "custom";
+      const place = option.place === "site" ? `${site.name}, ${site.city}` : option.place;
+      return { term: option.term, namedPlace: formal ? place : null, incotermsVersion: formal ? "2020" : null, customNote: formal ? null : option.note };
+    });
+    const attributes = {};
+    for (const [key, value] of Object.entries(offer.attributes)) {
+      await required("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
+      attributes[key] = { valueMin: value.min ?? null, valueMax: value.max ?? null, comparator: value.comparator ?? null, valueText: value.text ?? null };
+    }
     const { rows } = await db.query(
       `insert into offers (site_id, status, title, description, category_id, type_id, form_id, origin, legal_status, waste_code,
          quantity, unit_key, min_lot, frequency, recurrence_period, recurrence_quantity, available_from, validity_days, expires_at,
          price_mode, price_amount, price_unit_key, vat_basis, payer, delivery_pricing, max_delivery_distance_km, packaging, loading_equipment,
-         evidence_status, datasheet_available, datasheet_access, photos_available, sample_available, provenance, published_at)
+         evidence_status, datasheet_available, datasheet_access, photos_available, sample_available, provenance, published_at,
+         delivery_options, attributes)
        values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, current_date, $16, $17, $18, $19, $20, 'net', $21,
-         $22, $23, $24, $25, $26, $27, 'on_enquiry', true, $28, 'synthetic', $29) returning id`,
+         $22, $23, $24, $25, $26, $27, 'on_enquiry', true, $28, 'synthetic', $29, $30, $31) returning id`,
       [siteIds[offer.site], offer.title, offer.description, categoryId, typeId, formId, offer.origin, offer.legalStatus, offer.wasteCode ?? null,
         offer.quantity, offer.unit, offer.minLot ?? null, offer.frequency, offer.period ?? null, offer.recurrenceQuantity ?? null,
         VALIDITY_DAYS, expiresAt, offer.priceMode, amount, amount ? offer.priceUnit : null, payer,
         offer.deliveryPricing ?? null, offer.maxDistance ?? null, offer.packaging, offer.loadingEquipment,
-        offer.evidence, offer.datasheet ?? false, offer.sample, now],
+        offer.evidence, offer.datasheet ?? false, offer.sample, now, json(deliveryOptions), json(attributes)],
     );
     const offerId = rows[0].id;
     offerIds[offer.key] = offerId;
-    const site = SITES.find((entry) => entry.key === offer.site);
-    for (const option of offer.delivery) {
-      const formal = option.term !== "custom";
-      const place = option.place === "site" ? `${site.name}, ${site.city}` : option.place;
-      await db.query(
-        `insert into offer_delivery_options (offer_id, term, named_place, incoterms_version, custom_note) values ($1, $2, $3, $4, $5)`,
-        [offerId, option.term, formal ? place : null, formal ? "2020" : null, formal ? null : option.note],
-      );
-    }
-    for (const [key, value] of Object.entries(offer.attributes)) {
-      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
-      await db.query(
-        `insert into offer_attribute_values (offer_id, attribute_id, value_min, value_max, comparator, value_text) values ($1, $2, $3, $4, $5, $6)`,
-        [offerId, attributeId, value.min ?? null, value.max ?? null, value.comparator ?? null, value.text ?? null],
-      );
-    }
     await db.query(
-      `insert into offer_revisions (offer_id, revision, actor_user_id, action, status, snapshot) values ($1, 1, $2, 'published', 'active', $3)`,
+      `insert into history (entity, entity_id, revision, actor_user_id, action, status, snapshot) values ('offer', $1, 1, $2, 'published', 'active', $3)`,
       [offerId, userIds[offer.site], JSON.stringify({ seeded: true, title: offer.title })],
     );
   }
@@ -250,32 +263,28 @@ async function seedDemo(db, password, adminPassword) {
   const requestIds = {};
   for (const request of REQUESTS) {
     const categoryId = categoryIds[request.category ?? "plastics"];
+    const typeIds = [];
+    for (const type of request.types) typeIds.push(await required("material_types", "category_id = $1 and key = $2", [categoryId, type]));
+    const formIds = [];
+    for (const form of request.forms) formIds.push(await required("material_forms", "category_id = $1 and key = $2", [categoryId, form]));
+    const criteria = {};
+    for (const [key, value] of Object.entries(request.criteria)) {
+      await required("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
+      criteria[key] = { kind: value.kind, valueMin: value.min ?? null, valueMax: value.max ?? null, valueText: value.text ?? null };
+    }
     const { rows } = await db.query(
       `insert into requests (site_id, status, title, description, category_id, origins, quantity, unit_key, min_lot, frequency,
          recurrence_period, validity_days, expires_at, max_price_amount, max_price_unit_key, delivery_terms, evidence_status,
-         sample_required, provenance, published_at)
-       values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'synthetic', $18) returning id`,
+         sample_required, provenance, published_at, type_ids, form_ids, criteria)
+       values ($1, 'active', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'synthetic', $18, $19, $20, $21) returning id`,
       [siteIds[request.site], request.title, request.description, categoryId, json(request.origins), request.quantity, request.unit, request.minLot,
         request.frequency, request.period, VALIDITY_DAYS, expiresAt, request.maxPrice, request.maxPriceUnit, json(request.delivery),
-        request.evidence, request.sampleRequired, now],
+        request.evidence, request.sampleRequired, now, json(typeIds), json(formIds), json(criteria)],
     );
     const requestId = rows[0].id;
     requestIds[request.key] = requestId;
-    for (const type of request.types) {
-      await db.query(`insert into request_types (request_id, type_id) values ($1, $2)`, [requestId, await lookup("material_types", "category_id = $1 and key = $2", [categoryId, type])]);
-    }
-    for (const form of request.forms) {
-      await db.query(`insert into request_forms (request_id, form_id) values ($1, $2)`, [requestId, await lookup("material_forms", "category_id = $1 and key = $2", [categoryId, form])]);
-    }
-    for (const [key, value] of Object.entries(request.criteria)) {
-      const attributeId = await lookup("attribute_definitions", "category_id = $1 and key = $2", [categoryId, key]);
-      await db.query(
-        `insert into request_criteria (request_id, attribute_id, kind, value_min, value_max, value_text) values ($1, $2, $3, $4, $5, $6)`,
-        [requestId, attributeId, value.kind, value.min ?? null, value.max ?? null, value.text ?? null],
-      );
-    }
     await db.query(
-      `insert into request_revisions (request_id, revision, actor_user_id, action, status, snapshot) values ($1, 1, $2, 'published', 'active', $3)`,
+      `insert into history (entity, entity_id, revision, actor_user_id, action, status, snapshot) values ('request', $1, 1, $2, 'published', 'active', $3)`,
       [requestId, userIds[request.site], JSON.stringify({ seeded: true, title: request.title })],
     );
   }
@@ -319,7 +328,7 @@ async function seedDemo(db, password, adminPassword) {
         [negotiationId, last, siteIds[entry.offerer], siteIds[entry.requester], planned, entry.exchange.note],
       );
       await db.query(
-        `insert into exchange_events (exchange_id, revision, site_id, actor_user_id, action, status, snapshot) values ($1, 1, $2, $3, 'planned', 'planned', $4)`,
+        `insert into history (entity, entity_id, revision, site_id, actor_user_id, action, status, snapshot) values ('exchange', $1, 1, $2, $3, 'planned', 'planned', $4)`,
         [exchange.id, siteIds[entry.requester], userIds[entry.requester], JSON.stringify({ seeded: true, plannedDate: planned })],
       );
     }

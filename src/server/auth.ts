@@ -6,9 +6,13 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { nextCookies } from "better-auth/next-js";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { username } from "better-auth/plugins/username";
+import { AccessError } from "./access";
+import { limitPasswordChecks } from "./attempt-limits";
 import { db } from "./db/client";
 import * as authSchema from "./db/auth-schema";
 import { withoutQueryDetails } from "./db/errors";
+import { mailEnabled, sendLink } from "./mail";
+import { trustedIpHeaders } from "./startup-check";
 import {
   companyNameSchema,
   materialInterestSchema,
@@ -32,10 +36,23 @@ export const auth = betterAuth({
     // every address. Resetting ends all sessions of the account.
     resetPasswordTokenExpiresIn: 30 * 60,
     revokeSessionsOnPasswordReset: true,
-    // ponytail: no mail provider in the prototype → the link goes to the server log instead of an inbox.
-    // Replace this function with the mail call before real use; the token must then never be logged.
-    sendResetPassword: async ({ url }) => {
+    // With a mail server nobody can log in before the address is confirmed. The sign-up itself then answers the same
+    // for a registered address; trying to log in with the password just chosen still tells the two apart (README,
+    // "Known limits").
+    requireEmailVerification: mailEnabled(),
+    // Without SMTP_URL (prototype, development) the link goes to the server log instead of an inbox.
+    sendResetPassword: async ({ user, url }, request) => {
+      if (mailEnabled()) return sendLink("resetPassword", user, url, request);
       console.info("[password reset] no mail provider configured – link for the account owner:", printable(url));
+    },
+  },
+  // Confirming an address never logs anybody in: the link may be opened by someone who did not choose the password.
+  emailVerification: {
+    sendOnSignUp: mailEnabled(),
+    expiresIn: 24 * 60 * 60,
+    // The mail leads to the own page with a button: programs that open every link of a mail must not confirm anything.
+    sendVerificationEmail: async ({ user, url, token }, request) => {
+      if (mailEnabled()) sendLink("verifyEmail", user, new URL(`/verify-email?token=${token}`, url).href, request);
     },
   },
   user: {
@@ -94,6 +111,16 @@ export const auth = betterAuth({
       ) {
         throw APIError.from("BAD_REQUEST", { code: REGISTRATION_ERROR.password, message: REGISTRATION_ERROR.password });
       }
+      // The current password is checked here: limited like closing the account.
+      if (ctx.path === "/change-password") {
+        const session = await getSessionFromCtx(ctx);
+        try {
+          if (session) limitPasswordChecks(session.user.id);
+        } catch (error) {
+          if (error instanceof AccessError) throw APIError.from("TOO_MANY_REQUESTS", { code: error.code, message: error.code });
+          throw error;
+        }
+      }
       // Changing the password always ends the other sessions of the account, whatever the request says:
       // a session someone else got hold of must not survive the change (a reset does the same).
       if (ctx.path === "/change-password") {
@@ -105,11 +132,11 @@ export const auth = betterAuth({
   // Enabled explicitly, otherwise the limit applies only in production mode and is missing under `next dev`.
   rateLimit: { enabled: true },
   advanced: {
-    // No header counts as the client address: any browser can set X-Forwarded-For itself (Next.js passes the value through
-    // unchecked) and so get a fresh counter per request. Consequence: all clients share one counter
-    // per path. Behind a reverse proxy, enter the header here that the proxy itself overwrites (e.g. "x-real-ip") –
-    // and make the Next.js port reachable for the proxy only, otherwise a client sets the header itself again.
-    ipAddress: { ipAddressHeaders: [] },
+    // Without TRUSTED_IP_HEADER no header counts as the client address: any browser can set X-Forwarded-For itself
+    // (Next.js passes the value through unchecked) and so get a fresh counter per request. Consequence: all clients
+    // share one counter per path. Behind a reverse proxy set it to the header the proxy itself overwrites (e.g.
+    // "x-real-ip") – and make the Next.js port reachable for the proxy only, otherwise a client sets the header itself.
+    ipAddress: { ipAddressHeaders: trustedIpHeaders(process.env) },
   },
   // Log database errors without query and parameters – they would contain e.g. the session token. Two places log otherwise:
   // the Better Auth logger (filtered here) and the router below it, which prints unhandled errors directly via console.error.
@@ -125,6 +152,7 @@ export const auth = betterAuth({
   // immutableUsername: the login name is fixed after sign-up – a logged-in account cannot probe which names exist
   // by trying to rename itself.
   plugins: [username({ displayUsername: false, immutableUsername: true }), nextCookies()],
-  // Reveals without login whether a username exists; the UI does not use the endpoint.
-  disabledPaths: ["/is-username-available"],
+  // The UI uses neither: the first reveals without login whether a username exists, the second checks the password of a
+  // session without our limit (the server itself still calls auth.api.verifyPassword).
+  disabledPaths: ["/is-username-available", "/verify-password"],
 });

@@ -54,7 +54,27 @@ export function paymentSecretProblem(env: SecretEnv): string | null {
   return "PAYMENT_WEBHOOK_SECRET is shorter than 32 characters → set a longer one (openssl rand -hex 32) or leave it empty";
 }
 
+/** Mail is either off (no SMTP_URL) or complete; half a configuration would fail with the first mail only. */
+export function mailProblem(env: SecretEnv): string | null {
+  if (!env.SMTP_URL) return null;
+  if (!URL.canParse(env.SMTP_URL) || !/^smtps?:$/.test(new URL(env.SMTP_URL).protocol)) {
+    return "SMTP_URL is not an smtp(s) address → e.g. smtps://user:password@mail.example.org:465, special characters percent-encoded";
+  }
+  if (!env.MAIL_FROM?.includes("@")) return "MAIL_FROM is missing → the sender address of the e-mails, e.g. KreiswertS <noreply@example.org>";
+  return null;
+}
+
+/** Header that carries the client address, set by the reverse proxy; empty = trust none. */
+export function trustedIpHeaders(env: SecretEnv): string[] {
+  const name = env.TRUSTED_IP_HEADER?.trim().toLowerCase();
+  return name ? [name] : [];
+}
+
+export function ipHeaderProblem(env: SecretEnv): string | null {
+  return trustedIpHeaders(env).every((name) => /^[a-z0-9-]+$/.test(name)) ? null : "TRUSTED_IP_HEADER is not the name of one header → e.g. x-real-ip";
+}
+
 /** First problem that must stop the server from answering requests, or null. */
 export function startupProblem(env: SecretEnv): string | null {
-  return authSecretProblem(env) ?? authEnvProblem(env) ?? paymentSecretProblem(env);
+  return authSecretProblem(env) ?? authEnvProblem(env) ?? paymentSecretProblem(env) ?? mailProblem(env) ?? ipHeaderProblem(env);
 }

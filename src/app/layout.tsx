@@ -33,7 +33,7 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [locale, theme] = await Promise.all([getLocale(), getTheme()]);
   return (
-    <html lang={locale} data-theme={theme ?? undefined} className={`${inter.variable} ${syne.variable}`}>
+    <html lang={locale} data-theme={theme ?? undefined} data-scroll-behavior="smooth" className={`${inter.variable} ${syne.variable}`}>
       <body className="flex min-h-dvh flex-col">{children}</body>
     </html>
   );

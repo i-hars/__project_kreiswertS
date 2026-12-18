@@ -2,16 +2,22 @@
 import Link from "next/link";
 import { getCatalogue } from "@/server/dal/catalogue";
 import { listMyOffers, type MyOffer } from "@/server/dal/offers";
-import { EmptyState, stepsOf, Notice, PageHeader, Section, buttonPrimary, buttonQuiet } from "@/components/ui/elements";
-import { ClockIcon, LayersIcon, MailIcon, PackageIcon, PencilIcon, PlusIcon, SendIcon } from "@/components/ui/icons";
+import { EmptyState, stepsOf, Notice, PageHeader, buttonPrimary, buttonQuiet } from "@/components/ui/elements";
+import { MailIcon, PencilIcon, PlusIcon, SendIcon } from "@/components/ui/icons";
 import { ROUTES, editOfferPath, previewOfferPath } from "@/components/layout/links";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferActions, type OfferActionKind } from "@/components/offers/offer-actions";
 import { OfferCard } from "@/components/offers/offer-card";
+import { OfferCarousel } from "@/components/offers/offer-carousel";
+import { offerTabs, selectedOfferTab, myOffersPath } from "@/components/offers/my-offers-tabs";
+import { TabNav } from "@/components/ui/tab-nav";
 import { ListingTabs } from "@/components/requests/listing-tabs";
 import { platformPage } from "../gate";
 
-export default async function MyOffersPage() {
+type Props = { searchParams: Promise<{ tab?: string | string[] }> };
+
+export default async function MyOffersPage({ searchParams }: Props) {
+  const tab = selectedOfferTab((await searchParams).tab);
   const page = await platformPage("site", ROUTES.myOffers);
   const p = page.t.platform;
   const m = p.myOffers;
@@ -25,16 +31,23 @@ export default async function MyOffersPage() {
   const groups = {
     active: offers.filter((offer) => offer.status === "active"),
     drafts: offers.filter((offer) => offer.status === "draft"),
-    ended: offers.filter((offer) => offer.status === "closed" || offer.status === "expired"),
+    closed: offers.filter((offer) => offer.status === "closed" || offer.status === "expired"),
   };
+
+  const tabs = offerTabs.map((key) => ({
+    key,
+    href: myOffersPath(key === "drafts" ? "draft" : key),
+    label: `${m[key]} (${groups[key].length})`,
+  }));
 
   const card = (offer: MyOffer) => {
     const actions: OfferActionKind[] =
       offer.status === "draft" ? (mayEdit ? ["delete"] : []) : offer.status === "active" ? ["close"] : offer.status === "expired" ? [...(verified ? (["renew"] as const) : []), "close"] : [];
     const editable = mayEdit && offer.status !== "closed";
     return (
-      <li key={offer.id}>
+      <li key={offer.id} className="min-w-0 flex-none basis-[92%] snap-start only:max-md:basis-full md:basis-[calc(50%-0.5rem)] xl:basis-[calc((100%-2rem)/3)]">
         <OfferCard
+          layout="compact"
           offer={offer}
           t={p}
           locale={page.locale}
@@ -42,7 +55,7 @@ export default async function MyOffersPage() {
           showDistance={false}
           href={offer.status === "draft" ? previewOfferPath(offer.id) : undefined}
           footer={
-            <div className="grid gap-3 border-t border-line pt-3">
+            <div className="grid self-end gap-3 border-t border-line pt-3">
               <p className="text-[13px] text-muted">
                 {offer.status === "active" && offer.expiresAt && `${m.expires} ${format.date(offer.expiresAt)} · `}
                 {offer.status === "expired" && offer.expiresAt && `${m.expired} ${format.date(offer.expiresAt)} · `}
@@ -88,24 +101,23 @@ export default async function MyOffersPage() {
       {status === "pending" && <Notice tone="attention">{p.offerForm.pendingNote}</Notice>}
       {status === "declined" && <Notice tone="attention" title={p.gate.declinedTitle}>{p.gate.declinedText}</Notice>}
 
-      <Section title={`${m.active} (${groups.active.length})`} icon={<PackageIcon size={18} />} id="active">
-        {groups.active.length === 0 ? <EmptyState title={m.emptyActive} photo="regrind" steps={stepsOf(p.emptySteps.myOffers, [<PencilIcon key="e" size={20} />, <SendIcon key="s" size={20} />, <MailIcon key="m" size={20} />])} /> : <ul className="grid gap-4">{groups.active.map(card)}</ul>}
-      </Section>
-      <Section title={`${m.drafts} (${groups.drafts.length})`} icon={<LayersIcon size={18} />} id="drafts">
-        {groups.drafts.length === 0 ? <EmptyState title={m.emptyDrafts} /> : <ul className="grid gap-4">{groups.drafts.map(card)}</ul>}
-      </Section>
-      <Section title={`${m.closed} (${groups.ended.length})`} icon={<ClockIcon size={18} />} id="closed">
-        {groups.ended.length === 0 ? (
-          <EmptyState title={m.emptyClosed} />
-        ) : (
-          <>
-            <ul className="grid gap-4">{groups.ended.map(card)}</ul>
-            <p className="mt-3 text-[13px] leading-normal text-muted">
-              {m.closedNote} {m.renewText}
-            </p>
-          </>
-        )}
-      </Section>
+      <TabNav label={m.statusTabs} tabs={tabs} current={tab} segmented />
+      {groups[tab].length > 0 ? (
+        <>
+          <OfferCarousel key={tab} label={m[tab]} previous={m.previousOffer} next={m.nextOffer}>
+            {groups[tab].map(card)}
+          </OfferCarousel>
+          {tab === "closed" && <p className="text-[13px] leading-normal text-muted">{m.closedNote} {m.renewText}</p>}
+        </>
+      ) : tab === "active" ? (
+        <EmptyState
+          title={m.emptyActive}
+          photo="regrind"
+          steps={stepsOf(p.emptySteps.myOffers, [<PencilIcon key="e" size={20} />, <SendIcon key="s" size={20} />, <MailIcon key="m" size={20} />])}
+        />
+      ) : (
+        <EmptyState title={tab === "drafts" ? m.emptyDrafts : m.emptyClosed} />
+      )}
     </>
   );
 }

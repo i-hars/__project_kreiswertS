@@ -53,7 +53,7 @@ export default async function ReferenceDataPage() {
                 )}
                 {category.unitKeys.length > 0 && (
                   <p className="text-[15px] leading-relaxed">
-                    <span className="font-medium">{a.units}:</span> {category.unitKeys.join(", ")}
+                    <span className="font-medium">{a.units}:</span> {catalogue.units.filter((unit) => category.unitKeys.includes(unit.key)).map((unit) => nameOf(unit, locale)).join(", ")}
                   </p>
                 )}
               </li>

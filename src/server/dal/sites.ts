@@ -1,7 +1,7 @@
 // Data Access Layer: companies and sites – registration (L1-001), own profile (PG-14), directory and site
 // profile (L1-018). The street address of a site never leaves this file except for its owner.
 import "server-only";
-import { and, asc, eq, ilike, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, ilike, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import { AccessError, requireAccount, requireBrowse, requireSite, siteIdOf, type Viewer } from "../access";
 import { db } from "../db/client";
 import { auth_users } from "../db/auth-schema";
@@ -155,9 +155,10 @@ export async function updateMySite(viewer: Viewer, input: SiteProfile): Promise<
       publicListed: input.publicListed,
       updatedAt: new Date(),
     })
-    .where(eq(sites.id, site.id))
+    // checked again here: the site may have been declined or closed since the viewer was read
+    .where(and(eq(sites.id, site.id), ne(sites.verificationStatus, "declined")))
     .returning({ id: sites.id });
-  if (!row) throw new AccessError("NOT_FOUND");
+  if (!row) throw new AccessError("NOT_VERIFIED");
   return row;
 }
 

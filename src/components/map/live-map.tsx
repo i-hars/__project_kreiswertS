@@ -28,7 +28,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
 import type { PlatformMessages } from "@/i18n/platform";
-import { arc, boundsOf, circleRing, sliceAlong, spreadOffsets, stackShifts, type GeoPoint, type Position, type ScreenBox } from "./geo";
+import { arc, boundsOf, circleRing, onMapSurface, sliceAlong, spreadOffsets, stackShifts, type GeoPoint, type Position, type ScreenBox } from "./geo";
 import { markerClass, type MarkerKind } from "./marker-style";
 import { flowAt, materialColour, PATHWAY_WASH, REVEAL, revealProgress, revealTotal, revealWindow, ripple, tipLight, type FlowFeature } from "./pathway-style";
 import { popupContent, type PopupLink, type PopupSpec, type PopupStat } from "./popup-content";
@@ -155,6 +155,12 @@ function markerButton(visualClass: string, text: string, label: string): { eleme
   return { element, visual };
 }
 
+/** Maps lower than this (lists of offers and requests) get compact popups, and level bar, buttons and scale
+ * step back while one is open (globals.css): before, a popup was taller than the map and its lower half was cut off (found 2026-12-16). */
+const LOW_FRAME_PX = 420;
+/** Tip of the popup and the offset to its marker. */
+const POPUP_TIP = 30;
+
 /** Air between an opened popup and the map frame; more at the bottom, where the map credits sit (two lines at 360 px). */
 const POPUP_AIR = 12;
 const POPUP_AIR_BOTTOM = 52;
@@ -168,11 +174,15 @@ function keepInFrame(map: MapLibreMap, popup: Popup, reduceMotion: boolean): Pop
   const fit = () => {
     if (!popup.isOpen()) return;
     const frame = map.getContainer().getBoundingClientRect();
+    // the credits take three lines on a phone; what still does not fit above them scrolls inside the popup
+    const credits = map.getContainer().querySelector(".maplibregl-ctrl-attrib")?.getBoundingClientRect();
+    const airBottom = Math.max(POPUP_AIR_BOTTOM, credits ? frame.bottom - credits.top + POPUP_AIR : 0);
+    popup.getElement().style.setProperty("--kw-popup-max", `${Math.round(frame.height - POPUP_AIR - airBottom - POPUP_TIP)}px`);
     const box = popup.getElement().getBoundingClientRect();
     const shift = (start: number, end: number, frameStart: number, frameEnd: number, endAir: number) =>
       start < frameStart + POPUP_AIR ? start - frameStart - POPUP_AIR : end > frameEnd - endAir ? Math.min(end - frameEnd + endAir, start - frameStart - POPUP_AIR) : 0;
     const dx = shift(box.left, box.right, frame.left, frame.right, POPUP_AIR);
-    const dy = shift(box.top, box.bottom, frame.top, frame.bottom, POPUP_AIR_BOTTOM);
+    const dy = shift(box.top, box.bottom, frame.top, frame.bottom, airBottom);
     if (dx !== 0 || dy !== 0) map.panBy([dx, dy], { duration: reduceMotion ? 0 : 300 });
   };
   popup.on("open", () => requestAnimationFrame(() => (map.isMoving() ? map.once("moveend", fit) : fit())));
@@ -302,6 +312,8 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   const entered = useRef(false);
   /** performance.now() at which the entrance ends; the comets start only then. */
   const revealEnd = useRef(0);
+  /** Fits the current set of places without animation; kept fresh every render for the fullscreen switch. */
+  const refit = useRef(() => {});
 
   // The view to fit: parks with their areas and all markers. Fitted again only when this set changes.
   const viewKey = JSON.stringify(boundsOf([...parks, ...markers]));
@@ -323,7 +335,9 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
             // the level bar steps up to the whole country (≈ zoom 5 in a narrow frame)
             minZoom: region ? 4 : 6,
             maxZoom: 18,
-            cooperativeGestures: true,
+            // Mouse wheel and trackpad zoom the map directly. On a touch screen one finger keeps scrolling the page and two
+            // move the map: it fills most of a phone's width, and the page would otherwise be stuck on it.
+            cooperativeGestures: window.matchMedia("(pointer: coarse)").matches,
             dragRotate: false,
             pitchWithRotate: false,
             touchPitch: false,
@@ -348,15 +362,33 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
           setState("failed"); // no WebGL
           return;
         }
-        // Cooperative gestures stay on for touch (one finger scrolls the page, two fingers pan and zoom), but the
-        // mouse wheel zooms the map without Ctrl/Cmd while the pointer is over it; outside the page scrolls as usual.
-        const gestures = map.cooperativeGestures;
-        const bypassed = gestures.isBypassed.bind(gestures);
-        gestures.isBypassed = (event) => event.type === "wheel" || bypassed(event);
         map.touchZoomRotate.disableRotation();
         map.keyboard.disableRotation();
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-right");
-        map.addControl(new lib.FullscreenControl(), "top-right");
+        // Fullscreen takes the whole map block (layer toggles, level bar, legend), not only the canvas, and fits the
+        // view again to the new size (found 2026-11-30: in fullscreen the bars were missing and the view stayed small).
+        // It fills the window ("pseudo") instead of using the browser's Fullscreen API: with that API the map flickered
+        // and parts vanished on Chrome + NVIDIA under X11 (user 2026-11-30), although every frame Chrome rendered was
+        // complete (measured: no context loss, no resize loop, no blank frame) – a fault on the way to the screen.
+        const fullscreen = new lib.FullscreenControl({ container: container.current.closest<HTMLElement>("[data-map-stage]") ?? undefined, pseudo: true });
+        const resized = () => requestAnimationFrame(() => {
+          if (cancelled || !map) return;
+          map.resize();
+          refit.current();
+        });
+        // Esc leaves the window-filling view, as it would leave real fullscreen.
+        const onKey = (event: KeyboardEvent) => {
+          if (event.key === "Escape") map?.getContainer().closest(".maplibregl-pseudo-fullscreen")?.querySelector<HTMLButtonElement>(".maplibregl-ctrl-shrink")?.click();
+        };
+        fullscreen.on("fullscreenstart", () => {
+          document.addEventListener("keydown", onKey);
+          resized();
+        });
+        fullscreen.on("fullscreenend", () => {
+          document.removeEventListener("keydown", onKey);
+          resized();
+        });
+        map.addControl(fullscreen, "top-right");
         map.addControl(new lib.ScaleControl({ unit: "metric" }), "bottom-left");
         // A single tile or font that fails before the first load leaves the map usable; only a map that has not
         // loaded after 15 s (style or tile server unreachable) shows the notice.
@@ -425,16 +457,19 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     // The popup sits in the map container: on a narrow map it keeps 20 px air on each side, so MapLibre can still
     // place it fully inside the frame (found 2026-11-28 at 360 px, where 340 px reached over both edges).
     const POPUP_WIDTH = "min(340px, calc(100% - 40px))";
-    const popupOf = (spec: PopupSpec) => keepInFrame(map, new lib.Popup({ offset: 20, maxWidth: POPUP_WIDTH, focusAfterOpen: true }).setDOMContent(popupContent(spec, navigate)), reduceMotion);
+    const low = map.getContainer().clientHeight < LOW_FRAME_PX;
+    map.getContainer().toggleAttribute("data-low", low);
+    const popupOf = (spec: PopupSpec) => keepInFrame(map, new lib.Popup({ offset: 20, maxWidth: POPUP_WIDTH, focusAfterOpen: true }).setDOMContent(popupContent({ ...spec, compact: low }, navigate)), reduceMotion);
 
     // Park areas: a click on the area opens the park popup (names and links) – the list repeats them.
     const parkPopup = keepInFrame(map, new lib.Popup({ offset: 4, maxWidth: POPUP_WIDTH }), reduceMotion);
-    const onParkClick = (event: { lngLat: { lng: number; lat: number }; features?: { properties: Record<string, unknown> }[] }) => {
+    const onParkClick = (event: { originalEvent: Event; lngLat: { lng: number; lat: number }; features?: { properties: Record<string, unknown> }[] }) => {
+      if (!onMapSurface(event.originalEvent.target, map.getCanvas())) return; // a marker on the park opens its own popup
       const park = parks.find((entry) => entry.id === Number(event.features?.[0]?.properties.id));
       if (!park) return;
       parkPopup
         .setLngLat(event.lngLat)
-        .setDOMContent(popupContent({ mark: { kind: "park" }, image: PARK_PHOTO, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
+        .setDOMContent(popupContent({ mark: { kind: "park" }, compact: low, image: PARK_PHOTO, title: park.name, place: park.city, lines: park.lines, stats: park.stats, list: park.list, links: park.links }, navigate))
         .addTo(map);
     };
     map.on("click", "kw-parks-fill", onParkClick);
@@ -620,10 +655,13 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     map.on("zoom", spread);
 
     return () => {
+      // Leaving the page runs effect 1's cleanup first: the map is removed then, and painting on it throws
+      // (found 2026-12-06: the logo clicked during the entrance crashed the page). Only a live map is drawn on.
+      const live = mapRef.current === map;
       if (reveal) {
         cancelAnimationFrame(reveal);
         revealEnd.current = 0;
-        finishReveal();
+        if (live) finishReveal();
       }
       map.off("zoom", spread);
       map.off("click", "kw-parks-fill", onParkClick);
@@ -631,7 +669,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
       map.off("mouseleave", "kw-parks-fill", noPointer);
       map.off("mousemove", "kw-parks-fill", onParkMove);
       map.off("mouseleave", "kw-parks-fill", onParkLeave);
-      setHover(null);
+      if (live) setHover(null);
       parkPopup.remove();
     };
   }, [state, parks, markers, pathways, radius, router, t, interactive, region]);
@@ -673,6 +711,10 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
     };
   }, [flowing, pathways]);
 
+  refit.current = () => {
+    const bounds = JSON.parse(viewKey) as [Position, Position] | null;
+    if (mapRef.current && bounds) mapRef.current.fitBounds(bounds, { padding: viewPadding(region !== null), maxZoom: 14, duration: 0 });
+  };
   const fitAll = () => {
     const map = mapRef.current;
     const bounds = JSON.parse(viewKey) as [Position, Position] | null;
@@ -743,7 +785,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   const frame = (
     // data-audit-ignore: markers, popups and controls are placed by MapLibre at geographic positions, not by the
     // page layout; markers that would cover each other are spread by spreadOffsets (geo.test.ts).
-    <div data-audit-ignore className={`relative isolate overflow-hidden rounded-2xl bg-map ${className}`}>
+    <div data-audit-ignore data-map-stage={interactive ? undefined : ""} className={`relative isolate overflow-hidden rounded-2xl bg-map ${className}`}>
       <div ref={container} role="region" aria-label={label} className="size-full" />
       {state !== "ready" && (
         <p role={state === "failed" ? "alert" : "status"} className="pointer-events-none absolute inset-0 grid place-items-center p-6 text-center text-[15px] text-map-ink">
@@ -755,7 +797,7 @@ export function LiveMap({ parks, markers = [], pathways = [], radius = null, lab
   );
   if (!interactive) return frame;
   return (
-    <div className="grid gap-3">
+    <div data-map-stage className="grid gap-3">
       {/* In the flow above the map (never on top of it), so it covers no marker at any width. */}
       <div role="toolbar" aria-label={t.ui.layers} className="flex flex-wrap items-center gap-2">
         {available.map((key) => (

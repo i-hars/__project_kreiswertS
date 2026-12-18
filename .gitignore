@@ -6,6 +6,7 @@ next-env.d.ts
 .env
 .env.*
 !.env.example
+!.env.production.example
 coverage/
 .DS_Store
 .vscode/
@@ -17,3 +18,13 @@ demo/out/
 demo/sql/
 demo/shots/
 demo/demo-db.tar.gz
+# local chat log of prompts (scripts/chat-log.py): may hold private links
+CONTENT/chat-log.md
+# local only, the repository is public: pictures from the team chat, proposal with personal e-mail addresses
+CONTENT/*.jpeg
+CONTENT/*.jpg
+CONTENT/KreiswertS_Proposal.pdf
+e2e-logs/
+# database backups and the handover package
+*.dump
+kreiswerts-handover.zip

@@ -23,6 +23,7 @@ const offer: PublishedOffer = {
   deliveryTerms: ["exw"],
   quantity: 2,
   unit: t,
+  texts: ["LDPE-Stretchfolie aus dem Wareneingang", "Transparente Folie von Paletten.", null, "Folienbeutel, gepresst", null],
 };
 
 describe("matchesSavedSearch (function no. 19)", () => {
@@ -52,6 +53,13 @@ describe("matchesSavedSearch (function no. 19)", () => {
     expect(matchesSavedSearch({ ...filters, delivery: "collection" }, searcher, offer)).toBe(true);
     expect(matchesSavedSearch({ ...filters, delivery: "delivered" }, searcher, offer)).toBe(false);
     expect(matchesSavedSearch({ ...filters, delivery: "delivered" }, searcher, { ...offer, deliveryTerms: ["exw", "dap"] })).toBe(true);
+  });
+
+  it("search term: every word in title, description or an \"other\" name, case ignored (as in the list)", () => {
+    expect(matchesSavedSearch({ ...filters, q: "stretchFOLIE" }, searcher, offer)).toBe(true);
+    expect(matchesSavedSearch({ ...filters, q: "Paletten Folienbeutel" }, searcher, offer)).toBe(true);
+    expect(matchesSavedSearch({ ...filters, q: "Folie Granulat" }, searcher, offer)).toBe(false);
+    expect(matchesSavedSearch({ ...filters, q: "gepresst" }, searcher, { ...offer, texts: ["LDPE", null, null, null, null] })).toBe(false);
   });
 
   it("minimum quantity compares masses only, at the boundary inclusive", () => {

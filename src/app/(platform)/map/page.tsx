@@ -9,13 +9,15 @@ import type { CollectionGroup } from "@/server/domain/aggregation";
 import { nameOf } from "@/server/domain/catalogue";
 import type { Capability, Origin, RecurrencePeriod } from "@/server/domain/listing";
 import { idParam } from "@/server/validation/common";
+import { withStartArea } from "@/server/domain/search-area";
 import { offerSearchQuery } from "@/server/validation/offers";
 import { Badge, EmptyState, Notice, PageHeader, Section, buttonSecondary, linkClass } from "@/components/ui/elements";
 import { BuildingIcon, LayersIcon, MapIcon, PackageIcon } from "@/components/ui/icons";
 import { ROUTES, offerPath, requestPath, sitePath } from "@/components/layout/links";
 import { HOME_REGION } from "@/components/map/region";
-import { LiveMap, type LiveMapMarker } from "@/components/map/live-map";
+import { LiveMap } from "@/components/map/live-map";
 import { markerClass, type MarkerKind } from "@/components/map/marker-style";
+import { markerKindOf, siteMarkers } from "@/components/map/site-markers";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
 import { SearchFilters, searchParamsOf } from "@/components/offers/search-filters";
@@ -33,12 +35,12 @@ export default async function MapPage({ searchParams }: Props) {
 
   const raw = await searchParams;
   const parsed = offerSearchQuery.safeParse(raw);
-  const query = parsed.success ? parsed.data : offerSearchQuery.parse({});
+  const own = page.viewer.role === "member" ? page.viewer.site : null;
+  const query = withStartArea(parsed.success ? parsed.data : offerSearchQuery.parse({}), raw, own);
   const selectedId = idParam.safeParse(raw.site).data ?? null;
   const groupKey = typeof raw.group === "string" && GROUP_KEY.test(raw.group) ? raw.group : null;
   const [data, catalogue, parks] = await Promise.all([memberMap(page.viewer, query), getCatalogue(), listParks()]);
   const format = makeFormatters(page.locale, p, catalogue.units);
-  const own = page.viewer.role === "member" ? page.viewer.site : null;
   const params = (overrides: { site?: number; group?: string } = {}) => searchParamsOf(query, { group: groupKey ?? undefined, ...overrides });
 
   const groups = data.aggregation.groups.filter((group) => group.offerIds.length > 1);
@@ -52,31 +54,13 @@ export default async function MapPage({ searchParams }: Props) {
   // Sites with matching offers or requests first, then the own site, then the rest – numbered in that order.
   const active = (site: (typeof data.sites)[number]) => site.offerIds.length > 0 || site.requestIds.length > 0;
   const sites = [...data.sites].sort((a, b) => Number(active(b)) - Number(active(a)) || Number(b.isOwn) - Number(a.isOwn) || a.name.localeCompare(b.name));
-  const kindOf = (site: (typeof sites)[number]): MarkerKind =>
-    site.isOwn ? "own" : site.offerIds.length > 0 && site.requestIds.length > 0 ? "both" : site.offerIds.length > 0 ? "offers" : site.requestIds.length > 0 ? "requests" : "plain";
   const parkName = (id: number | null) => data.parks.find((park) => park.id === id)?.name ?? null;
   const counts = (site: (typeof sites)[number]) => `${m.matching}:\u00a0${site.offerIds.length} · ${m.requests}:\u00a0${site.requestIds.length}`;
 
-  const markers: LiveMapMarker[] = sites.map((site, index) => ({
-    id: site.id,
-    label: String(index + 1),
-    latitude: site.latitude,
-    longitude: site.longitude,
-    kind: kindOf(site),
-    title: site.companyName,
-    subtitle: site.name,
-    place: parkName(site.parkId) ?? p.common.notStated,
-    stats: [
-      { label: m.matching, value: String(site.offerIds.length) },
-      { label: m.requests, value: String(site.requestIds.length) },
-    ],
-    lines: [],
-    links: [
-      { href: `${ROUTES.map}?${params({ site: site.id })}#site-${site.id}`, label: m.showInList },
-      { href: sitePath(site.id), label: m.viewSite },
-    ],
-    selected: site.id === selectedId,
-    highlighted: highlighted?.siteIds.includes(site.id) ?? false,
+  const markers = siteMarkers(sites, data.parks, p, (site) => `${ROUTES.map}?${params({ site })}#site-${site}`).map((marker) => ({
+    ...marker,
+    selected: marker.id === selectedId,
+    highlighted: highlighted?.siteIds.includes(marker.id) ?? false,
   }));
   const mapParks = data.parks.map((park) => ({
     ...park,
@@ -232,7 +216,7 @@ export default async function MapPage({ searchParams }: Props) {
                 return (
                   <li key={site.id} id={`site-${site.id}`} className={`grid scroll-mt-6 gap-3 rounded-xl border p-4 ${selected ? "border-ink bg-canvas" : "border-line"}`}>
                     <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-                      <span className={`${markerClass(kindOf(site), highlighted?.siteIds.includes(site.id))} pointer-events-none size-7! shadow-none`} aria-hidden="true">
+                      <span className={`${markerClass(markerKindOf(site), highlighted?.siteIds.includes(site.id))} pointer-events-none size-7! shadow-none`} aria-hidden="true">
                         {index + 1}
                       </span>
                       <div className="min-w-[12rem] flex-1">

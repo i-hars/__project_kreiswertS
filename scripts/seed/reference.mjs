@@ -14,6 +14,9 @@ const number = (key, nameEn, nameDe, unit, extra = {}) => ({ key, nameEn, nameDe
 const range = (key, nameEn, nameDe, unit, extra = {}) => ({ key, nameEn, nameDe, dataType: "range", unit, minValue: 0, ...extra });
 
 /**
+ * Every enabled category has a type and a form with the key "other": choosing one asks for its name (OTHER_KEY in
+ * src/server/domain/catalogue.ts, user 2026-12-06 "Sonst:B").
+ *
  * Enabled: plastics (Level 1) and – since 2026-11-28, for the prototype – metals, wood, paper and cardboard. The other
  * categories are listed but disabled: a category is data only (rows here + `npm run db:seed`), no code change.
  */
@@ -101,6 +104,7 @@ export const CATEGORIES = [
       ["aluminium", "Aluminium", "Aluminium"],
       ["copper", "Copper", "Kupfer"],
       ["brass", "Brass", "Messing"],
+      ["other", "Other metals", "Andere Metalle"],
       ["mixed", "Mixed metals", "Gemischte Metalle"],
       ["unknown", "Unknown", "Unbekannt"],
     ],
@@ -134,6 +138,7 @@ export const CATEGORIES = [
       ["particleboard", "Particleboard", "Spanplatte"],
       ["mdf", "MDF / fibreboard", "MDF / Faserplatte"],
       ["plywood", "Plywood", "Sperrholz"],
+      ["other", "Other wood", "Anderes Holz"],
       ["mixed", "Mixed wood", "Gemischtes Holz"],
     ],
     forms: [
@@ -180,6 +185,7 @@ export const CATEGORIES = [
       ["office", "Office paper", "Büropapier"],
       ["print", "Newspapers and print", "Zeitungen und Druckerzeugnisse"],
       ["coated", "Coated / composite paper", "Beschichtetes Papier / Verbund"],
+      ["other", "Other paper or board", "Anderes Papier / Karton"],
       ["mixed", "Mixed paper and board", "Gemischtes Altpapier"],
     ],
     forms: [

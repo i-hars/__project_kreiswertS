@@ -1,12 +1,14 @@
 // Offer detail (L1-016, wireframe "offer detail"): head, material specifications, quantity and logistics, delivery
 // arrangements with the logistics responsibility, evidence; next to them the key facts, the enquiry and the offerer. The preview before publishing renders
 // this same component, so both follow the same visibility rules.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { applicableAttributes, formatAttributeValue, isUnknown } from "@/server/domain/attributes";
-import { nameOf, type Catalogue } from "@/server/domain/catalogue";
+import { nameOf, withOtherName, type Catalogue } from "@/server/domain/catalogue";
 import { RESPONSIBILITIES, TERM_RULES, isFormalTerm, type Party, type TermRules } from "@/server/domain/delivery";
 import type {
   Capability,
@@ -24,7 +26,8 @@ import type { OfferDetail } from "@/server/dal/offer-view";
 import { Badge, Facts, KeyFacts, Notice, Section, grid12, linkClass, stack } from "@/components/ui/elements";
 import { BuildingIcon, CalendarIcon, FileTextIcon, FlaskIcon, InfoIcon, MapPinIcon, PackageIcon, RulerIcon, ShieldCheckIcon, TruckIcon } from "@/components/ui/icons";
 import { sitePath } from "@/components/layout/links";
-import { MaterialPhoto } from "@/components/ui/material-photo";
+import { MaterialPhoto, materialPhotoSrc } from "@/components/ui/material-photo";
+import { PhotoViewer } from "@/components/ui/photo-viewer";
 import type { Formatters } from "./format";
 
 type Props = {
@@ -51,8 +54,11 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
     .filter((definition) => !isUnknown(offer.attributes[definition.key]) || definition.critical)
     .map((definition) => {
       const value = offer.attributes[definition.key];
+      const label = nameOf(definition, locale);
+      const term = attributeTerm(offer.category?.key, definition.key);
       return {
-        label: nameOf(definition, locale),
+        key: definition.key,
+        label: <>{label}{term && <TermHelp term={term} label={label} locale={locale} />}</>,
         value: isUnknown(value) ? <span className="font-medium">{t.common.unknown}</span> : formatAttributeValue(definition, value, locale),
         note: isUnknown(value) ? d.criticalUnknown : undefined,
       };
@@ -105,8 +111,21 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
                 {offer.description && <p className="mt-4 text-[15px] leading-relaxed text-pretty whitespace-pre-line">{offer.description}</p>}
               </div>
               <figure className="grid content-start gap-2">
-                <MaterialPhoto form={offer.form?.key} category={offer.category?.key} sizes="(min-width: 1024px) 320px, 100vw" className="aspect-[4/3] h-auto w-full" />
-                <figcaption className="text-[13px] leading-normal text-muted">{d.illustration}</figcaption>
+                <PhotoViewer
+                  photos={(() => {
+                    const src = materialPhotoSrc(offer.form?.key, offer.category?.key, offer.photo);
+                    return src ? [{ src, caption: offer.photo ? d.ownPhoto : d.illustration }] : [];
+                  })()}
+                  title={offer.title}
+                  label={`${t.common.enlargePhoto}: ${offer.title}`}
+                  closeLabel={t.common.closeView}
+                  zoomInLabel={t.common.zoomIn}
+                  zoomOutLabel={t.common.zoomOut}
+                  resetLabel={t.common.resetZoom}
+                >
+                  <MaterialPhoto form={offer.form?.key} category={offer.category?.key} photo={offer.photo} sizes="(min-width: 1024px) 320px, 100vw" className="aspect-[4/3] h-auto w-full" />
+                </PhotoViewer>
+                <figcaption className="text-[13px] leading-normal text-muted">{offer.photo ? d.ownPhoto : d.illustration}</figcaption>
               </figure>
             </div>
 
@@ -117,9 +136,9 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
           <Section title={d.specs} icon={<RulerIcon size={18} />} id="specs">
             <Facts
               rows={[
-                { label: d.category, value: offer.category ? nameOf(offer.category, locale) : t.common.notStated },
-                { label: d.type, value: offer.type ? nameOf(offer.type, locale) : t.common.notStated },
-                { label: d.form, value: offer.form ? nameOf(offer.form, locale) : t.common.notStated },
+                { key: "category", label: <>{d.category}<TermHelp term="categoryOverview" label={d.category} locale={locale} /></>, value: offer.category ? nameOf(offer.category, locale) : t.common.notStated },
+                { label: d.type, value: offer.type ? withOtherName(nameOf(offer.type, locale), offer.type.key, offer.typeOther, t.common.other) : t.common.notStated },
+                { label: d.form, value: offer.form ? withOtherName(nameOf(offer.form, locale), offer.form.key, offer.formOther, t.common.other) : t.common.notStated },
                 { label: d.origin, value: offer.origin ? (t.labels.origin[offer.origin as Origin] ?? offer.origin) : t.common.notStated },
                 { label: d.legalStatus, value: offer.legalStatus ? (t.labels.legalStatus[offer.legalStatus as LegalStatus] ?? offer.legalStatus) : t.common.notStated },
                 { label: d.wasteCode, value: offer.wasteCode },
@@ -157,7 +176,12 @@ export function OfferDetailView({ offer, catalogue, t, locale, format, contact, 
             <Facts
               rows={[
                 { label: d.packaging, value: offer.packaging ? (t.labels.packaging[offer.packaging as Packaging] ?? offer.packaging) : t.common.notStated },
-                { label: d.loadingEquipment, value: offer.loadingEquipment ? (t.labels.loadingEquipment[offer.loadingEquipment as LoadingEquipment] ?? offer.loadingEquipment) : t.common.notStated },
+                {
+                  label: d.loadingEquipment,
+                  value: offer.loadingEquipment
+                    ? withOtherName(t.labels.loadingEquipment[offer.loadingEquipment as LoadingEquipment] ?? offer.loadingEquipment, offer.loadingEquipment, offer.loadingEquipmentOther, t.common.other)
+                    : t.common.notStated,
+                },
                 { label: d.deliveryQuotation, value: offer.deliveryPricing ? (t.labels.deliveryPricing[offer.deliveryPricing as DeliveryPricing] ?? offer.deliveryPricing) : null },
                 { label: d.maxDistance, value: offer.maxDeliveryDistanceKm != null ? `${format.number.format(offer.maxDeliveryDistanceKm)} km` : null },
               ]}

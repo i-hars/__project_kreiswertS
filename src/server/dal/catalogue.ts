@@ -6,7 +6,6 @@ import { AccessError, requireAdmin, type Viewer } from "../access";
 import { db } from "../db/client";
 import {
   attributeDefinitions,
-  categoryUnits,
   industrialParks,
   materialCategories,
   materialForms,
@@ -18,22 +17,21 @@ import type { AttributeType } from "../domain/listing";
 import type { UnitDimension } from "../domain/units";
 
 export async function getCatalogue(): Promise<Catalogue> {
-  const [categories, types, forms, unitRows, permitted, attributes] = await Promise.all([
+  const [categories, types, forms, unitRows, attributes] = await Promise.all([
     db.select().from(materialCategories).orderBy(asc(materialCategories.sortOrder), asc(materialCategories.id)),
     db.select().from(materialTypes).orderBy(asc(materialTypes.sortOrder), asc(materialTypes.id)),
     db.select().from(materialForms).orderBy(asc(materialForms.sortOrder), asc(materialForms.id)),
     db.select().from(units).orderBy(asc(units.sortOrder)),
-    db.select().from(categoryUnits),
     db.select().from(attributeDefinitions).orderBy(asc(attributeDefinitions.sortOrder), asc(attributeDefinitions.id)),
   ]);
   return {
-    categories: categories.map(({ id, key, nameEn, nameDe, enabled }) => ({
+    categories: categories.map(({ id, key, nameEn, nameDe, enabled, unitKeys }) => ({
       id,
       key,
       nameEn,
       nameDe,
       enabled,
-      unitKeys: permitted.filter((row) => row.categoryId === id).map((row) => row.unitKey),
+      unitKeys,
     })),
     types: types.map(({ id, categoryId, key, nameEn, nameDe }) => ({ id, categoryId, key, nameEn, nameDe })),
     forms: forms.map(({ id, categoryId, key, nameEn, nameDe }) => ({ id, categoryId, key, nameEn, nameDe })),

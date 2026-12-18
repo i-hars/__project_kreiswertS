@@ -13,6 +13,8 @@ const record: OfferRecord = {
   category: material(1, "plastics"),
   type: material(10, "hdpe"),
   form: material(101, "regrind"),
+  typeOther: null,
+  formOther: null,
   origin: "pre_consumer",
   legalStatus: "by_product",
   wasteCode: null,
@@ -36,6 +38,7 @@ const record: OfferRecord = {
   maxDeliveryDistanceKm: 100,
   packaging: "big_bags",
   loadingEquipment: "forklift",
+  loadingEquipmentOther: null,
   evidenceStatus: "self_declared",
   datasheetAvailable: true,
   datasheetAccess: "on_enquiry",
@@ -45,6 +48,7 @@ const record: OfferRecord = {
   publishedAt: new Date("2026-11-26T10:00:00Z"),
   closedAt: null,
   updatedAt: new Date("2026-11-26T10:00:00Z"),
+  photoVersion: null,
   site: {
     id: 2,
     name: "Standort B",
@@ -94,6 +98,12 @@ describe("offerCard (L1-015)", () => {
     expect(card.distanceKm).toBeLessThan(5);
   });
 
+  it("carries the names of chosen \"other\" entries (Sonst:B)", () => {
+    const other = { ...record, type: material(12, "other"), typeOther: "PEEK", form: material(103, "other"), formOther: "Anguss", loadingEquipment: "other", loadingEquipmentOther: "Hubwagen" };
+    expect(offerCard(other, siteC, now)).toMatchObject({ typeOther: "PEEK", formOther: "Anguss" });
+    expect(offerDetail(other, siteC, false, now)).toMatchObject({ typeOther: "PEEK", formOther: "Anguss", loadingEquipment: "other", loadingEquipmentOther: "Hubwagen" });
+  });
+
   it("NT-L1-015: never invents a distance – unknown stays null", () => {
     expect(offerCard(record, null, now).distanceKm).toBeNull();
     const unmapped = offerCard({ ...record, site: { ...record.site, latitude: null, longitude: null } }, siteC, now);
@@ -112,6 +122,11 @@ describe("offerCard (L1-015)", () => {
     expect(offerCard({ ...record, collectionUntil: "2026-11-30" }, siteC, now).urgent).toBe(true);
     expect(offerCard({ ...record, collectionUntil: "2027-01-15" }, siteC, now).urgent).toBe(false);
     expect(offerCard({ ...record, collectionUntil: null }, siteC, now).urgent).toBe(false);
+  });
+
+  it("shows the cover photo under a versioned URL, or none (example picture)", () => {
+    expect(offerCard(record, null, now).photo).toBeNull();
+    expect(offerCard({ ...record, photoVersion: 1764150000000 }, null, now).photo).toBe("/api/offers/42/photo?v=1764150000000");
   });
 
   it("shows an active offer past its expiry date as expired", () => {

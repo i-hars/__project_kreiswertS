@@ -2,7 +2,7 @@
 // functions. Every function starts with the access rule (src/server/access.ts); the owner always comes from the
 // session. Same lifecycle and stale-edit protection as offers (src/server/dal/offers.ts).
 import "server-only";
-import { and, desc, eq, exists, gt, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 import {
   AccessError,
   RuleError,
@@ -16,25 +16,21 @@ import {
 } from "../access";
 import { db } from "../db/client";
 import {
-  attributeDefinitions,
   companies,
   industrialParks,
   materialCategories,
   materialForms,
   materialTypes,
+  history,
   offers,
-  requestCriteria,
-  requestForms,
   requestResponses,
-  requestRevisions,
-  requestTypes,
   requests,
   sites,
 } from "../db/schema";
 import { calendarDay } from "../domain/dates";
 import { coordinatesOf } from "../domain/geo";
-import { listingRef, requestRef, type ClosureReason, type CriterionKind, type DeliveryTerm, type Origin } from "../domain/listing";
-import { requestProblems, type Criteria } from "../domain/request-rules";
+import { listingRef, requestRef, type ClosureReason, type DeliveryTerm, type Origin } from "../domain/listing";
+import { requestProblems } from "../domain/request-rules";
 import { effectiveOfferStatus, expiryDate, type OfferDisplayStatus, type OfferStatus, type VerificationStatus } from "../domain/status";
 import type { RequestInput, RequestSearchQuery, RequestUpdate, ResponseInput } from "../validation/requests";
 import { getCatalogue } from "./catalogue";
@@ -90,52 +86,28 @@ async function loadRecords(executor: Executor, where: SQL | undefined, limit: nu
     .limit(limit);
   if (rows.length === 0) return [];
 
-  const ids = rows.map((row) => row.request.id);
-  const [types, forms, criteria] = await Promise.all([
-    executor
-      .select({ requestId: requestTypes.requestId, id: materialTypes.id, key: materialTypes.key, nameEn: materialTypes.nameEn, nameDe: materialTypes.nameDe, sortOrder: materialTypes.sortOrder })
-      .from(requestTypes)
-      .innerJoin(materialTypes, eq(requestTypes.typeId, materialTypes.id))
-      .where(inArray(requestTypes.requestId, ids)),
-    executor
-      .select({ requestId: requestForms.requestId, id: materialForms.id, key: materialForms.key, nameEn: materialForms.nameEn, nameDe: materialForms.nameDe, sortOrder: materialForms.sortOrder })
-      .from(requestForms)
-      .innerJoin(materialForms, eq(requestForms.formId, materialForms.id))
-      .where(inArray(requestForms.requestId, ids)),
-    executor
-      .select({
-        requestId: requestCriteria.requestId,
-        key: attributeDefinitions.key,
-        kind: requestCriteria.kind,
-        valueMin: requestCriteria.valueMin,
-        valueMax: requestCriteria.valueMax,
-        valueText: requestCriteria.valueText,
-      })
-      .from(requestCriteria)
-      .innerJoin(attributeDefinitions, eq(requestCriteria.attributeId, attributeDefinitions.id))
-      .where(inArray(requestCriteria.requestId, ids)),
+  // accepted types and forms are catalogue ids on the row → their names in one query each
+  const typeIds = [...new Set(rows.flatMap((row) => row.request.typeIds))];
+  const formIds = [...new Set(rows.flatMap((row) => row.request.formIds))];
+  const columns = (table: typeof materialTypes | typeof materialForms) => ({ id: table.id, key: table.key, nameEn: table.nameEn, nameDe: table.nameDe, sortOrder: table.sortOrder });
+  const [types, forms] = await Promise.all([
+    typeIds.length > 0 ? executor.select(columns(materialTypes)).from(materialTypes).where(inArray(materialTypes.id, typeIds)) : [],
+    formIds.length > 0 ? executor.select(columns(materialForms)).from(materialForms).where(inArray(materialForms.id, formIds)) : [],
   ]);
   const byOrder = (a: { sortOrder: number; id: number }, b: { sortOrder: number; id: number }) => a.sortOrder - b.sortOrder || a.id - b.id;
   const material = ({ id, key, nameEn, nameDe }: { id: number; key: string; nameEn: string; nameDe: string }) => ({ id, key, nameEn, nameDe });
 
-  return rows.map(({ request, category, site, companyName, parkName }) => {
-    const own: Criteria = {};
-    for (const row of criteria) {
-      if (row.requestId !== request.id) continue;
-      own[row.key] = { kind: row.kind as CriterionKind, valueMin: row.valueMin, valueMax: row.valueMax, valueText: row.valueText };
-    }
-    return {
-      ...request,
-      status: request.status as OfferStatus,
-      origins: request.origins as Origin[],
-      deliveryTerms: request.deliveryTerms as DeliveryTerm[],
-      category,
-      types: types.filter((row) => row.requestId === request.id).sort(byOrder).map(material),
-      forms: forms.filter((row) => row.requestId === request.id).sort(byOrder).map(material),
-      site: { ...site, companyName, parkName, verificationStatus: site.verificationStatus as VerificationStatus },
-      criteria: own,
-    };
-  });
+  return rows.map(({ request, category, site, companyName, parkName }) => ({
+    ...request,
+    status: request.status as OfferStatus,
+    origins: request.origins as Origin[],
+    deliveryTerms: request.deliveryTerms as DeliveryTerm[],
+    category,
+    types: types.filter((row) => request.typeIds.includes(row.id)).sort(byOrder).map(material),
+    forms: forms.filter((row) => request.formIds.includes(row.id)).sort(byOrder).map(material),
+    site: { ...site, companyName, parkName, verificationStatus: site.verificationStatus as VerificationStatus },
+    criteria: request.criteria,
+  }));
 }
 
 async function loadRecord(executor: Executor, requestId: number): Promise<RequestRecord | null> {
@@ -171,8 +143,13 @@ export async function searchRequests(viewer: Viewer, query: RequestSearchQuery):
   const origin = own ? coordinatesOf(own) : null;
   const now = new Date();
 
-  const parkId = query.scope === "park" ? (query.parkId ?? own?.parkId ?? null) : null;
-  const everything = account.role === "admin" && parkId === null;
+  const allParks = query.scope === "park" && query.parkId === "all";
+  const parkId = allParks
+    ? null
+    : query.scope === "park"
+      ? (typeof query.parkId === "number" ? query.parkId : own?.parkId ?? null)
+      : null;
+  const everything = allParks || (account.role === "admin" && parkId === null);
   const base: RequestSearchResult = {
     scope: query.scope,
     park: null,
@@ -196,12 +173,9 @@ export async function searchRequests(viewer: Viewer, query: RequestSearchQuery):
     own ? ne(requests.siteId, own.id) : undefined,
     parkId !== null ? eq(sites.parkId, parkId) : undefined,
     query.categoryId ? eq(requests.categoryId, query.categoryId) : undefined,
-    query.typeId
-      ? exists(db.select({ one: sql`1` }).from(requestTypes).where(and(eq(requestTypes.requestId, requests.id), eq(requestTypes.typeId, query.typeId))))
-      : undefined,
-    query.formId
-      ? exists(db.select({ one: sql`1` }).from(requestForms).where(and(eq(requestForms.requestId, requests.id), eq(requestForms.formId, query.formId))))
-      : undefined,
+    // jsonb containment: the accepted ids include the filtered one
+    query.typeId ? sql`${requests.typeIds} @> ${JSON.stringify([query.typeId])}::jsonb` : undefined,
+    query.formId ? sql`${requests.formIds} @> ${JSON.stringify([query.formId])}::jsonb` : undefined,
     query.frequency ? eq(requests.frequency, query.frequency) : undefined,
   );
 
@@ -333,35 +307,28 @@ function requestColumns(input: RequestInput) {
   };
 }
 
-/** Replaces accepted types, forms and criteria of a request (inside the caller's transaction). */
-async function writeParts(tx: Tx, requestId: number, input: RequestInput, attributeIds: Map<string, number>) {
-  await tx.delete(requestTypes).where(eq(requestTypes.requestId, requestId));
-  await tx.delete(requestForms).where(eq(requestForms.requestId, requestId));
-  await tx.delete(requestCriteria).where(eq(requestCriteria.requestId, requestId));
-  if (input.typeIds.length > 0) await tx.insert(requestTypes).values(input.typeIds.map((typeId) => ({ requestId, typeId })));
-  if (input.formIds.length > 0) await tx.insert(requestForms).values(input.formIds.map((formId) => ({ requestId, formId })));
-  const rows = Object.entries(input.criteria)
-    .filter(([key]) => attributeIds.has(key))
-    .map(([key, value]) => ({
-      requestId,
-      attributeId: attributeIds.get(key)!,
-      kind: value.kind,
-      valueMin: value.valueMin,
-      valueMax: value.valueMax,
-      valueText: value.valueText?.trim() || null,
-    }));
-  if (rows.length > 0) await tx.insert(requestCriteria).values(rows);
+/** Accepted types, forms and criteria as stored on the request row; criteria outside the category are dropped. */
+function storedParts(input: RequestInput, attributeKeys: Set<string>) {
+  return {
+    typeIds: [...new Set(input.typeIds)],
+    formIds: [...new Set(input.formIds)],
+    criteria: Object.fromEntries(
+      Object.entries(input.criteria)
+        .filter(([key]) => attributeKeys.has(key))
+        .map(([key, value]) => [key, { kind: value.kind, valueMin: value.valueMin, valueMax: value.valueMax, valueText: value.valueText?.trim() || null }]),
+    ),
+  };
 }
 
 async function writeRevision(tx: Tx, requestId: number, revision: number, userId: string, action: string, status: string, input: RequestInput) {
-  await tx.insert(requestRevisions).values({ requestId, revision, actorUserId: userId, action, status, snapshot: { ...input } });
+  await tx.insert(history).values({ entity: "request", entityId: requestId, revision, actorUserId: userId, action, status, snapshot: { ...input } });
 }
 
-async function checkInput(input: RequestInput, mode: "draft" | "publish"): Promise<Map<string, number>> {
+async function checkInput(input: RequestInput, mode: "draft" | "publish"): Promise<Set<string>> {
   const catalogue = await getCatalogue();
   const problems = requestProblems(input, catalogue, mode, today());
   if (problems.length > 0) throw new RuleError(problems);
-  return new Map(catalogue.attributes.filter((definition) => definition.categoryId === input.categoryId).map((definition) => [definition.key, definition.id]));
+  return new Set(catalogue.attributes.filter((definition) => definition.categoryId === input.categoryId).map((definition) => definition.key));
 }
 
 /** A declined site may still read and close its requests, but neither create nor change them (D03). */
@@ -374,7 +341,7 @@ function requireEditingSite(viewer: Viewer) {
 /** New draft request of the viewer's site (L2-001). Publishing is a separate step. */
 export async function createRequest(viewer: Viewer, input: RequestInput): Promise<{ id: number; revision: number }> {
   const { site, userId } = requireEditingSite(viewer);
-  const attributeIds = await checkInput(input, "draft");
+  const attributeKeys = await checkInput(input, "draft");
   return db.transaction(async (tx) => {
     // Lock the own site row: count and insert one request at a time, so parallel calls cannot pass the draft limit.
     const [owner] = await tx.select({ provenance: sites.provenance }).from(sites).where(eq(sites.id, site.id)).for("no key update");
@@ -385,9 +352,8 @@ export async function createRequest(viewer: Viewer, input: RequestInput): Promis
     if (drafts.n >= MAX_DRAFTS_PER_SITE) throw new AccessError("RATE_LIMITED");
     const [row] = await tx
       .insert(requests)
-      .values({ ...requestColumns(input), siteId: site.id, status: "draft", provenance: owner?.provenance === "synthetic" ? "synthetic" : "self_declared" })
+      .values({ ...requestColumns(input), ...storedParts(input, attributeKeys), siteId: site.id, status: "draft", provenance: owner?.provenance === "synthetic" ? "synthetic" : "self_declared" })
       .returning({ id: requests.id, revision: requests.revision });
-    await writeParts(tx, row.id, input, attributeIds);
     await writeRevision(tx, row.id, row.revision, userId, "created", "draft", input);
     return row;
   });
@@ -414,10 +380,9 @@ export async function updateRequest(viewer: Viewer, requestId: number, input: Re
   if (current.status === "closed") throw new AccessError("CONFLICT", { reason: "REQUEST_CLOSED" });
   if (site.status !== "verified" && current.status !== "draft") throw new AccessError("NOT_VERIFIED");
   requireCurrentRevision(current.revision, expectedRevision);
-  const attributeIds = await checkInput(fields, current.status === "draft" ? "draft" : "publish");
+  const attributeKeys = await checkInput(fields, current.status === "draft" ? "draft" : "publish");
   return db.transaction(async (tx) => {
-    const revision = await bump(tx, site.id, requestId, current.revision, requestColumns(fields));
-    await writeParts(tx, requestId, fields, attributeIds);
+    const revision = await bump(tx, site.id, requestId, current.revision, { ...requestColumns(fields), ...storedParts(fields, attributeKeys) });
     await writeRevision(tx, requestId, revision, userId, "updated", current.status, fields);
     return { id: requestId, revision };
   });
@@ -484,10 +449,15 @@ export async function closeRequest(viewer: Viewer, requestId: number, reason: Cl
 /** Delete an own draft. Published requests are closed, never deleted (their history and responses stay). */
 export async function deleteRequestDraft(viewer: Viewer, requestId: number): Promise<{ id: number }> {
   const { site } = requireEditingSite(viewer);
-  const [row] = await db
-    .delete(requests)
-    .where(and(eq(requests.id, requestId), eq(requests.siteId, site.id), eq(requests.status, "draft")))
-    .returning({ id: requests.id });
+  const row = await db.transaction(async (tx) => {
+    const [deleted] = await tx
+      .delete(requests)
+      .where(and(eq(requests.id, requestId), eq(requests.siteId, site.id), eq(requests.status, "draft")))
+      .returning({ id: requests.id });
+    // history has no foreign key on the request (it serves every record type) → removed here, like a cascade
+    if (deleted) await tx.delete(history).where(and(eq(history.entity, "request"), eq(history.entityId, deleted.id)));
+    return deleted;
+  });
   if (row) return row;
   await loadOwn(db, site.id, requestId);
   throw new AccessError("CONFLICT", { reason: "NOT_A_DRAFT" });

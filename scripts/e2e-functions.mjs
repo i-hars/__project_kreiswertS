@@ -137,6 +137,11 @@ async function main() {
   check("negative: an offer without deadline is never urgent", cards.filter((offer) => offer.collectionUntil === null).every((offer) => offer.urgent === false));
   const deadlines = cards.map((offer) => offer.collectionUntil ?? "9999-12-31");
   check("sort=deadline: earliest deadline first, listings without one last", deadlines.every((value, index) => index === 0 || deadlines[index - 1] <= value) && cards.indexOf(soonCard) < cards.indexOf(laterCard), deadlines.join(","));
+  // review 2026-12-15: a listing whose deadline passed stays active until its validity ends, but is not the most pressing one
+  await db.query("update offers set available_from = null, collection_until = current_date - 2 where id = $1", [soon.id]);
+  const afterDeadline = (await b.get("/api/offers?scope=park&sort=deadline")).json.offers;
+  check("a passed deadline comes last and is not urgent", afterDeadline.at(-1)?.id === soon.id && afterDeadline.at(-1).urgent === false, JSON.stringify(afterDeadline.map((offer) => offer.collectionUntil)));
+  await db.query("update offers set available_from = null, collection_until = $2 where id = $1", [soon.id, day(3)]);
   check("negative: an unknown sort order is refused (HTTP 400)", (await b.get("/api/offers?scope=park&sort=urgentest")).status === 400);
   const past = await d.post("/api/my/offers", offerBody("HDPE-Abschnitte mit verstrichener Frist (Testlauf)", { availableFrom: day(-10), collectionUntil: day(-1) }));
   const pastPublish = await d.post(`/api/my/offers/${past.json?.id}/publish`, {});

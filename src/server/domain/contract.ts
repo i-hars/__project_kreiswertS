@@ -50,6 +50,17 @@ export type ExecutionInput = {
 export type Execution = { state: ExecutionState; delivery: ObligationState; payment: ObligationState };
 
 /**
+ * Does a contract keep a site from closing its account? Only what is signed binds: an open delivery holds both sites
+ * (they can cancel the exchange), an open payment holds the payer, money taken for a failed delivery holds the payee.
+ * `otherActive` = the other site can still act; without it an unplanned delivery could never be ended.
+ */
+export function blocksClosing({ state, delivery, payment }: Execution, role: "payer" | "payee" | null, otherActive: boolean): boolean {
+  if (state !== "in_execution") return false;
+  if (delivery === "open") return otherActive;
+  return delivery === "met" ? payment === "open" && role === "payer" : role === "payee";
+}
+
+/**
  * Derived on every read, like an expired offer – no job flips a status. A signed contract is fulfilled when the
  * material arrived and was not rejected and the payment (if one is due) was captured; it is terminated when the
  * payment was refunded, or when the delivery failed (cancelled or rejected) and no captured money is left with the

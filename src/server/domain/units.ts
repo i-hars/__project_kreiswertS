@@ -6,6 +6,23 @@ export type UnitDimension = (typeof UNIT_DIMENSIONS)[number];
 
 export type Unit = { key: string; dimension: UnitDimension; toBase: number };
 
+/**
+ * Largest quantity one listing may state, per dimension in its base unit (user 2026-12-10, "sinnvolle Mengengrenzen":
+ * 999 999 kg must not be accepted): 500 t, 100 000 items, 5 000 m³, 50 000 m². Applies to stock, minimum lot and
+ * expected output of an offer and to the need and minimum lot of a request.
+ */
+export const MAX_BASE_QUANTITY: Record<UnitDimension, number> = { mass: 500_000, count: 100_000, volume: 5_000, area: 50_000 };
+
+/** The largest quantity in `unit` (500 for t, 500 000 for kg). */
+export function maxQuantity(unit: Unit): number {
+  return round(MAX_BASE_QUANTITY[unit.dimension] / unit.toBase);
+}
+
+/** True when the quantity stays within the limit of its unit. */
+export function withinQuantityLimit(quantity: number, unit: Unit): boolean {
+  return toBaseQuantity(quantity, unit) <= MAX_BASE_QUANTITY[unit.dimension];
+}
+
 /** True when both units measure the same thing (kg and t), false for kg and item. */
 export function comparable(a: Unit, b: Unit): boolean {
   return a.dimension === b.dimension;

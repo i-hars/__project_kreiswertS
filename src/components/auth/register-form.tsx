@@ -48,12 +48,14 @@ export function RegisterForm({ t, locale }: { t: Messages["register"]; locale: L
     if (body.password !== form.get("repeatPassword")) return setError(t.passwordMismatch);
 
     setBusy(true);
-    const { error } = await authClient.signUp.email(body);
+    const { data, error } = await authClient.signUp.email(body);
     if (error) {
       setError(authErrorText(error, locale));
       setBusy(false);
       return;
     }
+    // no session: the server sends mail and the address has to be confirmed first
+    if (!data?.token) return router.push(`${ROUTES.verifyEmail}?sent=1`);
     // step 2: the physical site of this account (company → site → account)
     router.push(ROUTES.registerSite);
     router.refresh();
@@ -174,11 +176,11 @@ export function RegisterForm({ t, locale }: { t: Messages["register"]; locale: L
           <input name="terms" type="checkbox" required className="mt-0.5 size-5 flex-none accent-brand" />
           <span>
             {t.termsBefore}
-            <Link href={`${ROUTES.help}#terms`} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
+            <Link href={ROUTES.terms} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
               {t.terms}
             </Link>
             {t.termsAnd}
-            <Link href={`${ROUTES.help}#privacy`} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
+            <Link href={ROUTES.privacy} target="_blank" rel="noopener noreferrer" className="text-ink underline underline-offset-2">
               {t.privacy}
             </Link>
             {t.termsAfter}

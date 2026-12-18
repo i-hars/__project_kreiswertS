@@ -1,4 +1,4 @@
-// One line that says what a saved search looks for, e.g. "Wider area 10 km · Plastics · PE · Film" (function no. 19).
+// One line that says what a saved search looks for, e.g. "“film” · Wider area 10 km · Plastics · PE" (function no. 19).
 // Used as the suggested name when saving and as the summary under Notifications.
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
@@ -11,12 +11,17 @@ type Park = { id: number; name: string };
 export function describeFilters(filters: SavedSearchFilters, catalogue: Catalogue, parks: Park[], t: PlatformMessages, locale: Locale): string {
   const s = t.search;
   const find = <T extends { id: number }>(items: T[], id: number | undefined) => (id === undefined ? undefined : items.find((item) => item.id === id));
-  const park = find(parks, filters.parkId);
-  const area = filters.scope === "radius" ? `${s.scopeRadius} ${filters.radiusKm} km` : (park?.name ?? s.scopePark);
+  const park = typeof filters.parkId === "number" ? find(parks, filters.parkId) : undefined;
+  const area = filters.scope === "radius"
+    ? `${s.scopeRadius} ${filters.radiusKm} km`
+    : filters.parkId === "all"
+      ? t.common.all
+      : (park?.name ?? s.scopePark);
   const category = find(catalogue.categories, filters.categoryId);
   const type = find(catalogue.types, filters.typeId);
   const form = find(catalogue.forms, filters.formId);
   return [
+    filters.q && (locale === "de" ? `„${filters.q}“` : `“${filters.q}”`),
     area,
     category && nameOf(category, locale),
     type && nameOf(type, locale),

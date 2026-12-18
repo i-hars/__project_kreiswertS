@@ -9,7 +9,7 @@ In short: **one Next.js project for everything.** Pages live in `src/app/`, comp
 1. Set up the project as described in the [README “Run locally”](../README.md#run-locally) (Node.js ≥ 20.9, PostgreSQL, `.env`, `npm run db:push`, `npm run db:seed -- --demo`).
 2. `npm run dev` → <http://localhost:3000>. Always open exactly this address, not `127.0.0.1` or the IP: login checks the origin against `BETTER_AUTH_URL`. The dev server listens on your own computer only.
 3. Try it with the [demo logins](../README.md#demo-logins): `site_a` publishes an offer, `site_b` finds it with “Search wider area” and sends an enquiry, `admin` verifies `site_e`.
-4. Sources: the wireframes and the specification in `CONTENT/`, the plan in [`docs/FEATURES.md`](FEATURES.md).
+4. Sources: the specification in `CONTENT/`, the plan in [`docs/FEATURES.md`](FEATURES.md).
 
 ## 2. Where things are
 
@@ -93,7 +93,7 @@ if (!result.ok) {
 - **Content from the database is shown as stored** (offer titles, company names). Names of the material catalogue exist in both languages: `nameOf(item, locale)`.
 - **Numbers, prices, dates, distances** through `makeFormatters(locale, t, units)` in `src/components/offers/format.ts` – the same wording in cards, detail and preview. Unknown stays the word “unknown”, never `0`.
 - **Default language: German**; English must be complete. Plan for long German words: check both languages at the narrowest width.
-- The switch (`language-switch.tsx`, cookie `locale`) is in the header of the public pages and, on the platform, in the account menu of the header. Server components read `const locale = await getLocale()` and pass `t` (and `locale`) down to client components as props.
+- The switch (`language-switch.tsx`, cookie `locale`) is in the header of the public pages; on the platform the round globe button (`IconLanguageSwitch`) sits in the header row and in the side menu. Server components read `const locale = await getLocale()` and pass `t` (and `locale`) down to client components as props.
 - No invisible characters in source files (a no-break space looks like a space): write them as ` ` inside strings. `python3 scripts/escape-invisible.py` converts them.
 
 ## 6. Who sees and may do what
@@ -115,8 +115,9 @@ What a member sees of another site: company, branch, park and city, capabilities
 
 - `/login` – username or email + password, “remember me”; `?next=/path` returns to the page a guest came from (`safeNextPath()` only accepts paths inside the app).
 - `/register` (account + company) → `/register/site` (physical site). The new site is pending until the administrator verifies it.
+- `/verify-email` – only when the server sends mail: after the registration, behind the link of the mail, or to ask for a new link.
 - `/forgot-password` → `/reset-password?token=…` – without a mail provider the link is written to the server log.
-- `/account` – verification status, company, site, profile and visibility, password, logout.
+- `/account` – verification status, company, site, profile and visibility, password, logout, download of the own data, closing the account.
 
 | Task | Call (browser) |
 |---|---|
@@ -150,9 +151,16 @@ A status is always written as a word (`Badge`), never shown by colour alone. Whi
 - Type scale: 13 px (notes) · 15 px (body) · 18 px (h3) · 22 px (h2) · 28–32 px (h1). Small notes that can wrap use `leading-normal`.
 - Layout: flex and grid with `gap`; grid tracks `minmax(0, 1fr)` and `min-w-0` on text columns so nothing overflows at 360 px; cards in a row get `items-start` when their content differs. Every scroll area carries `scroll-thin`.
 - **One 12-column grid for the platform pages** (user, 2026-11-28): `grid12` (one column below 1024 px, then 12 columns with a 24 px gap) and `stack` (one column of cards) from `elements.tsx`; a child takes its share with `lg:col-span-*` – content left in 8 columns, a rail of 4 on the right (dashboard, offer, request and match detail), a box of 4 on the left per own listing with its candidates in 8 (matches list), the timeline of the steps in 4 next to the form in 8 (`RegistrationSteps`, both registration pages), or 3 / 6 / 3 (offer and request form from 1280 px: `FormSectionList` from `form-sections.tsx`, the fields, a side column). Where the rail must not end up last on a narrow screen, the stacks dissolve with `max-lg:contents` and `max-lg:order-*` sets the order. The start page is one centred 1120 px column.
-- **Platform header** (`platform-header.tsx`): one row from 1344 px – logo, the main entries as text, bell, "Create" menu, account menu (`HeaderMenu`: a button with a panel of links and buttons, keyboard and focus handling included). A new main entry must still fit at 1344 px in German, otherwise raise the breakpoint in `platform-nav.tsx`.
-- Reuse `PageHeader`, `Section`, `Notice`, `Badge`, `Facts`, `KeyFacts`, `EmptyState`, `Field`, `TextInput`, `Select`, `Choice` instead of new one-off markup. `SearchFilters` has the layouts `panel` (map) and `bar` (offer list), `OfferCard` and `RequestCard` the layouts `card`, `row` (only on their list pages) and `split` (matches list: title and facts left, details right), `RequestFilters` is always a bar, `Facts` the layout `rail` for a narrow side column.
-- **Light and dark** (user, 2026-11-27): every colour token has both values via `light-dark()` in `globals.css`; dark palette "Graphit" (neutral dark grey, green only for buttons, brand cards and map markers). Without a choice the page follows the system setting; the round button next to DE / EN on the public pages (`ThemeSwitch`) and the row "Appearance" in the account menu of the platform (`ThemeMenuEntry`) store `theme=light|dark` in a cookie like the locale, and the root layout puts it on `<html data-theme>`. So: use only tokens – no hex values, no `bg-white`; `text-white` only on `brand`, `map-offer` or `map-both`. The map itself stays light (OpenFreeMap "liberty") in both schemes, its popups and controls take the tokens.
+- **Platform header** (`platform-header.tsx`, PR #5 2026-12-11): one row from 1344 px – menu button, logo, three main entries as text (offers, requests, map), bell, language and appearance buttons, "Create" menu, account menu (`HeaderMenu`: a button with a panel of links and buttons, keyboard and focus handling included; `hoverOpenMs` opens it when the mouse rests on it, `onOpen` loads its content, e.g. for the bell). Resting the mouse at the left edge for a second opens the side menu (PR #9). Every page of the platform, the account, language, appearance and log out are in the side menu (`platform-sidebar.tsx`, a portal next to the app; from 768 px the open menu pushes the page aside, PR #7). A new main entry must still fit at 1344 px in German, otherwise raise the breakpoint in `platform-nav.tsx`. After the login the app opens the material offers (`safeNextPath` in `links.ts`).
+- **Back links of detail pages** (PR #8): `DetailBackLink` (`navigation-context.tsx`) returns to the page the visitor came from, with its filters; only sources listed in `navigation-state.ts` are accepted, otherwise the fallback is used.
+- **Explained terms** (PR #8): `TermHelp` (`term-help.tsx`) is the round (i) button with a dialog; texts DE + EN in `src/i18n/term-help.ts`. `Field` and `Section` take it as `help`.
+- **Feedback after saving or publishing an offer** (PR #8): `useOfferFeedback()` + `OfferFeedbackNotice` (`offer-feedback.tsx`) instead of `?saved=1` in the address.
+- **Long forms** (offer and request, user 2026-12-10): required sections first, then `OptionalPartHeading` and the optional sections, each a `FormSection` (`<details>`, closed on a new listing); `FormSectionList` takes the same two groups. A new field goes into the required part only if publishing needs it.
+- **Pictures that open larger** (user 2026-12-10): wrap the thumbnail in `PhotoViewer` (`photo-viewer.tsx`, native `<dialog>`: Escape and a click on the backdrop close it, the focus returns to the thumbnail) with the addresses from `materialPhotoSrc()` / `formPhotoSrcs()`; used on offer cards, the offer detail, request cards and companies. The round button on the thumbnail opens the dialog (zoom with wheel or buttons, drag to move); with `linkHref` the picture itself leads to the page of the entry (PR #9).
+- **Hover preview of result cards** (PR #9): opens below the card, in the last row beside it → `{...previewPlacements(index, total)}` from `src/lib/preview-placement.ts`. It knows the column counts of the result lists (2, 3, 4); change both together.
+- **Map next to a result list** (`/offers`, `/requests`): markers come from `siteMarkers()` (`site-markers.ts`), the start area from `withStartArea()` (`search-area.ts`). Below 420 px of map height the popups are compact and the controls step back while one is open.
+- Reuse `PageHeader`, `Section`, `Notice`, `Badge`, `Facts`, `KeyFacts`, `EmptyState`, `Field`, `TextInput`, `Select`, `Choice` instead of new one-off markup. `SearchFilters` has the layouts `panel` (map) and `bar` (offer list), `OfferCard` and `RequestCard` the layouts `card`, `row` (only on their list pages) `split` (matches list: title and facts left, details right) and `compact` (carousel of My offers, `offer-carousel.tsx`), `RequestFilters` is always a bar, `Facts` the layout `rail` for a narrow side column.
+- **Light and dark** (user, 2026-11-27): every colour token has both values via `light-dark()` in `globals.css`; dark palette "Graphit" (neutral dark grey, green only for buttons, brand cards and map markers). Without a choice the page follows the system setting; the round button next to DE / EN on the public pages (`ThemeSwitch`) and the same button in the platform header and side menu store `theme=light|dark` in a cookie like the locale, and the root layout puts it on `<html data-theme>`. So: use only tokens – no hex values, no `bg-white`; `text-white` only on `brand`, `map-offer` or `map-both`. The map itself stays light (OpenFreeMap "liberty") in both schemes, its popups and controls take the tokens.
 - Markers that would cover each other on screen are spread on a small circle after every zoom (`spreadOffsets` in `src/components/map/geo.ts`, tested in `geo.test.ts`).
 
 ## 10. Pages and data: what exists
@@ -160,21 +168,23 @@ A status is always written as a word (`Badge`), never shown by colour alone. Whi
 | Page | URL | Data from the backend |
 |---|---|---|
 | Start page | `/` | `getPlatformStats()` (verified sites, active offers, industrial parks) · `publicMap()` for the interactive hero map |
-| About · help | `/about` · `/help` | `listDemoCases()`, `getCatalogue()` · legal sections are labelled placeholders |
+| About · help | `/about` · `/help` | `listDemoCases()`, `getCatalogue()` · contact is a labelled placeholder |
+| Legal pages | `/imprint` · `/privacy` · `/terms` | static, no backend · texts DE/EN in `src/i18n/legal.ts`, drafts until `LEGAL_DRAFT` is `false` |
+| Error pages | any unknown address · a page that fails | `src/app/not-found.tsx` · `src/app/error.tsx`, texts in `src/i18n/account.ts` |
 | Guide (function no. 46) | `/guide` | static, no backend · texts DE/EN in `src/i18n/guide.ts`, link in the footer |
 | Public regional map | `/regional-map` | `publicMap()` · `GET /api/public/map` |
-| Login · password recovery | `/login` · `/forgot-password` · `/reset-password` | Better Auth |
+| Login · password recovery · address confirmation | `/login` · `/forgot-password` · `/reset-password` · `/verify-email` | Better Auth |
 | Registration | `/register` · `/register/site` | Better Auth · `POST /api/registration/site` |
 | Dashboard | `/dashboard` | `listMyOffers()`, `listEnquiries()`, `listMyRequests()`, `listResponses()`, `listNegotiations()`, `listExchanges()`, `getMySite()` · administrator: `listSitesForReview()` |
 | Material offers | `/offers` | `searchOffers()` · `GET /api/offers` (`sort=deadline`, card field `urgent`) · “Save search”: `POST /api/my/saved-searches` |
 | Notifications (function no. 19) | `/notifications` · bell in the header | `listNotifications()`, `listSavedSearches()`, `unreadNotificationCount()` (layout) · `GET /api/my/notifications` · `POST /api/my/notifications/read` · `GET /api/my/saved-searches` · `DELETE /api/my/saved-searches/[id]` |
-| Individual offer | `/offers/[id]` | `getOffer()`, `ownRequestsForOffer()` · `POST /api/offers/[id]/enquiries` |
+| Individual offer | `/offers/[id]` | `getOffer()`, `ownRequestsForOffer()` · `POST /api/offers/[id]/enquiries` · cover photo `GET /api/offers/[id]/photo` |
 | My offers | `/my-offers` | `listMyOffers()` · `POST /api/my/offers/[id]/publish · /renew · /close` · `DELETE /api/my/offers/[id]` |
-| Create / edit offer | `/my-offers/new` · `/my-offers/[id]/edit` | `getCatalogue()`, `getMyOffer()` · `POST /api/my/offers` · `PUT /api/my/offers/[id]` |
+| Create / edit offer | `/my-offers/new` · `/my-offers/[id]/edit` | `getCatalogue()`, `getMyOffer()` · `POST /api/my/offers` · `PUT /api/my/offers/[id]` · `PUT · DELETE /api/my/offers/[id]/photo` (after saving the offer) |
 | Preview before publishing | `/my-offers/[id]/preview` | `getOffer()`, `getPublishProblems()` |
 | Company directory · site profile | `/companies` · `/sites/[id]` | `listSites()`, `getSiteProfile()`, `listActiveOffersOfSite()` |
 | Industrial map | `/map` | `memberMap()` · `GET /api/map` (offers, requests, collection groups) |
-| My account | `/account` | `getMySite()` · `PUT /api/my/site` · Better Auth (`changePassword`) |
+| My account | `/account` | `getMySite()` · `PUT /api/my/site` · `GET /api/my/account/export` · `POST /api/my/account/close` · Better Auth (`changePassword`) |
 | Site verification | `/admin/verification` | `listSitesForReview()` · `POST /api/admin/sites/[id]/verification` |
 | Reference data | `/admin/reference-data` | `getCatalogue()`, `listParks()` · `POST /api/admin/categories/[id]` |
 | Material requests | `/requests` | `searchRequests()` · `GET /api/requests` |
@@ -204,7 +214,7 @@ npm run build    # production build – catches e.g. server/client errors
 ```
 
 - A changed page is measured at 1440, 768 and 360 px before it counts as done (overlap, overflow, type scale), and looked at in German with the longest content.
-- Changed header, form or list layouts: run `node scripts/e2e-ui.mjs --base http://localhost:<own port>` against an own test instance (start as in the header of `scripts/e2e-level1.mjs`). Every bug found in the browser becomes a check there and is seen red once before the fix counts.
+- Changed header, form or list layouts: run `npm run e2e -- ui` (needs Google Chrome). Every bug found in the browser becomes a check there and is seen red once before the fix counts.
 - No real company or contact data: the repository is public, the prototype uses fictional demo data only.
 - Never commit `.env` or `.env.demo`, never show them in screenshots.
 - Agree on new npm packages first (vitest stays on 4.x).

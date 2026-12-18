@@ -5,7 +5,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { AccessError, RuleError, requireCurrentRevision, requireSite, requireVerifiedSite, type Viewer } from "../access";
 import { db } from "../db/client";
-import { categoryUnits, companies, exchanges, negotiations, offers, proposalRevisions, requests, sites } from "../db/schema";
+import { companies, exchanges, materialCategories, negotiations, offers, proposalRevisions, requests, sites } from "../db/schema";
 import { calendarDay } from "../domain/dates";
 import { listingRef, requestRef, type DeliveryTerm, type VatBasis } from "../domain/listing";
 import {
@@ -28,8 +28,10 @@ import {
   type Terms,
   type TransportOrganiser,
 } from "../domain/negotiation";
+import type { Unit } from "../domain/units";
 import { effectiveOfferStatus, expiryDate, type OfferStatus } from "../domain/status";
 import type { CounterProposal, NegotiationStart, TermsInput } from "../validation/negotiations";
+import { getCatalogue } from "./catalogue";
 
 /** Limits against flooding (as for responses): negotiations a site starts per day, revisions per negotiation. */
 const MAX_STARTS_PER_SITE_PER_DAY = 20;
@@ -107,8 +109,8 @@ export async function siteNamesOf(ids: number[], executor: Executor = db): Promi
  *  take a second pool connection (security review 2026-11-27: pool exhaustion under parallel starts). */
 export async function permittedUnits(executor: Executor, categoryId: number | null): Promise<string[]> {
   if (categoryId == null) return [];
-  const rows = await executor.select({ unitKey: categoryUnits.unitKey }).from(categoryUnits).where(eq(categoryUnits.categoryId, categoryId));
-  return rows.map((row) => row.unitKey);
+  const [row] = await executor.select({ unitKeys: materialCategories.unitKeys }).from(materialCategories).where(eq(materialCategories.id, categoryId));
+  return row?.unitKeys ?? [];
 }
 
 type RevisionRow = typeof proposalRevisions.$inferSelect;
@@ -135,8 +137,8 @@ function termsOf(row: RevisionRow): Terms {
 }
 
 /** Field problems of the terms, named like the body (`terms.priceAmount`) so the form can mark the field. */
-function checkTerms(terms: TermsInput, units: string[]): Terms {
-  const problems = termProblems(terms, units, calendarDay());
+function checkTerms(terms: TermsInput, permitted: string[], units: Unit[]): Terms {
+  const problems = termProblems(terms, permitted, units, calendarDay());
   if (problems.length > 0) throw new RuleError(problems.map((problem) => ({ field: `terms.${problem.field}`, code: problem.code })));
   return terms;
 }
@@ -251,6 +253,7 @@ export async function startNegotiation(viewer: Viewer, input: NegotiationStart):
   const { site, userId } = requireVerifiedSite(viewer);
   // Cheap refusal before any lock is waited for (as createOffer does); counted again under the lock below.
   if ((await startsToday(db, site.id)) >= MAX_STARTS_PER_SITE_PER_DAY) throw new AccessError("RATE_LIMITED");
+  const { units } = await getCatalogue(); // before the transaction: it takes connections of its own
   return db.transaction(async (tx) => {
     // Sender row locked: the daily count and the insert run one at a time per site (as for responses).
     const [own] = await tx.select({ provenance: sites.provenance }).from(sites).where(eq(sites.id, site.id)).for("no key update");
@@ -258,7 +261,7 @@ export async function startNegotiation(viewer: Viewer, input: NegotiationStart):
     await tx.select({ id: offers.id }).from(offers).where(eq(offers.id, input.offerId)).for("share");
     if (input.requestId != null) await tx.select({ id: requests.id }).from(requests).where(eq(requests.id, input.requestId)).for("share");
     const { offer, request, role, requesterSiteId, simulated } = await resolveStart(tx, site.id, own.provenance, input.offerId, input.requestId);
-    const terms = checkTerms(input.terms, await permittedUnits(tx, offer.categoryId));
+    const terms = checkTerms(input.terms, await permittedUnits(tx, offer.categoryId), units);
     const existing = await openNegotiationId(tx, offer.id, requesterSiteId);
     if (existing != null) throw new AccessError("CONFLICT", { reason: "ALREADY_NEGOTIATING", negotiationId: existing });
     if ((await startsToday(tx, site.id)) >= MAX_STARTS_PER_SITE_PER_DAY) throw new AccessError("RATE_LIMITED");
@@ -476,20 +479,31 @@ async function requireLive(tx: Tx, negotiation: NegotiationRow, siteId: number) 
       .for("share");
     if (!request) throw new AccessError("CONFLICT", { reason: "REQUEST_UNAVAILABLE" });
   }
-  const otherId = negotiation.offererSiteId === siteId ? negotiation.requesterSiteId : negotiation.offererSiteId;
-  const [other] = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.id, otherId), eq(sites.verificationStatus, "verified")));
-  if (!other) throw new AccessError("CONFLICT", { reason: "PARTY_UNAVAILABLE" });
+  await requireVerifiedParty(tx, otherSiteOf(negotiation, siteId));
+}
+
+const otherSiteOf = (negotiation: NegotiationRow, siteId: number) => (negotiation.offererSiteId === siteId ? negotiation.requesterSiteId : negotiation.offererSiteId);
+
+export async function isVerifiedSite(tx: Tx, siteId: number): Promise<boolean> {
+  const rows = await tx.select({ id: sites.id }).from(sites).where(and(eq(sites.id, siteId), eq(sites.verificationStatus, "verified")));
+  return rows.length > 0;
+}
+
+/** Nothing new is agreed, planned or signed with a site that was declined or closed its account. */
+export async function requireVerifiedParty(tx: Tx, siteId: number): Promise<void> {
+  if (!(await isVerifiedSite(tx, siteId))) throw new AccessError("CONFLICT", { reason: "PARTY_UNAVAILABLE" });
 }
 
 /** Counterproposal by the counterpart, or a fresh proposal by either party after expiry. Earlier revisions stay. */
 export async function counterPropose(viewer: Viewer, negotiationId: number, input: CounterProposal): Promise<{ id: number; revision: number }> {
   const { site, userId } = requireVerifiedSite(viewer);
+  const { units } = await getCatalogue();
   return db.transaction(async (tx) => {
     // counter while pending (counterpart only), repropose after expiry (either party) – lockForAction decides which applies
     const { negotiation } = await lockForAction(tx, site.id, negotiationId, input.expectedRevision, ["counter", "repropose"]);
     if (negotiation.currentRevision >= MAX_REVISIONS) throw new AccessError("RATE_LIMITED");
     const offer = await loadOffer(tx, negotiation.offerId);
-    const terms = checkTerms(input.terms, await permittedUnits(tx, offer?.categoryId ?? null));
+    const terms = checkTerms(input.terms, await permittedUnits(tx, offer?.categoryId ?? null), units);
     const revision = negotiation.currentRevision + 1;
     await tx.insert(proposalRevisions).values(revisionValues(negotiationId, revision, site.id, userId, terms, input.note, input.validityDays));
     await tx.update(negotiations).set({ currentRevision: revision, updatedAt: new Date() }).where(eq(negotiations.id, negotiationId));
@@ -524,11 +538,12 @@ export async function endNegotiation(viewer: Viewer, negotiationId: number, expe
   });
 }
 
-/** For the exchanges module: the agreed negotiation of a party, locked, with its accepted terms. */
+/** For exchanges and contracts: the agreed negotiation of a party, locked, with its accepted terms; the other site must still be there. */
 export async function lockAgreedNegotiation(tx: Tx, siteId: number, negotiationId: number) {
   const [negotiation] = await tx.select().from(negotiations).where(and(eq(negotiations.id, negotiationId), partyOf(siteId))).for("update");
   if (!negotiation) throw new AccessError("NOT_FOUND");
   if (negotiation.status !== "agreed" || negotiation.acceptedRevision == null) throw new AccessError("CONFLICT", { reason: "NOT_AGREED" });
+  await requireVerifiedParty(tx, otherSiteOf(negotiation, siteId));
   return negotiation;
 }
 

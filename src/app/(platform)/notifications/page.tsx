@@ -2,6 +2,7 @@
 // themselves. Per site – every member of the site sees the same list; the administrator has no site.
 import Link from "next/link";
 import { listNotifications, listSavedSearches } from "@/server/dal/alerts";
+import { listInterests } from "@/server/dal/interests";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { Badge, EmptyState, stepsOf, PageHeader, Section, buttonSecondary, linkClass } from "@/components/ui/elements";
 import { BellIcon, PackageIcon, SearchIcon } from "@/components/ui/icons";
@@ -12,6 +13,7 @@ import { makeFormatters } from "@/components/offers/format";
 import { searchParamsOf } from "@/components/offers/search-filters";
 import { offerSearchQuery } from "@/server/validation/offers";
 import { platformPage } from "../gate";
+import { InterestActions } from "@/components/interests/interest-actions";
 
 export default async function NotificationsPage() {
   const page = await platformPage("site", ROUTES.notifications);
@@ -19,12 +21,33 @@ export default async function NotificationsPage() {
   const a = p.alerts;
   if (page.blocked) return <><PageHeader title={a.title} />{page.blocked}</>;
 
-  const [notices, searches, catalogue, parks] = await Promise.all([listNotifications(page.viewer), listSavedSearches(page.viewer), getCatalogue(), listParks()]);
+  const [notices, searches, catalogue, parks, interests] = await Promise.all([listNotifications(page.viewer), listSavedSearches(page.viewer), getCatalogue(), listParks(), listInterests(page.viewer)]);
   const format = makeFormatters(page.locale, p, catalogue.units);
+  const money = new Intl.NumberFormat(page.locale, { style: "currency", currency: "EUR" });
 
   return (
     <>
       <PageHeader title={a.title} intro={a.intro} />
+
+      <Section title={p.interests.notices} icon={<BellIcon size={18} />} id="interests" aside={interests.some((item) => !item.read) && <InterestActions t={p} markRead />}>
+        {interests.length === 0 ? <EmptyState title={p.interests.none} /> : (
+          <ul className="grid gap-2" data-testid="interest-notifications">
+            {interests.map((item) => (
+              <li key={item.id} className={`grid gap-2 rounded-lg border p-4 ${item.status === "accepted" ? "border-map-park/40 bg-mint" : item.status === "declined" ? "border-danger/40 bg-danger-soft" : item.read ? "border-line bg-surface" : "border-amber/50 bg-amber-soft shadow-[0_4px_16px_rgb(193_122_50/0.10)]"}`}>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!item.read && <Badge tone="solid">{a.newBadge}</Badge>}
+                  <Link href={item.kind === "offer" ? offerPath(item.listingId) : `/requests/${item.listingId}`} className="font-semibold hover:underline">{item.title}</Link>
+                  <Badge tone="outline">{p.interests[item.status]}</Badge>
+                </div>
+                <p className="text-sm">{item.received ? p.interests.received : p.interests.sentTo}: {item.otherSite?.companyName ?? p.common.unknown} · {format.quantity(item.quantity, item.unitKey)}{item.priceAmount !== null && ` · ${item.priceAmount === 0 ? p.interests.free : money.format(item.priceAmount)}`}</p>
+                {item.relatedTitle && <p className="text-sm">{p.interests.related}: {item.relatedTitle}</p>}
+                <time dateTime={item.decidedAt ?? item.createdAt} className="text-xs text-muted">{format.dateTime(item.decidedAt ?? item.createdAt)}</time>
+                {item.received && item.status === "pending" && page.viewer.site.status === "verified" && <InterestActions id={item.id} t={p} />}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Section>
 
       <Section
         title={a.noticesTitle}

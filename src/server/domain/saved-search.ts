@@ -3,6 +3,7 @@
 // more than the list would show. Pure → tested on its own (saved-search.test.ts).
 import { deliveryMode } from "./delivery";
 import { coordinatesOf, distanceKm } from "./geo";
+import { containsAllWords, searchWords } from "./text-search";
 import type { DeliveryTerm } from "./listing";
 import type { Unit } from "./units";
 
@@ -12,7 +13,7 @@ export const MAX_SAVED_SEARCHES = 20;
 /** Stored filters of a saved search: the search parameters without sort order and page size. */
 export type SavedSearchFilters = {
   scope: "park" | "radius";
-  parkId?: number;
+  parkId?: number | "all";
   radiusKm: number;
   categoryId?: number;
   typeId?: number;
@@ -21,6 +22,8 @@ export type SavedSearchFilters = {
   frequency?: string;
   delivery?: "collection" | "delivered";
   minQuantityKg?: number;
+  /** Free-text search term. */
+  q?: string;
 };
 
 /** The site that saved the search, as the search would see it. */
@@ -40,14 +43,18 @@ export type PublishedOffer = {
   deliveryTerms: DeliveryTerm[];
   quantity: number | null;
   unit: Unit | null;
+  /** Searchable texts: title, description and the "other" names of type, form and loading equipment. */
+  texts: (string | null)[];
 };
 
 /** true = the offer would appear in the list of this saved search. */
 export function matchesSavedSearch(filters: SavedSearchFilters, searcher: Searcher, offer: PublishedOffer): boolean {
   if (offer.siteId === searcher.siteId) return false; // own offers are never in the own search
   if (filters.scope === "park") {
-    const parkId = filters.parkId ?? searcher.parkId;
-    if (parkId === null || offer.parkId !== parkId) return false;
+    if (filters.parkId !== "all") {
+      const parkId = filters.parkId ?? searcher.parkId;
+      if (parkId === null || offer.parkId !== parkId) return false;
+    }
   } else {
     // Like the list: without coordinates on either side the radius is not applied (labelled there, never dropped).
     const distance = distanceKm(coordinatesOf(searcher), coordinatesOf(offer));
@@ -64,5 +71,6 @@ export function matchesSavedSearch(filters: SavedSearchFilters, searcher: Search
     if (offer.quantity === null || offer.unit?.dimension !== "mass") return false;
     if (offer.quantity * offer.unit.toBase < filters.minQuantityKg) return false;
   }
+  if (filters.q !== undefined && !containsAllWords(searchWords(filters.q), offer.texts)) return false;
   return true;
 }

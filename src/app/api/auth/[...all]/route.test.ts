@@ -49,7 +49,7 @@ describe("POST /api/auth: server log on a database error", () => {
     expect(response.status).toBe(500);
     expect(await response.text()).toBe("");
     const printed = errors.mock.calls.map((call) => call.map(String).join(" ")).join("\n");
-    expect(printed).toContain("POST /api/auth/sign-in/username: Datenbankfehler: DATABASE_URL fehlt");
+    expect(printed).toContain("POST /api/auth/sign-in/username: Datenbankfehler: DATABASE_URL is missing");
     expect(printed).not.toContain("rhein.polymer");
     expect(printed).not.toContain("auth_users");
   });

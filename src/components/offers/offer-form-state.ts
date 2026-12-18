@@ -1,6 +1,6 @@
 // State of the offer form as the inputs hold it (text), and its conversion to and from the validated offer input.
 // Pure – no React, no server import – so the conversion and the browser-side checks are tested on their own.
-import type { AttributeDefinition, Catalogue } from "@/server/domain/catalogue";
+import { OTHER_KEY, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
 import { applicableAttributes } from "@/server/domain/attributes";
 import { amountRule } from "@/server/domain/price";
 import { DELIVERY_TERMS, type DeliveryTerm, type PriceMode } from "@/server/domain/listing";
@@ -17,6 +17,8 @@ export type FormState = {
   categoryId: string;
   typeId: string;
   formId: string;
+  typeOther: string;
+  formOther: string;
   origin: string;
   legalStatus: string;
   wasteCode: string;
@@ -38,6 +40,7 @@ export type FormState = {
   maxDeliveryDistanceKm: string;
   packaging: string;
   loadingEquipment: string;
+  loadingEquipmentOther: string;
   evidenceStatus: string;
   datasheetAvailable: boolean;
   datasheetAccess: string;
@@ -68,6 +71,8 @@ export function fromInput(input: OfferInput, isNew = false): FormState {
     categoryId: text(input.categoryId),
     typeId: text(input.typeId),
     formId: text(input.formId),
+    typeOther: text(input.typeOther),
+    formOther: text(input.formOther),
     origin: text(input.origin),
     legalStatus: text(input.legalStatus),
     wasteCode: text(input.wasteCode),
@@ -89,6 +94,7 @@ export function fromInput(input: OfferInput, isNew = false): FormState {
     maxDeliveryDistanceKm: text(input.maxDeliveryDistanceKm),
     packaging: text(input.packaging),
     loadingEquipment: text(input.loadingEquipment),
+    loadingEquipmentOther: text(input.loadingEquipmentOther),
     evidenceStatus: text(input.evidenceStatus),
     datasheetAvailable: input.datasheetAvailable,
     datasheetAccess: input.datasheetAccess,
@@ -131,6 +137,10 @@ export function toBody(state: FormState, catalogue: Catalogue): { body: Record<s
     return parsed;
   };
   const id = (value: string) => (value === "" ? null : Number(value));
+  // A name is sent only while its "other" entry is chosen – switching away keeps it in the field, not in the offer.
+  const otherName = (key: string | undefined, name: string) => (key === OTHER_KEY ? name.trim() : null);
+  const typeKey = catalogue.types.find((type) => String(type.id) === state.typeId)?.key;
+  const formKey = catalogue.forms.find((form) => String(form.id) === state.formId)?.key;
   const withAmount = state.priceMode !== "" && amountRule(state.priceMode as PriceMode) !== "none";
   const recurring = state.frequency === "recurring";
 
@@ -157,6 +167,8 @@ export function toBody(state: FormState, catalogue: Catalogue): { body: Record<s
     categoryId: id(state.categoryId),
     typeId: id(state.typeId),
     formId: id(state.formId),
+    typeOther: otherName(typeKey, state.typeOther),
+    formOther: otherName(formKey, state.formOther),
     origin: state.origin,
     legalStatus: state.legalStatus,
     wasteCode: state.wasteCode,
@@ -182,6 +194,7 @@ export function toBody(state: FormState, catalogue: Catalogue): { body: Record<s
     maxDeliveryDistanceKm: number("maxDeliveryDistanceKm", state.maxDeliveryDistanceKm),
     packaging: state.packaging,
     loadingEquipment: state.loadingEquipment,
+    loadingEquipmentOther: otherName(state.loadingEquipment, state.loadingEquipmentOther),
     evidenceStatus: state.evidenceStatus,
     datasheetAvailable: state.datasheetAvailable,
     datasheetAccess: state.datasheetAccess,

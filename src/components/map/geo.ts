@@ -192,3 +192,12 @@ export function stackShifts(labels: ScreenBox[], hard: ScreenBox[], soft: Screen
 }
 
 const round = (value: number) => Math.round(value * 1e6) / 1e6;
+
+/**
+ * A map click meant for the map itself (park areas): it landed on the canvas, not on a marker, its name tag or a
+ * pathway label. MapLibre places markers inside the canvas container and reports their clicks as map clicks too, so
+ * a site number inside a park opened the park popup under the site popup (found 2026-12-06).
+ */
+export function onMapSurface(target: unknown, canvas: unknown): boolean {
+  return target !== null && target === canvas;
+}

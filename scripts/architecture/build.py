@@ -252,9 +252,7 @@ def database():
     b.append(path("M 600,344 V 288 Q 600,280 592,280 H 528", "db", "ah-db"))           # enquiries → sites
     b.append(label_left(610, 316, "FROM · TO", True))
     b.append(path("M 148,624 V 496", "db", "ah-db"))                                   # attribute_definitions → material_categories
-    b.append(path("M 412,624 V 592", "db", "ah-db"))                                   # offer_attribute_values → offers
-    b.append(path("M 296,700 H 264", "db", "ah-db"))                                   # offer_attribute_values → attribute_definitions
-    b.append(path("M 560,568 H 528", "db", "ah-db"))                                   # offer_delivery_options → offers
+    b.append(path("M 560,568 H 528", "db", "ah-db"))                                   # offer_photos → offers
     b.append(path("M 840,252 H 528", "auth", "ah-auth"))                               # auth_users → sites
     b.append(label(684, 240, "1 ACCOUNT : 1 SITE", True))
     b.append(path("M 1072,436 H 1084 Q 1092,436 1092,428 V 116 Q 1092,108 1084,108 H 1072", "auth", "ah-auth"))
@@ -268,19 +266,18 @@ def database():
     b.append(table(560, 64, 232, "industrial_parks", [("id", "PK"), ("slug", "UQ"), ("name · city", ""), ("latitude · longitude", ""),
                                                       ("radius_m · source_note", "")]))
     b.append(table(32, 344, 232, "material_categories", [("id", "PK"), ("key", "UQ"), ("name_en · name_de", ""), ("enabled", ""),
-                                                         ("+ material_types · _forms", "")]))
+                                                         ("unit_keys", "JSON"), ("+ material_types · _forms", "")]))
     b.append(table(296, 344, 232, "offers", [("id", "PK"), ("site_id", "FK"), ("status · revision", ""), ("title · description", ""),
                                             ("category_id · type_id", "FK"), ("form_id · unit_key", "FK"),
                                             ("quantity · min_lot", ""), ("price_mode · price_amount", ""),
-                                            ("expires_at · provenance", "")]))
+                                            ("expires_at · provenance", ""), ("delivery_options", "JSON"), ("attributes", "JSON")]))
     b.append(table(560, 344, 232, "enquiries", [("id", "PK"), ("offer_id", "FK"), ("from_site_id", "FK"), ("to_site_id", "FK"),
                                                ("topic · message", ""), ("response · responded_at", "")]))
-    b.append(table(560, 552, 232, "offer_delivery_options", [("offer_id · term", "PK"), ("named_place", ""),
-                                                            ("incoterms_version", ""), ("custom_note", "")]))
+    b.append(table(560, 552, 232, "offer_photos", [("offer_id", "PK"), ("data", "WebP"), ("stored_at", "")]))
     b.append(table(32, 624, 232, "attribute_definitions", [("id", "PK"), ("category_id", "FK"), ("key · data_type · unit", ""),
                                                           ("min_value · max_value", ""), ("forms · critical", "")]))
-    b.append(table(296, 624, 232, "offer_attribute_values", [("offer_id · attribute_id", "PK"), ("value_min · value_max", ""),
-                                                            ("comparator", ""), ("value_text", "")]))
+    b.append(table(296, 656, 232, "history  · all records", [("id", "PK"), ("entity · entity_id", ""), ("revision · action · status", ""),
+                                                            ("site_id · note · snapshot", "")]))
     b.append(table(840, 64, 232, "auth_users", [("id", "PK"), ("name", ""), ("email", "UQ"), ("username", "UQ"),
                                                 ("role", ""), ("site_id", "UQ"), ("company_name", ""), ("vat_id", ""),
                                                 ("material_interest", ""), ("created_at · updated_at", "")], True))
@@ -294,23 +291,19 @@ def database():
     b.append('<rect class="zone" x="16" y="816" width="1096" height="376" rx="10"/>')
     b.append(f'<rect class="sw c-db" x="32" y="832" width="14" height="14" rx="3"/><text class="zt" x="54" y="844">{e(rt)}</text>'
              f'<text class="zs" x="{round(54 + len(rt) * 9.5 + 16)}" y="844">schema.ts · Level 2, part 1 (2026-11-27)</text>')
-    for y in (904, 1008, 1112):
-        b.append(path(f"M 264,{y} H 296", "db", "ah-db"))                           # request_types / _forms / _revisions → requests
     b.append(path("M 560,904 H 528", "db", "ah-db"))                                   # request_responses → requests
-    b.append(path("M 840,1000 H 816 Q 808,1000 808,1008 V 1080 Q 808,1088 800,1088 H 528", "db", "ah-db"))  # request_criteria → requests
-    b.append(table(32, 864, 232, "request_types", [("request_id · type_id", "PK"), ("type_id → material_types", "")]))
-    b.append(table(32, 968, 232, "request_forms", [("request_id · form_id", "PK"), ("form_id → material_forms", "")]))
-    b.append(table(32, 1072, 232, "request_revisions", [("request_id · revision", "PK"), ("actor_user_id · action", ""), ("status · snapshot", "")]))
+    for i, t in enumerate(["LISTS ON THE ROW (JSON)", "type_ids · form_ids: catalogue ids,", "checked by requestProblems()", "criteria: by attribute key,",
+                           "required or preferred", "history: table history"]):
+        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="32" y="{888 + 20 * i}">{e(t)}</text>')
     b.append(table(296, 864, 232, "requests", [("id", "PK"), ("site_id", "FK"), ("status · revision", ""), ("title · description", ""),
                                               ("category_id · unit_key", "FK"), ("origins · quantity · min_lot", ""),
                                               ("needed_from · needed_until", ""), ("frequency · max_price_amount", ""),
-                                              ("evidence_status · provenance", ""), ("closure_reason · expires_at", "")]))
+                                              ("evidence_status · provenance", ""), ("closure_reason · expires_at", ""),
+                                              ("type_ids · form_ids", "JSON"), ("criteria", "JSON")]))
     b.append(table(560, 864, 232, "request_responses", [("id", "PK"), ("request_id", "FK"), ("from_site_id", "FK"), ("to_site_id", "FK"),
                                                        ("offer_id · optional", "FK"), ("request_revision", ""), ("message · reply", "")]))
-    b.append(table(840, 864, 232, "request_criteria", [("request_id", "PK"), ("attribute_id", "PK"), ("kind: required | preferred", ""),
-                                                      ("value_min · value_max", ""), ("value_text", "")]))
     for i, t in enumerate(["MATCHES", "not stored – computed from", "the current request and offer", "on every call (matching.ts)"]):
-        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{1064 + 20 * i}">{e(t)}</text>')
+        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{888 + 20 * i}">{e(t)}</text>')
     # Level 2 negotiations and exchanges (own band below the requests)
     nt = tr("Negotiations and exchanges")
     b.append('<rect class="zone" x="16" y="1208" width="1096" height="304" rx="10"/>')
@@ -318,7 +311,6 @@ def database():
              f'<text class="zs" x="{round(54 + len(nt) * 9.5 + 16)}" y="1236">schema.ts · Level 2, part 2 (2026-11-27)</text>')
     b.append(path("M 264,1296 H 296", "db", "ah-db"))                                   # proposal_revisions → negotiations
     b.append(path("M 560,1296 H 528", "db", "ah-db"))                                   # exchanges → negotiations
-    b.append(path("M 840,1296 H 792", "db", "ah-db"))                                   # exchange_events → exchanges
     b.append(path("M 676,1456 V 1488 Q 676,1496 668,1496 H 156 Q 148,1496 148,1488 V 1456", "db", "ah-db"))  # exchanges → accepted revision
     b.append(table(32, 1256, 232, "proposal_revisions", [("negotiation_id · revision", "PK"), ("proposed_by_site_id", "FK"),
                                                          ("quantity · unit_key", ""), ("payment_direction · price_amount", ""),
@@ -330,20 +322,22 @@ def database():
     b.append(table(560, 1256, 232, "exchanges", [("id", "PK"), ("negotiation_id", "UQ"), ("accepted_revision", "FK"),
                                                 ("status · revision", ""), ("planned_date · plan_note", ""),
                                                 ("received_quantity · quality_result", ""), ("simulated", "")]))
-    b.append(table(840, 1256, 232, "exchange_events", [("exchange_id · revision", "PK"), ("site_id", "FK"), ("action · status", ""), ("snapshot", "")]))
-    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(partial unique index)"]):
-        b.append(f'<text class="{"lbl" if i == 0 else "q"}" x="840" y="{1408 + 20 * i}">{e(t)}</text>')
-    more = ["FURTHER TABLES", "units · category_units", "offer_revisions (history)", "site_verification_events", "demo_cases (A–E, simulated)"]
-    for i, t in enumerate(more):
-        cls = "lbl" if i == 0 else "q"
-        b.append(f'<text class="{cls}" x="560" y="{708 + 20 * i}">{e(t)}</text>')
+    for i, t in enumerate(["ONE OPEN NEGOTIATION", "per offer and requesting site", "(partial unique index)", "", "HISTORY",
+                           "every saved state of an exchange", "is a row in history"]):
+        if t:
+            b.append(f'<text class="{"lbl" if t.isupper() else "q"}" x="840" y="{1280 + 20 * i}">{e(t)}</text>')
+    more = [(680, "HISTORY"), (700, "one table for offers, requests,"), (720, "exchanges, contracts, site checks"),
+            (748, "FURTHER TABLES"), (768, "units"), (788, "demo_cases (A–E, simulated)")]
+    for y, t in more:
+        b.append(f'<text class="{"lbl" if t.isupper() else "q"}" x="560" y="{y}">{e(t)}</text>')
     return svg("database", W, H, "KreiswertS database: main relationships",
                "Entity diagram: a company has sites, a site belongs to an industrial park and owns offers; offers reference the "
-               "material catalogue and carry delivery options and attribute values; enquiries link an offer with the sending and the "
-               "receiving site; each login in auth_users belongs to exactly one site. A material request of a site lists accepted types, "
-               "forms and criteria, keeps its history and receives responses from other sites. A negotiation links an offer, the two "
-               "sites and optionally a request; its proposal revisions are only inserted; an exchange points at the accepted revision "
-               "and keeps its own history.",
+               "material catalogue and carry delivery options and attribute values as JSON lists on the row, a cover photo in offer_photos; "
+               "enquiries link an offer with the sending and the receiving site; each login in auth_users belongs to exactly one site. "
+               "A material request of a site keeps accepted types, forms and criteria as JSON lists and receives responses from other "
+               "sites. A negotiation links an offer, the two sites and optionally a request; its proposal revisions are only inserted; "
+               "an exchange points at the accepted revision. One table history keeps every saved state of offers, requests, exchanges, "
+               "contracts and site verifications.",
                "".join(b))
 
 
@@ -360,58 +354,50 @@ TABLE_GROUPS = [
         ("companies", "main", "one company, several sites (VAT ID)"),
         ("sites", "main", "physical site – the centre of the data"),
         ("industrial_parks", "ref", "parks with centre and radius"),
-        ("site_verification_events", "history", "who verified which site, and why"),
     ]),
-    ("Negotiations and exchanges", "c-db", [
-        ("negotiations", "main", "two sites negotiate one offer"),
+    ("History", "c-db", [
+        ("history", "history", "saved states of all records"),
         ("proposal_revisions", "history", "every proposal, insert only"),
-        ("exchanges", "main", "planned, completed or cancelled"),
-        ("exchange_events", "history", "every change of an exchange"),
-    ]),
-    ("Contracts and payments", "c-db", [
-        ("contracts", "main", "immutable snapshot, two signatures"),
-        ("contract_events", "history", "created, signed, voided"),
-        ("payments", "main", "simulated payment of an exchange"),
-        ("payment_events", "history", "every change with its source"),
-    ]),
-    ("Material catalogue", "c-db", [
-        ("material_categories", "ref", "e.g. plastics, metals, wood"),
-        ("material_types", "ref", "types within a category"),
-        ("material_forms", "ref", "e.g. bales, granulate, sheets"),
-        ("units", "ref", "units with conversion factor"),
-        ("category_units", "link", "units allowed per category"),
-        ("attribute_definitions", "ref", "technical attributes per category"),
-    ]),
-    ("Offers", "c-db", [
-        ("offers", "main", "material offer of a site"),
-        ("offer_delivery_options", "detail", "accepted terms: 11 Incoterms 2020 + custom"),
-        ("offer_attribute_values", "detail", "values of the technical attributes"),
-        ("offer_revisions", "history", "one snapshot per saved state"),
-        ("enquiries", "main", "private question about one offer"),
-        ("demo_cases", "demo", "illustrative cases A–E"),
-    ]),
-    ("Material requests", "c-db", [
-        ("requests", "main", "what a site needs"),
-        ("request_types", "link", "accepted material types"),
-        ("request_forms", "link", "accepted forms"),
-        ("request_criteria", "detail", "required or preferred values"),
-        ("request_revisions", "history", "one snapshot per saved state"),
-        ("request_responses", "main", "a supplier answers a request"),
+        ("payment_events", "history", "every payment change with its source"),
     ]),
     ("Assessments", "c-db", [
         ("assessments", "main", "private feasibility and CO₂e check"),
         ("impact_factors", "ref", "emission factors with version"),
         ("chain_consents", "main", "release for the combined benefit"),
     ]),
-    ("Saved searches", "c-db", [
+    ("Material catalogue", "c-db", [
+        ("material_categories", "ref", "e.g. plastics, metals – with units"),
+        ("material_types", "ref", "types within a category"),
+        ("material_forms", "ref", "e.g. bales, granulate, sheets"),
+        ("units", "ref", "units with conversion factor"),
+        ("attribute_definitions", "ref", "technical attributes per category"),
+    ]),
+    ("Offers", "c-db", [
+        ("offers", "main", "material offer of a site"),
+        ("offer_photos", "detail", "one cover photo, re-encoded, goes with the offer"),
+        ("enquiries", "main", "private question about one offer"),
         ("saved_searches", "main", "filters a site wants to keep"),
         ("notifications", "main", "a new offer matches a search"),
+        ("listing_interests", "main", "quantity and optional offer for a listing interest"),
+        ("demo_cases", "demo", "illustrative cases A–E"),
     ]),
     ("Login (Better Auth)", "c-auth", [
         ("auth_users", "login", "one login, exactly one site"),
         ("auth_sessions", "login", "signed-in sessions"),
         ("auth_accounts", "login", "password hash per login"),
         ("auth_verifications", "login", "tokens for password reset"),
+    ]),
+    ("Material requests", "c-db", [
+        ("requests", "main", "what a site needs, with criteria"),
+        ("request_responses", "main", "a supplier answers a request"),
+    ]),
+    ("Negotiations and exchanges", "c-db", [
+        ("negotiations", "main", "two sites negotiate one offer"),
+        ("exchanges", "main", "planned, completed or cancelled"),
+    ]),
+    ("Contracts and payments", "c-db", [
+        ("contracts", "main", "immutable snapshot, two signatures"),
+        ("payments", "main", "simulated payment of an exchange"),
     ]),
 ]
 KIND_TAG = {"detail": "DETAIL", "link": "LINK", "history": "HISTORY", "ref": "REFERENCE", "demo": "DEMO"}
@@ -513,7 +499,7 @@ def status():
     b.append(state(X[0], 276, SW, "pending", "Profile + drafts only", "cc c-open"))
     b.append(state(X[1], 276, SW, "verified", "Full access", "done"))
     b.append(state(X[2], 276, SW, "declined", "Read only", "stop"))
-    b.append('<text class="q" x="868" y="296">A decision can be revised;</text><text class="q" x="868" y="316">every change is a row in</text><text class="q" x="868" y="336">site_verification_events.</text>')
+    b.append('<text class="q" x="868" y="296">A decision can be revised;</text><text class="q" x="868" y="316">every change is a row in</text><text class="q" x="868" y="336">the table history.</text>')
     b.append(heading(436, "Negotiation", "negotiations.status · revisions are only inserted"))
     b.append(step(0, 504, "ACCEPT"))
     b.append(path(f"M {mid[0]},476 V 460 Q {mid[0]},452 {mid[0] + 8},452 H {mid[2] - 8} Q {mid[2]},452 {mid[2]},460 V 476", "bad", "ah-bad"))
@@ -608,13 +594,15 @@ body{margin:0;background:var(--canvas);color:var(--ink);font:16px/1.6 Inter,ui-s
 header.hero{display:grid;gap:16px;margin-bottom:48px}
 .eyebrow{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,Consolas,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
 h1{font-size:44px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
-.lead{font-size:19px;line-height:1.55;max-inline-size:58ch;margin:0;text-wrap:pretty}
+.lead{font-size:19px;line-height:1.55;margin:0;text-wrap:pretty}
 h2{display:flex;align-items:center;gap:12px;font-size:28px;line-height:1.2;margin:0 0 8px;font-weight:700;text-wrap:balance}
 h2 .num{font:600 15px/1 ui-monospace,"SF Mono",Menlo,monospace;color:var(--muted);margin-right:12px}
 h3{font-size:20px;line-height:1.25;margin:0;font-weight:650;text-wrap:balance}
 .ic{inline-size:28px;block-size:28px;flex:none;padding:6px;box-sizing:content-box;border-radius:8px;background:var(--mint);color:var(--ink)}
 section{margin-top:64px}
-section>p.intro{max-inline-size:68ch;margin:0 0 24px;text-wrap:pretty}
+section>p.intro{margin:0 0 24px;text-wrap:pretty}
+/* justified prose: long paragraphs in wide columns only; legends and code-heavy text (3+ code) stay ragged, narrow screens ragged (text-format §4) */
+@media (min-width:60em){:is(.lead,section>p.intro,figure>figcaption,.tfewer p,.comp>p):not(:has(code~code~code)){text-align:justify;hyphens:auto}}
 .stack{display:grid;grid-template-columns:1.15fr 1fr 1.25fr .95fr;gap:16px;margin-top:8px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:20px;min-width:0}
 .card .k{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
@@ -652,6 +640,8 @@ p code,td code,li code,figcaption code{display:inline-block;max-inline-size:100%
 .tw::-webkit-scrollbar{height:6px}.tw::-webkit-scrollbar-thumb{background:var(--line-strong);border-radius:3px}
 table{border-collapse:collapse;width:100%;min-width:760px;font-size:15px;line-height:1.45}
 th,td{text-align:left;padding:10px 16px;border-bottom:1px solid var(--line);vertical-align:top}
+/* long paths and names may break anywhere, so the table fits its frame instead of scrolling */
+.tw td{overflow-wrap:anywhere}
 th{font:600 13px/1.4 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--zone)}
 tr:last-child td{border-bottom:0}
 td.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;white-space:nowrap}
@@ -665,10 +655,10 @@ td.m{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;white-spa
 .steps li::before{content:counter(s);font:700 15px/1 ui-monospace,monospace;inline-size:30px;block-size:30px;border-radius:6px;display:grid;place-items:center;background:var(--ink);color:var(--canvas)}
 .steps b{font-size:17px}
 .steps p{margin:0;font-size:15px}
-.cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.card.os{margin-top:16px;display:grid;gap:12px}.card.os>p{margin:0;max-inline-size:80ch}.osgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.osb{min-width:0;display:grid;gap:8px;align-content:start}.osh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}.osh b{font-size:17px}.osh span{font-size:14px;color:var(--muted)}.ossteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}.ossteps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.ossteps li>*:not(.n){grid-column:2}.ossteps .n{grid-row:1;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;font:700 13px/1 ui-monospace,monospace}.ossteps b{font-size:15px;line-height:24px}.ossteps .note{margin:0;font-size:14px}.ossteps .box{background:var(--code);border-radius:6px;padding:8px 10px;display:grid;gap:6px}.ossteps .box code{display:block;background:none;padding:0 0 0 16px;text-indent:-16px;border-radius:0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:none}
+.cmds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.card.os{margin-top:16px;display:grid;gap:12px}.card.os>p{margin:0}.osgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}.osb{min-width:0;display:grid;gap:8px;align-content:start}.osh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0}.osh b{font-size:17px}.osh span{font-size:14px;color:var(--muted)}.ossteps{list-style:none;margin:0;padding:0;display:grid;gap:14px}.ossteps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:10px;row-gap:4px;align-items:start}.ossteps li>*:not(.n){grid-column:2}.ossteps .n{grid-row:1;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);display:grid;place-items:center;font:700 13px/1 ui-monospace,monospace}.ossteps b{font-size:15px;line-height:24px}.ossteps .note{margin:0;font-size:14px}.ossteps .box{background:var(--code);border-radius:6px;padding:8px 10px;display:grid;gap:6px}.ossteps .box code{display:block;background:none;padding:0 0 0 16px;text-indent:-16px;border-radius:0;font:13px/1.5 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-inline-size:none}
 .cmds .card{display:grid;gap:10px;align-content:start}
 footer{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);font-size:15px}
-footer p{margin:0;max-inline-size:80ch}
+footer p{margin:0}
 a{color:inherit;text-underline-offset:3px}
 .c-fe{--c:var(--fe);--t:var(--fe-t)}.c-app{--c:var(--app);--t:var(--app-t)}.c-auth{--c:var(--auth);--t:var(--auth-t)}.c-zod{--c:var(--zod);--t:var(--zod-t)}.c-dal{--c:var(--dal);--t:var(--dal-t)}.c-db{--c:var(--db);--t:var(--db-t)}.c-open{--c:var(--open);--t:var(--open-t)}.c-run{--c:var(--run);--t:var(--run-t)}
 .node.cc{fill:var(--t);stroke:var(--c);stroke-width:1.4}
@@ -704,7 +694,7 @@ a{color:inherit;text-underline-offset:3px}
 .tkinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:24px}
 @media (max-width:900px){.tkinds{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.tkinds{grid-template-columns:minmax(0,1fr)}}
 .tkinds .kpi p{margin:4px 0 0;font-size:15px;line-height:1.5;text-wrap:pretty}
-.tfewer{margin-top:24px;display:grid;gap:8px}.tfewer p{margin:0;max-inline-size:68ch;text-wrap:pretty}
+.tfewer{margin-top:24px;display:grid;gap:8px}.tfewer p{margin:0;text-wrap:pretty}
 .tsub{margin:48px 0 8px}
 .bar{block-size:8px;border-radius:4px;background:var(--line);overflow:hidden;inline-size:100%}
 .bar i{display:block;block-size:100%;background:var(--ok)}
@@ -718,10 +708,10 @@ a{color:inherit;text-underline-offset:3px}
 .stlegend .s-later i{border-style:dashed}
 td.s-na{color:var(--muted)}
 table.fns{table-layout:fixed;min-width:880px}table.fns th:nth-child(1){width:27%}table.fns th:nth-child(2){width:25%}table.fns th:nth-child(3){width:30%}table.fns th:nth-child(4){width:18%}table.fns td.m{white-space:normal}.fnl{display:grid;gap:2px}.fnl span{overflow-wrap:anywhere}table.fns .chip{white-space:normal}table.fns .chip .nw{white-space:nowrap}
-table.fm{min-width:1040px}
+table.fm{min-width:880px;table-layout:fixed}table.fm th:nth-child(1){width:21%}table.fm th:nth-child(2),table.fm th:nth-child(3),table.fm th:nth-child(4){width:17%}table.fm th:nth-child(6){width:128px}table.fm .pcell{min-width:0}
 table.fm td{font-size:14px}
 table.fm td i{font-style:normal;margin-right:2px}
-table.fm td:first-child{min-width:230px}
+table.fm td:first-child{min-width:0}
 .fd{display:block;font-size:14px;color:var(--muted);margin-top:2px}
 tr.grp td{background:var(--zone);font-weight:700;font-size:15px}
 .gnum{display:inline-grid;place-items:center;inline-size:24px;block-size:24px;border-radius:5px;background:var(--ink);color:var(--canvas);font:700 13px/1 ui-monospace,monospace;margin-right:10px}
@@ -748,9 +738,10 @@ tr.grp td{background:var(--zone);font-weight:700;font-size:15px}
 .det li+li{margin-top:4px}
 .conv{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px;align-items:start}
 .conv .card p{margin:0}.conv .card p+p{font-size:15px}
-table.api{min-width:1100px}
+table.api{min-width:760px;table-layout:fixed}table.api th:nth-child(1){width:29%}table.api th:nth-child(2){width:13%}table.api th:nth-child(3){width:18%}table.api th:nth-child(5){width:96px}
 table.api td{font-size:14px}
-table.api td.m{white-space:nowrap}table.api td:nth-child(2){min-width:130px}
+table.api td.m{white-space:normal}table.api .chip{white-space:normal}table.api td:nth-child(2){min-width:130px}
+table.api td{vertical-align:middle}table.api td:nth-child(4){min-width:280px}
 td.in{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
 .ast{display:inline-flex;gap:6px;align-items:center;white-space:nowrap;padding:1px 8px;border-radius:4px;font-size:13.5px;font-weight:600;border:1px solid transparent}
 .ast i,.stlegend li i{font-style:normal}
@@ -758,6 +749,7 @@ td.in{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:13px}
 .a-planned i,.ast.a-planned{background:var(--open-t);color:var(--open)}
 .a-proposed i,.ast.a-proposed{border:1px dashed var(--line-strong)}
 @media (max-width:900px){.comps,.conv,.comp.wide .fns{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi.wide{grid-column:1/-1}}
+@media (max-width:480px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* SVG roles */
 .bg{fill:var(--surface)}
 .zone{fill:var(--zone);stroke:var(--line);stroke-width:1}
@@ -843,19 +835,23 @@ FEATURE_GROUPS = [
         ("Log in, log out, password recovery", "Username or email; reset link valid 30 minutes, usable once",
          [("done", "auth_* tables"), ("done", "Better Auth + hooks"), ("done", "/api/auth/*"), ("done", "/login · /forgot-password")]),
         ("Site verification", "New sites are pending until the administrator decides",
-         [("done", "sites · site_verification_events"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
+         [("done", "sites · history"), ("done", "decideVerification()"), ("done", "/api/admin/sites"), ("done", "/admin/verification")]),
         ("Account settings", "Profile, contact, visibility, password",
          [("done", "sites"), ("done", "getMySite() · updateMySite()"), ("done", "GET · PUT /api/my/site"), ("done", "/account")]),
+        ("Confirm the email address", "Only with a mail server: no login before the button behind the link was pressed",
+         [("done", "auth_verifications"), ("done", "sendLink()"), ("done", "GET /api/auth/verify-email"), ("done", "/verify-email")]),
+        ("Own data", "Download everything as one file; close the account – refused while a contract, exchange or payment is open",
+         [("done", "all tables of the site"), ("done", "exportMyData() · closeMyAccount()"), ("done", "/api/my/account/export · /close"), ("done", "/account")]),
         ("German / English", "Language switch, all texts in both languages",
          [("na", ""), ("done", "getLocale()"), ("na", ""), ("done", "switch in the header")]),
     ]),
     ("1", "Offers", "Level 1 · live", [
-        ("Create, edit, preview, publish", "Draft first; publishing needs a verified site and a complete offer",
-         [("done", "offers · offer_delivery_options"), ("done", "offerProblems() · publishOffer()"), ("done", "/api/my/offers"), ("done", "/my-offers/new · …/preview")]),
+        ("Create, edit, preview, publish", "Draft first; required fields first, optional ones folded below; Publish above and below the preview",
+         [("done", "offers.delivery_options"), ("done", "offerProblems() · publishOffer()"), ("done", "/api/my/offers"), ("done", "/my-offers/new · …/preview")]),
         ("Technical attributes per material form", "Fields follow category → type → form; unknown stays unknown",
          [("done", "attribute_definitions · _values"), ("done", "applicableAttributes()"), ("done", "GET /api/catalogue"), ("done", "offer form")]),
         ("Lifecycle and history", "draft → active → closed; expiry after 30 days; stale edits rejected",
-         [("done", "offers.revision · offer_revisions"), ("done", "effectiveOfferStatus()"), ("done", "…/publish · /renew · /close"), ("done", "/my-offers")]),
+         [("done", "offers.revision · history"), ("done", "effectiveOfferStatus()"), ("done", "…/publish · /renew · /close"), ("done", "/my-offers")]),
         ("Dashboard", "Own offers, drafts and enquiries at a glance",
          [("done", "offers · enquiries"), ("done", "listMyOffers()"), ("done", "GET /api/my/offers"), ("done", "/dashboard")]),
     ]),
@@ -878,8 +874,10 @@ FEATURE_GROUPS = [
     ("3", "Public pages and administration", "Level 1 · live", [
         ("Public regional map", "Allow-listed projection: areas, named sites, simulated pathways",
          [("done", "demo_cases"), ("done", "publicMap()"), ("done", "GET /api/public/map"), ("done", "/regional-map")]),
-        ("About, help, legal placeholders", "What the prototype is and is not",
+        ("About, help", "What the prototype is and is not",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/about · /help")]),
+        ("Legal pages", "Legal notice, privacy policy, terms – drafts with gaps until a lawyer has written them",
+         [("na", ""), ("na", ""), ("na", ""), ("part", "/imprint · /privacy · /terms")]),
         ("Guide", "Function 46 · Duties of both sides, by-product or waste, course of a cooperation, sources – no legal advice",
          [("na", ""), ("na", ""), ("na", ""), ("done", "/guide · footer link")]),
         ("Reference data", "Catalogue, units, parks; switch a category on or off",
@@ -891,13 +889,13 @@ FEATURE_GROUPS = [
     ]),
     ("4", "Material requests and matching", "Level 2 · part 1 · live", [
         ("Publish a material request", "L2-001 · Accepted types and forms, origin, quantity, timing, criteria, price ceiling – no offer needed",
-         [("done", "requests · request_types · _forms · _criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
+         [("done", "requests.type_ids · form_ids · criteria"), ("done", "requestProblems() · publishRequest()"), ("done", "/api/my/requests"), ("done", "/my-requests/new · /requests/[id]")]),
         ("Browse open requests", "L2-002 · Own park first, then a wider area with the same filters",
          [("done", "requests · sites"), ("done", "searchRequests() · getRequest()"), ("done", "GET /api/requests"), ("done", "/requests · /requests/[id]")]),
         ("Respond to a request", "L2-003 · One response per site, optionally with an own active offer; the requester replies once",
          [("done", "request_responses"), ("done", "createResponse() · replyToResponse()"), ("done", "…/responses · …/reply"), ("done", "/requests/[id] · /my-requests")]),
         ("Manage own requests", "L2-004 · Edit with history and stale-edit check; close as fulfilled or withdrawn; renew",
-         [("done", "request_revisions"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
+         [("done", "history (request)"), ("done", "updateRequest() · closeRequest()"), ("done", "…/publish · /renew · /close"), ("done", "/my-requests")]),
         ("Explained matching", "L2-005 · Request against offer, criterion by criterion: four results, no score",
          [("na", "computed, not stored"), ("done", "evaluateMatch() · getMatch()"), ("done", "GET /api/matches"), ("done", "/matches · comparison page")]),
         ("Requests on the industrial map", "L2-002 · Open requests of the same area and material filters as square markers",
@@ -911,7 +909,7 @@ FEATURE_GROUPS = [
         ("Accept, decline, withdraw", "D16 · Only the counterpart accepts the current revision; accepted terms are locked",
          [("done", "negotiations.status"), ("done", "acceptProposal() · endNegotiation()"), ("done", "…/accept · /decline · /withdraw"), ("done", "/negotiations/[id]")]),
         ("Exchanges", "L2-011 · Planned → completed or cancelled; the receiving site records quantity and quality",
-         [("done", "exchanges · exchange_events"), ("done", "planExchange() · completeExchange()"), ("done", "/api/my/exchanges"), ("done", "/exchanges · /exchanges/[id]")]),
+         [("done", "exchanges · history"), ("done", "planExchange() · completeExchange()"), ("done", "/api/my/exchanges"), ("done", "/exchanges · /exchanges/[id]")]),
     ]),
     ("6", "Feasibility and impact", "Level 2 · part 3 · live", [
         ("Economic feasibility", "L2-007 · Delivered cost and net proceeds with shared freight, own costs, baseline, break-even",
@@ -923,7 +921,7 @@ FEATURE_GROUPS = [
     ]),
     ("7", "Contract, payment, chain benefit", "Level 2 · part 4 · live", [
         ("Contract", "L2-012 · Frozen snapshot of the accepted revision with a SHA-256 fingerprint; both sites sign, execution derived",
-         [("done", "contracts · contract_events"), ("done", "createContract() · signContract() · contractExecution()"), ("done", "…/contract · /api/my/contracts/[id]/sign · /void"), ("done", "/contracts/[id]")]),
+         [("done", "contracts · history"), ("done", "createContract() · signContract() · contractExecution()"), ("done", "…/contract · /api/my/contracts/[id]/sign · /void"), ("done", "/contracts/[id]")]),
         ("Simulated payment", "L2-013 · Amount from the signed terms; pending → authorised → captured / refunded; signed provider confirmation",
          [("done", "payments · payment_events"), ("done", "createPayment() · handleProviderEvent() · SimulatedProvider"), ("done", "…/payments · /api/my/payments/[id]/… · /api/payments/webhook"), ("done", "/exchanges/[id]")]),
         ("Sourced emission factors", "D18 · UBA, IPCC and Plastics Europe values with document link; the rest stay example values",
@@ -980,7 +978,8 @@ COMPONENTS = [
      "What users see. Pages are React Server Components rendered on the server; only interactive parts run in the browser (<code>\"use client\"</code>).",
      ["src/app/(platform)/", "src/app/about/ · regional-map/ · help/", "src/app/login/ · register/", "src/components/", "src/i18n/"],
      [("(platform)/layout.tsx · gate.tsx", "Frame of the company platform and the access decision per page: redirect, notice or page"),
-      ("OfferForm · OfferLivePreview", "Create / edit an offer: sections, fields per material form, live preview"),
+      ("OfferForm · OfferLivePreview", "Create / edit an offer: required sections first, optional ones folded below, fields per material form, live preview"),
+      ("PhotoViewer", "A picture opens larger in a dialog – offer cards, offer detail, request cards"),
       ("OfferCard · OfferDetailView", "The same card and detail in search, map, profile, preview"),
       ("LiveMap · geo.ts · region.ts", "Interactive map (MapLibre + OpenFreeMap tiles): zoom, full screen, popups; parks, radius and pathways as layers; home district with BKG VG250 boundary, level bar and name tags"),
       ("SearchFilters", "Plain GET form – the URL carries the whole search, so “wider area” keeps every filter"),
@@ -989,16 +988,15 @@ COMPONENTS = [
       "Never imports <code>@/server/db</code> – data comes from DAL functions or <code>/api</code>."]),
     ("c-node", "Node.js", "runtime · runs the server",
      "The JavaScript runtime on the server. One Node.js process runs Next.js – pages, route handlers, Better Auth, Zod, the DAL and Drizzle with its database pool. The browser never runs this code.",
-     ["package.json", ".nvmrc", ".env", "scripts/seed.mjs", "scripts/data-csv.mjs", "scripts/e2e-level1.mjs · e2e-level2.mjs · e2e-map.mjs"],
+     ["package.json", ".nvmrc", ".env", "scripts/seed.mjs", "scripts/data-csv.mjs", "scripts/e2e.mjs"],
      [("npm run dev", "Development server with hot reload on <code>http://localhost:3000</code>"),
       ("npm run build · npm start", "Production build, then the production server"),
       ("npm run check", "TypeScript check + Vitest tests – must pass before every commit"),
-      ("npm run db:push · db:seed", "Write the schema to the database · reference data and (with <code>--demo</code>) the fictional demo data"),
+      ("npm run db:migrate · db:seed", "Apply the SQL migrations in <code>drizzle/</code> · reference data and (with <code>--demo</code>) the fictional demo data"),
       ("npm run data:export · data:import", "Region data as CSV for spreadsheets – how another region sets up the platform: <code>docs/REPLICATION.md</code>"),
-      ("node scripts/e2e-level1.mjs", "The four user scenarios and the negative tests against an own test instance"),
-      ("node scripts/e2e-level2.mjs", "One acceptance and one negative test per Level 2 requirement L2-001 … L2-008 and L2-011, the circularity overview"),
-      ("node scripts/e2e-map.mjs", "Requests on the map and volume aggregation (AT/NT-L2-010), public map pages")],
-     ["Version: Node.js ≥ 20.9 (<code>.nvmrc</code>: 20); Node 24 works too.",
+      ("npm run e2e", "Seven acceptance suites, each with a fresh database and an own server"),
+      ("docker compose up -d --build", "The whole platform on a server: <code>docs/OPERATIONS.md</code>")],
+     ["Version: Node.js 24 (<code>.nvmrc</code>); 20.9 is the minimum.",
       "<code>pg</code> is loaded by Node at runtime, not bundled (<code>serverExternalPackages</code>).",
       "Modules marked <code>server-only</code> can only run here – never in the browser.",
       "Vitest stays on 4.x: version 5 breaks <code>npm install</code> with npm 10."]),
@@ -1027,7 +1025,7 @@ COMPONENTS = [
      "Checks every input before it reaches the database. One schema gives both the check and the TypeScript type.",
      ["src/server/validation/common.ts", "src/server/validation/offers.ts", "src/server/validation/sites.ts", "src/server/validation/registration.ts", "src/server/validation/requests.ts"],
      [("offerInput · offerUpdate", "Body of an offer; a draft needs only a title. Fields the server sets are dropped"),
-      ("offerSearchQuery", "Filters of list and map: scope, radius, type, form, origin, frequency, delivery, minimum quantity"),
+      ("offerSearchQuery", "Filters of list and map: scope, radius, search term, type, form, origin, frequency, delivery, minimum quantity"),
       ("siteRegistration · siteProfile", "Site step of the registration · what a site may change itself"),
       ("requestInput · requestSearchQuery · responseInput", "Body of a request, the search over requests, a response with an optional own offer"),
       ("line() · paragraph()", "Text without control or invisible characters – two names never look alike while being different")],
@@ -1037,7 +1035,7 @@ COMPONENTS = [
      "The only way to the data. Every function starts with the access rule and returns exactly the fields that viewer may see.",
      ["src/server/access.ts", "src/server/dal/offers.ts", "src/server/dal/offer-view.ts", "src/server/dal/sites.ts", "src/server/dal/enquiries.ts", "src/server/dal/map.ts", "src/server/dal/admin.ts", "src/server/dal/alerts.ts", "src/server/dal/assessments.ts", "src/server/dal/contracts.ts · payments.ts · chain.ts · journey.ts", "src/server/dal/requests.ts · request-view.ts", "src/server/dal/matches.ts"],
      [("requireSite · requireVerifiedSite · requireBrowse · requireAdmin", "Access rules as functions; a refusal becomes 401, 403 or 404"),
-      ("searchOffers(viewer, query)", "Local park or radius with the same filters; only active offers of verified sites"),
+      ("searchOffers(viewer, query)", "Local park or radius with the same filters; search term: every word in title, description or an “other” name; only active offers of verified sites"),
       ("createOffer · updateOffer · publishOffer · closeOffer", "Owner from the session; ownership in every write; revision check"),
       ("offerCard() · offerDetail() · publicMap()", "Allow-lists: what a member sees, what the public sees"),
       ("createEnquiry · respondToEnquiry", "Private between two sites; limits counted under a lock"),
@@ -1051,7 +1049,7 @@ COMPONENTS = [
     ("c-rule", "Domain rules", "pure functions",
      "Plain data and functions without a database: value lists, status flows and the rules of an offer. Used by server and browser alike.",
      ["src/server/domain/listing.ts", "src/server/domain/status.ts", "src/server/domain/publish.ts", "src/server/domain/attributes.ts", "src/server/domain/price.ts · delivery.ts · units.ts · geo.ts", "src/server/domain/request-rules.ts", "src/server/domain/matching.ts", "src/server/domain/negotiation.ts · journey.ts", "src/server/domain/feasibility.ts · environment.ts"],
-     [("offerProblems(offer, catalogue, mode)", "What must be valid in a draft and complete before publishing"),
+     [("offerProblems(offer, catalogue, mode)", "What must be valid in a draft and complete before publishing – with upper limits: 500 t per listing, 100 000 € per unit, dates at most two years ahead"),
       ("applicableAttributes · attributeProblems", "Which technical fields apply to a form and whether the values are valid"),
       ("effectiveOfferStatus · offerFlow", "draft, active, expired (derived), closed"),
       ("RESPONSIBILITIES · payerOf · convertPrice", "Who loads, transports, unloads · who pays · €/t ↔ €/kg only within mass"),
@@ -1102,11 +1100,19 @@ API_GROUPS = [
          "always the same answer · the link is single-use and valid 30 minutes", "live"),
         ("POST", "/api/auth/reset-password · /change-password", "c-auth", "everyone · account", "token + newPassword · currentPassword + newPassword",
          "password changed, other sessions ended", "live"),
+        ("GET", "/api/auth/verify-email", "c-auth", "everyone", "token from the mail, callbackURL",
+         "address confirmed, nobody is logged in · only with a mail server", "live"),
         ("POST", "/api/auth/sign-out", "c-auth", "account", "–", "session deleted", "live"),
+        ("POST", "/api/dev/demo-login", "c-auth", "local next dev on 127.0.0.1 only", "login (one of the demo logins)",
+         "session cookie – the passwords of <code>.env.demo</code> stay on the server · 404 in every build and on a dev server reachable from the network", "live"),
         ("POST", "/api/registration/site", "c-dal", "account without a site", "industry, siteName, address, parkId?, contact, capabilities",
          "<code>{ siteId }</code> – site created as pending · 409 if the account already has one", "live"),
         ("GET · PUT", "/api/my/site", "c-dal", "own site", "profile: description, contact, capabilities, visibility",
          "own site with address and verification status · never changes status, address or company", "live"),
+        ("GET", "/api/my/account/export", "c-dal", "own account", "–",
+         "everything stored as one JSON file · 5 per hour", "live"),
+        ("POST", "/api/my/account/close", "c-dal", "own account", "password, confirm",
+         "login deleted, records of deals stay · 403 <code>WRONG_PASSWORD</code> · 409 <code>OPEN_BUSINESS</code>", "live"),
         ("GET", "/api/health", "c-db", "everyone", "–", "<code>{ ok: true, db: \"up\" }</code> · 503 when the DB is down", "live"),
     ]),
     ("1", "Offers of the own site", [
@@ -1114,6 +1120,8 @@ API_GROUPS = [
          "list of own offers in every status · <code>{ id, revision }</code> of the new draft", "live"),
         ("GET · PUT · DELETE", "/api/my/offers/[id]", "c-dal", "owner", "offer fields + expectedRevision",
          "edit form data · 409 <code>STALE</code> with <code>currentRevision</code> · 422 with fields · delete only drafts", "live"),
+        ("PUT · DELETE", "/api/my/offers/[id]/photo", "c-dal", "owner", "data (base64 of a JPG, PNG or WebP ≤ 5 MB)",
+         "<code>{ photo }</code> – stored only as a picture the server drew anew (no metadata) · 422 <code>PHOTO_TYPE</code> · <code>PHOTO_UNREADABLE</code>", "live"),
         ("POST", "/api/my/offers/[id]/publish · /renew", "c-dal", "owner, verified site", "expectedRevision?",
          "<code>{ id, revision, expiresAt }</code> · 422 lists what is missing · 403 <code>NOT_VERIFIED</code>", "live"),
         ("POST", "/api/my/offers/[id]/close", "c-dal", "owner", "–", "<code>{ status: \"closed\" }</code> – safe to repeat", "live"),
@@ -1122,16 +1130,18 @@ API_GROUPS = [
     ]),
     ("2", "Discovery and contact", [
         ("GET", "/api/offers", "c-dal", "verified site · administrator",
-         "scope (park | radius), radiusKm, parkId?, typeId?, formId?, origin?, frequency?, delivery?, minQuantityKg?, sort?, limit?",
+         "scope (park | radius), radiusKm, parkId?, q?, typeId?, formId?, origin?, frequency?, delivery?, minQuantityKg?, sort?, limit?",
          "<code>{ scope, park, offers[], total, withoutLocation, needsArea }</code> – each offer with <code>distanceKm</code> (null = unknown) and <code>urgent</code>", "live"),
         ("GET", "/api/offers/[id]", "c-dal", "verified site · owner", "id",
          "full detail · <code>{ unavailable: true }</code> once closed or expired · 404 for another site’s draft", "live"),
         ("POST", "/api/offers/[id]/enquiries", "c-dal", "verified site", "topic, message",
          "<code>{ id, ref }</code> · 409 own or unavailable offer · 429 above 5 per offer or 30 per day", "live"),
+        ("GET", "/api/offers/[id]/photo", "c-dal", "whoever may see the offer · owner always", "id",
+         "the cover photo (WebP, re-encoded on upload) · 404 without a photo or without access", "live"),
         ("GET", "/api/sites · /api/sites/[id]", "c-dal", "verified site · administrator", "q?, industry?, capability?, parkId?",
          "directory and profile – park and city, never the street; contact only if the site shows it", "live"),
         ("GET", "/api/map", "c-dal", "verified site · administrator", "same query as /api/offers",
-         "parks, sites (position rounded to ~100 m) and the offers of that search", "live"),
+         "parks, sites (position rounded to ~100 m) and the offers of that search", "live"),
         ("GET · POST", "/api/my/saved-searches", "c-dal", "own site · saving: verified site", "name, query (query string of /offers)",
          "the site’s saved searches · <code>{ id }</code> · 422 <code>TOO_MANY</code> above 20 per site", "live"),
         ("DELETE", "/api/my/saved-searches/[id]", "c-dal", "own site", "–", "<code>{ id }</code> – its notices go with it · 404 for another site’s search", "live"),
@@ -1166,7 +1176,7 @@ API_GROUPS = [
         ("GET · POST", "/api/my/responses · /[id]/reply", "c-dal", "own site · requester", "reply",
          "received and sent responses, older request versions marked · one reply (409 if answered)", "live"),
         ("GET", "/api/matches", "c-dal", "verified site", "–",
-         "per own active listing up to 20 candidates, best first; the rest and incompatible pairs only counted", "live"),
+         "per own active listing up to 20 candidates, best first; related offers and requests as distance-ordered recommendations", "live"),
         ("GET", "/api/matches/[requestId]/[offerId]", "c-dal", "verified site, owner of one side", "requestId, offerId",
          "every criterion with its outcome, the result, preparation steps and possible processors", "live"),
     ]),
@@ -1244,7 +1254,7 @@ def api_section():
 _DB = "PostgreSQL 17 + user + database"
 _PKG = ("Packages", "", ["npm install"])
 _ENV_NOTE = "Paste the printed secret into <code>BETTER_AUTH_SECRET</code> in <code>.env</code>."
-_TABLES = ("Tables", "", ["npm run db:push"])
+_TABLES = ("Tables", "", ["npm run db:migrate"])
 SETUP_OS = [
     ("macOS", "Terminal · Homebrew", [
         ("Tools", "Needs Homebrew (brew.sh).", ["brew install node git"]),
@@ -1294,6 +1304,7 @@ def page():
         ("listSavedSearches · createSavedSearch · deleteSavedSearch · listNotifications · markNotificationsRead · notifySavedSearches", '<span class="chip c-dal">server/dal/alerts.ts</span>', "Saved searches and notices of the own site; the check when an offer is published", "/offers, /notifications, header bell"),
         ("createEnquiry · listEnquiries · respondToEnquiry", '<span class="chip c-dal">server/dal/enquiries.ts</span>', "Contact about one offer, private between two sites", "offer detail, dashboard"),
         ("registerSite · getMySite · listSites · getSiteProfile", '<span class="chip c-dal">server/dal/sites.ts</span>', "Site step of the registration, own profile, directory", "/register/site, /account, /companies"),
+        ("exportMyData · closeMyAccount", '<span class="chip c-dal">server/dal/account.ts</span>', "Own data as one file · closing the account, records of deals stay for the other site", "/account"),
         ("memberMap · publicMap", '<span class="chip c-dal">server/dal/map.ts</span>', "Map data for members · allow-listed public projection", "/map, /regional-map"),
         ("searchRequests · getRequest · listMyRequests", '<span class="chip c-dal">server/dal/requests.ts</span>', "Open requests in the own park or a radius, one request, own requests in every status", "/requests, /my-requests"),
         ("createRequest · updateRequest · publishRequest · renewRequest · closeRequest · deleteRequestDraft", '<span class="chip c-dal">server/dal/requests.ts</span>', "Every change of an own request, with revision check", "request form, /my-requests"),
@@ -1344,7 +1355,7 @@ def page():
              '<button type="button" data-theme-set="light" aria-pressed="true"><span aria-hidden="true">☀</span>Light</button>'
              '<button type="button" data-theme-set="dark" aria-pressed="false"><span aria-hidden="true">☾</span>Dark</button>'
              '</div></div></div><main class="wrap">')
-    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-11-28</p>'
+    H.append('<header class="hero"><p class="eyebrow">KreiswertS · architecture · Level 1 + Level 2 complete · as of 2026-12-10</p>'
              '<h1>How the platform works – and how to build on it</h1>'
              '<p class="lead">One Next.js project holds the pages and the API of the material marketplace: offers (Level 1), requests, matching, negotiations, exchanges, assessments, contracts and simulated payments (Level 2). Every request walks '
              'the same five stations on the server before it touches the database. This page shows the layers, the features, the request path, '
@@ -1393,7 +1404,7 @@ def page():
     # 2 features
     H.append('<section aria-labelledby="s2">' + h2("02", "grid", "Features and progress", "s2"))
     H.append('<p class="intro">Every feature of the platform and how far each layer is built. Source: <code>docs/FEATURES.md</code>, '
-             '<code>docs/FRONTEND.md</code> and the code as of 2026-11-28. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
+             '<code>docs/FRONTEND.md</code> and the code as of 2026-12-10. Level 1 and Level 2 are built completely, including contracts, the simulated payment, sourced emission factors and the combined chain benefit.</p>')
     H.append(feature_section() + '</section>')
 
     # 3 components
@@ -1457,16 +1468,18 @@ def page():
     k = kind_counts()
     total, auth = sum(k.values()), k.get("login", 0)
     H.append('<p class="intro">' + L(
-        f"{total - auth} platform tables plus {auth} login tables. Many of them are small on purpose: history, catalogue and "
-        "link tables keep every change traceable and let the database itself check what is allowed. "
+        f"{total - auth} platform tables plus {auth} login tables (2026-12-02: 39 → 30). Lists that belong to one record "
+        "(delivery options, attribute values, accepted types, forms and criteria, permitted units) are JSON columns on that row; "
+        "one table <code>history</code> keeps every saved state of offers, requests, exchanges, contracts and site checks. "
         "A physical site (<code>sites</code>) is the centre of the data.",
-        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen. Viele davon sind bewusst klein: Verlaufs-, Katalog- und "
-        "Zuordnungs-Tabellen halten jede Änderung nachvollziehbar und lassen die Datenbank selbst prüfen, was erlaubt ist. "
-        "Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
+        f"{total - auth} Plattform-Tabellen plus {auth} Anmelde-Tabellen (2026-12-02: 39 → 30). Listen, die zu einem Datensatz "
+        "gehören (Lieferoptionen, Attributwerte, akzeptierte Typen, Formen und Kriterien, erlaubte Einheiten), sind JSON-Spalten "
+        "an dieser Zeile; eine Tabelle <code>history</code> hält jeden gespeicherten Stand von Angeboten, Gesuchen, Austauschen, "
+        "Verträgen und Standort-Prüfungen. Ein physischer Standort (<code>sites</code>) ist der Mittelpunkt der Daten.") + '</p>')
     cards = [("main", "main records", "One table per thing the platform handles: site, offer, request, negotiation, contract, payment."),
              ("history", "history tables", "Every change stays traceable (X-04). Rows are only added, so contracts and payments stay provable."),
              ("ref", "reference tables", "Catalogue, units, parks and emission factors are data: a new material needs no new table."),
-             ("detail+link", "details and links", "Several values per record or allowed pairs; foreign keys keep them inside the catalogue (X-02)."),
+             ("detail+link", "detail tables", "Kept apart from the main row on purpose: the photo of an offer is only loaded when it is shown."),
              ("login", "login tables", "Required as they are by Better Auth, not designed by the project."),
              ("demo", "demo table", "The five illustrative cases A–E, always simulated.")]
     H.append('<div class="tkinds">' + "".join(
@@ -1546,7 +1559,7 @@ def page():
              '</ol>')
     H.append('</section>')
     H.append('<footer><p>Sources: <code>README.md</code>, <code>docs/FRONTEND.md</code>, <code>docs/FEATURES.md</code> and the code in '
-             '<code>src/</code> as of 2026-11-28. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
+             '<code>src/</code> as of 2026-12-10. Prototype with fictional demo data only. When the code changes, update this page.</p></footer>')
     H.append('</main><script>(function(){var r=document.documentElement,b=document.querySelectorAll("[data-theme-set]");'
              'function s(t){if(t==="dark")r.dataset.theme="dark";else delete r.dataset.theme;'
              'b.forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.themeSet===t))});'

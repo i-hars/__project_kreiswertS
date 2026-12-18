@@ -16,32 +16,31 @@ npm run demo:test    # drives the built demo in the installed Chrome (needs demo
 | Part | File | What it does |
 |---|---|---|
 | Settings | `config.mjs` | base path, port, the public demo passwords, the public auth secret |
-| Build | `vite.config.mts` | vinext (the Next.js API on Vite) builds the app; a small plugin swaps only `src/server/db/client.ts` |
+| Build | `vite.config.mts` | vinext (the Next.js API on Vite) builds the app; a small plugin swaps `src/server/db/client.ts`, the photo re-encoding and the mail sender (none in the demo) |
 | Database | `make-db.mjs` | PGlite (PostgreSQL as WASM): schema via `drizzle-kit generate`, data via the unchanged `scripts/seed.mjs --demo` through `pglite-socket` |
 | Database client | `db-client.browser.ts` | same `db` export; PGlite inside the service worker, stored in IndexedDB, seeded dump loaded once |
 | Server in the browser | `sw/entry.js` | service worker: hands page and `/api/*` requests to the app's server code, one request at a time |
 | Node replacements | `sw/globals.js`, `sw/shims/` | `process`, `Buffer`, `node:crypto` (noble), `async_hooks`, `fs`, `path`, … |
 | Bundle | `build.mjs` | `vite build` → esbuild bundles the worker → `demo/out/<base path>/`; refuses to finish if a value of `.env*` appears in the output |
 | Start page | `boot.html` | downloads the database files with a progress bar, registers the worker, opens the app (`?next=` for deep links) |
-| Test | `test.mjs`, `serve.mjs` | 25 steps: start, notice, logins, pages, an offer, a refused cross-site write, a negotiation, administrator, worker restart, reset, deep link |
+| Test | `test.mjs`, `serve.mjs` | 37 steps: start, notice, logins, pages, an offer, a refused cross-site write, a negotiation, administrator, worker restart, reset, deep link |
 
 In the app itself the demo is one flag, `DEMO_STATIC` in `src/lib/demo.ts` (`NEXT_PUBLIC_DEMO_*`, set only by `build.mjs`).
 What it switches on:
 
 | Element | File | Behaviour |
 |---|---|---|
-| Notice | `src/components/layout/demo-notice.tsx` | dialog "real app / this demo" with reset, state (commit, date) and a link to the architecture page; opens by itself on every page load, always light and in English (a stored German switches back), later also through the round (i) button of the public header or the entry in the account menu of the platform header (that row has no room for a button) |
+| Notice | `src/components/layout/demo-notice.tsx` | dialog "real app / this demo" with reset, state (commit, date) and a link to the architecture page; opens by itself once per browser tab (`sessionStorage`; again after a reset), always light and in English (a stored German switches back), later also through the round (i) button of the public header or the entry in the account menu of the platform header (that row has no room for a button) |
 | Demo logins | `src/components/auth/demo-logins.tsx` | list above the login form, one click logs in; the list itself is `DEMO_LOGINS` in `src/lib/demo.ts` |
 | Registration off | `site-header.tsx`, `login-form.tsx`, `src/app/register/**` | no register button, a sentence instead of the link, the pages redirect to the login |
 | Texts | `src/i18n/demo.ts` | German + English |
 
 ## Publish (GitHub Pages)
 
-The built files live only in the pages repository (`lu4k87.github.io/web_kreiswerts/app/`, user decision 2026-11-28);
-`ai_dev_workflow_global/bin/publish_pages.py` keeps that folder on every run (`demo: app` in `config/projects.yaml`), scans
-it, adds the deep-link rule to `404.html` and the "Live demo" button to the project card.
+The built files are not in this repository. They live in the folder `web_kreiswerts/app/` of the pages repository the demo is
+published from; another host needs the path of the demo in `config.mjs` and a rule that sends unknown paths to the start page.
 
-1. Build from a clean, committed state – the notice shows commit and date of `HEAD`: `git worktree add --detach <tmp> HEAD`,
+1. Node ≥ 22 (vinext uses `glob` of `node:fs/promises`; Node 20 stops with a SyntaxError). Build from a clean, committed state – the notice shows commit and date of `HEAD`: `git worktree add --detach <tmp> HEAD`,
    clone `node_modules` into it (`cp -Rc`; a symlink makes the local-path check stop the build), `npm run demo:db && npm run demo:build`.
 2. `npm run demo:serve` + `npm run demo:test` in that worktree.
 3. Replace `web_kreiswerts/app/` in the pages checkout with `demo/out/web_kreiswerts/app/`, commit only that path, push.

@@ -14,7 +14,12 @@ const nextConfig: NextConfig = {
   // pg is a pure Node package → do not bundle it, load it at runtime
   serverExternalPackages: ["pg"],
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // An uploaded cover photo is a picture, never a document: no script or plugin even if a browser opened it on
+      // its own (later rules win for the same header).
+      { source: "/api/offers/:id/photo", headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; sandbox; frame-ancestors 'none'" }] },
+    ];
   },
   // Old German URLs (renamed 2026-11-25) keep working for bookmarks and shared links.
   async redirects() {

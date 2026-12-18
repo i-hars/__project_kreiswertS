@@ -1,16 +1,26 @@
 // Material requests (PG-19, L2-002): open requests of other verified sites – own industrial park first, wider area
 // by radius with the same filters. Verified sites and the administrator.
+import { TermHelp } from "@/components/ui/term-help";
 import Link from "next/link";
 import { getCatalogue, listParks } from "@/server/dal/catalogue";
 import { searchRequests } from "@/server/dal/requests";
+import { memberMap } from "@/server/dal/map";
+import { withStartArea } from "@/server/domain/search-area";
 import { requestSearchQuery } from "@/server/validation/requests";
 import { EmptyState, Notice, PageHeader, buttonPrimary, buttonSecondary } from "@/components/ui/elements";
 import { FileTextIcon, PlusIcon, SearchIcon } from "@/components/ui/icons";
 import { ROUTES } from "@/components/layout/links";
 import { makeFormatters } from "@/components/offers/format";
 import { RequestCard } from "@/components/requests/request-card";
+import { LiveMap } from "@/components/map/live-map";
+import { HOME_REGION } from "@/components/map/region";
+import { siteMarkers } from "@/components/map/site-markers";
+import { searchParamsOf } from "@/components/offers/search-filters";
 import { RequestFilters, requestParamsOf } from "@/components/requests/request-filters";
 import { platformPage } from "../gate";
+import { previewPlacements } from "@/lib/preview-placement";
+import { CategoryTiles } from "@/components/offers/category-tiles";
+import { ScrollActiveOffers } from "@/components/offers/scroll-active-offers";
 
 type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
@@ -20,9 +30,16 @@ export default async function RequestsPage({ searchParams }: Props) {
   const r = p.requestSearch;
   if (page.blocked) return <><PageHeader title={r.title} />{page.blocked}</>;
 
-  const parsed = requestSearchQuery.safeParse(await searchParams);
-  const query = parsed.success ? parsed.data : requestSearchQuery.parse({});
-  const [result, catalogue, parks] = await Promise.all([searchRequests(page.viewer, query), getCatalogue(), listParks()]);
+  const raw = await searchParams;
+  const parsed = requestSearchQuery.safeParse(raw);
+  const own = page.viewer.role === "member" ? page.viewer.site : null;
+  const query = withStartArea(parsed.success ? parsed.data : requestSearchQuery.parse({}), raw, own);
+  const [result, catalogue, parks, mapData] = await Promise.all([
+    searchRequests(page.viewer, query),
+    getCatalogue(),
+    listParks(),
+    memberMap(page.viewer, { ...query, sort: undefined }),
+  ]);
   const format = makeFormatters(page.locale, p, catalogue.units);
   const s = p.search;
   const member = page.viewer.role === "member";
@@ -32,9 +49,29 @@ export default async function RequestsPage({ searchParams }: Props) {
       : result.park
         ? `${r.resultsPark} ${result.park.name}: ${result.total}`
         : `${r.resultsAll}: ${result.total}`;
+  const categoryHref = (categoryId: number) => {
+    const params = requestParamsOf(query, {
+      categoryId: query.categoryId === categoryId ? undefined : categoryId,
+      typeId: undefined,
+      formId: undefined,
+    });
+    return params ? `${ROUTES.requests}?${params}` : ROUTES.requests;
+  };
+
+  const mapMarkers = siteMarkers(
+    mapData.sites.filter((site) => site.requestIds.length > 0),
+    mapData.parks,
+    p,
+    (site) => `${ROUTES.map}?${searchParamsOf({ ...query, sort: undefined }, { site })}#site-${site}`,
+  );
+  const mapParks = mapData.parks.map((park) => ({ ...park, links: [] }));
+  const radius = query.scope === "radius" && own?.latitude != null && own.longitude != null
+    ? { latitude: own.latitude, longitude: own.longitude, km: query.radiusKm }
+    : null;
 
   return (
     <>
+      <ScrollActiveOffers key={JSON.stringify(query)} targetId="active-requests" />
       <PageHeader
         title={r.title}
         intro={r.intro}
@@ -48,11 +85,28 @@ export default async function RequestsPage({ searchParams }: Props) {
         }
       />
 
-      {/* Like the offer list (layout "Liste:B", user 2026-11-28): the filters as a bar at full width, then the
-          requests as rows with fixed columns. */}
-      <RequestFilters action={ROUTES.requests} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={member && page.viewer.role === "member" && page.viewer.site.parkId != null} />
+      <section className="grid gap-2" aria-labelledby="request-categories">
+        <p id="request-categories" className="text-[13px] font-semibold">
+          {p.search.categoriesTitle}<TermHelp term="categorySearch" label={p.search.categoriesTitle} locale={page.locale} />
+        </p>
+        <CategoryTiles
+          categories={catalogue.categories}
+          t={p}
+          locale={page.locale}
+          variant="chips"
+          selectedCategoryId={query.categoryId}
+          categoryHref={categoryHref}
+        />
+        <p className="text-[12px] leading-normal text-pretty text-muted">{p.search.categoriesNote}</p>
+      </section>
 
-      <section className="grid min-w-0 gap-4" aria-labelledby="results">
+      {/* filters next to the map like the offer list (user 2026-12-16) */}
+      <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[26rem_minmax(0,1fr)]">
+        <RequestFilters action={ROUTES.requests} query={query} catalogue={catalogue} parks={parks} t={p} locale={page.locale} hasOwnPark={own?.parkId != null} />
+        <LiveMap parks={mapParks} markers={mapMarkers} radius={radius} label={p.map.label} t={p.map} className="h-[400px] xl:h-[340px]" interactive region={HOME_REGION} />
+      </div>
+
+      <section id="active-requests" className="scroll-mt-24 grid min-w-0 gap-4" aria-labelledby="results">
         {result.needsArea ? (
           <Notice tone="attention" title={s.needsAreaTitle}>
             {s.needsAreaText}
@@ -68,7 +122,7 @@ export default async function RequestsPage({ searchParams }: Props) {
                   <SearchIcon size={18} />
                   {s.widen}
                 </Link>
-              ) : (
+              ) : own && own.parkId == null && query.parkId == null ? null : (
                 <Link href={`${ROUTES.requests}?${requestParamsOf(query, { scope: "park" })}`} className={buttonSecondary}>
                   {s.backToPark}
                 </Link>
@@ -84,10 +138,19 @@ export default async function RequestsPage({ searchParams }: Props) {
             {result.requests.length === 0 ? (
               <EmptyState icon={<FileTextIcon size={20} />} title={r.none} text={result.scope === "park" ? r.noneLocalHint : r.noneWiderHint} />
             ) : (
-              <ul className="grid gap-4">
-                {result.requests.map((request) => (
-                  <li key={request.id}>
-                    <RequestCard request={request} t={p} locale={page.locale} format={format} catalogue={catalogue} showDistance={member} layout="row" />
+              <ul className="grid items-stretch gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {result.requests.map((request, index) => (
+                  <li key={request.id} className="h-full min-w-0">
+                    <RequestCard
+                      request={request}
+                      t={p}
+                      locale={page.locale}
+                      format={format}
+                      catalogue={catalogue}
+                      showDistance={member}
+                      interactivePreview
+                      {...previewPlacements(index, result.requests.length)}
+                    />
                   </li>
                 ))}
               </ul>

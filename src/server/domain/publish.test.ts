@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { offerProblems, type OfferFields } from "./publish";
-import { ALUMINIUM, HDPE, METALS, METAL_SHEET, PLASTICS, REGRIND, SHEET, testCatalogue } from "../testing/catalogue";
+import { ALUMINIUM, HDPE, METALS, METAL_SHEET, OTHER_FORM, OTHER_POLYMER, PLASTICS, REGRIND, SHEET, testCatalogue } from "../testing/catalogue";
 
 const TODAY = "2026-11-26";
 
@@ -11,6 +11,8 @@ const complete: OfferFields = {
   categoryId: PLASTICS,
   typeId: HDPE,
   formId: SHEET,
+  typeOther: null,
+  formOther: null,
   origin: "pre_consumer",
   legalStatus: "by_product",
   quantity: 300,
@@ -25,6 +27,8 @@ const complete: OfferFields = {
   priceUnitKey: null,
   deliveryOptions: [{ term: "exw", namedPlace: "Werk A, Kamp-Lintfort", customNote: null }],
   deliveryPricing: null,
+  loadingEquipment: null,
+  loadingEquipmentOther: null,
   evidenceStatus: "self_declared",
   attributes: {},
 };
@@ -57,7 +61,7 @@ describe("publishing an offer (L1-005)", () => {
       quantity: null, unitKey: null, frequency: null, availableFrom: null, collectionUntil: null, priceMode: null, deliveryOptions: [], evidenceStatus: null };
     expect(offerProblems(empty, testCatalogue, "draft", TODAY)).toEqual([]);
     expect(offerProblems(empty, testCatalogue, "publish", TODAY).map((p) => p.field)).toEqual(
-      expect.arrayContaining(["description", "categoryId", "typeId", "formId", "origin", "legalStatus", "quantity", "unitKey", "frequency", "availableFrom", "priceMode", "deliveryOptions", "evidenceStatus"]),
+      expect.arrayContaining(["categoryId", "typeId", "formId", "origin", "legalStatus", "quantity", "unitKey", "frequency", "availableFrom", "priceMode", "deliveryOptions", "evidenceStatus"]),
     );
   });
 
@@ -133,5 +137,51 @@ describe("technical attributes inside an offer (L1-006)", () => {
 
   it("values of another form are rejected", () => {
     expect(draft({ formId: REGRIND, attributes: { thickness: { valueMin: 3, valueMax: 6, comparator: null, valueText: null } } })).toEqual(["attributes.thickness:NOT_APPLICABLE"]);
+  });
+});
+
+describe("\"other\" with a name (user 2026-12-06, Sonst:B)", () => {
+  it("an \"other\" type, form or loading equipment needs its name to be published, not to be drafted", () => {
+    const other = { typeId: OTHER_POLYMER, formId: OTHER_FORM, loadingEquipment: "other" };
+    expect(publish(other)).toEqual(["typeOther:REQUIRED", "formOther:REQUIRED", "loadingEquipmentOther:REQUIRED"]);
+    expect(draft(other)).toEqual([]);
+  });
+
+  it("with its name it can be published", () => {
+    expect(publish({ typeId: OTHER_POLYMER, typeOther: "PEEK", formId: OTHER_FORM, formOther: "Spritzguss-Anguss", loadingEquipment: "other", loadingEquipmentOther: "Hubwagen" })).toEqual([]);
+  });
+
+  it("NT: a name without \"other\" chosen is refused instead of being stored unseen", () => {
+    expect(draft({ typeOther: "PEEK", formOther: "Anguss", loadingEquipment: "forklift", loadingEquipmentOther: "Hubwagen" })).toEqual([
+      "typeOther:INVALID",
+      "formOther:INVALID",
+      "loadingEquipmentOther:INVALID",
+    ]);
+    expect(draft({ loadingEquipmentOther: "Hubwagen" })).toEqual(["loadingEquipmentOther:INVALID"]);
+  });
+});
+
+describe("upper limits of free input (user 2026-12-10)", () => {
+  it("a quantity above 500 t is refused in a draft already – also as minimum lot or expected output", () => {
+    expect(draft({ quantity: 999_999 })).toEqual(["quantity:QUANTITY_TOO_LARGE"]);
+    expect(draft({ quantity: 500, unitKey: "t" })).toEqual([]);
+    expect(draft({ quantity: 501, unitKey: "t", minLot: 501 })).toEqual(["quantity:QUANTITY_TOO_LARGE", "minLot:QUANTITY_TOO_LARGE"]);
+    expect(draft({ frequency: "recurring", recurrencePeriod: "monthly", recurrenceQuantity: 600_000 })).toEqual(["recurrenceQuantity:QUANTITY_TOO_LARGE"]);
+  });
+
+  it("a price above 100 000 € per unit is refused", () => {
+    expect(draft({ priceMode: "fixed", priceAmount: 100_000, priceUnitKey: "t" })).toEqual([]);
+    expect(draft({ priceMode: "fixed", priceAmount: 100_000.01, priceUnitKey: "t" })).toEqual(["priceAmount:PRICE_TOO_HIGH"]);
+  });
+
+  it("dates more than two years ahead are refused", () => {
+    expect(draft({ availableFrom: "2028-11-25", collectionUntil: "2028-11-25" })).toEqual([]);
+    expect(draft({ availableFrom: "2028-11-26", collectionUntil: "9999-12-31" })).toEqual(["availableFrom:DATE_TOO_FAR", "collectionUntil:DATE_TOO_FAR"]);
+  });
+});
+
+describe("listing description (user 2026-12-10)", () => {
+  it("is optional: an offer without one can be published", () => {
+    expect(publish({ description: null })).toEqual([]);
   });
 });

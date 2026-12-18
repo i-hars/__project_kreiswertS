@@ -4,17 +4,23 @@
 /* Light canvas, crisp white surfaces and forest-green accents; light-dark() follows the chosen theme or system setting.
    The map stays light (style "liberty"), so its layer colours keep one value. */
 @theme {
-  --color-canvas: light-dark(#f2f5ef, #121a15);        /* quiet panels and fields */
-  --color-surface: light-dark(#ffffff, #18221c);       /* page, inputs and cards */
-  --color-app: light-dark(#f3f6f1, #111913);           /* full app area */
-  --color-ink: light-dark(#19372b, #eaf1e9);           /* text + headings */
-  --color-muted: light-dark(#64766c, #a0afa2);         /* secondary text */
-  --color-line: light-dark(#dfe7df, #304137);          /* borders, dividers */
+  --color-canvas: light-dark(#f7f5ef, #1b1f21);        /* warm-neutral panels and fields */
+  --color-surface: light-dark(#ffffff, #242a2d);       /* neutral slate page, inputs and cards */
+  --color-app: light-dark(#f1f4f3, #171c1f);           /* recessed slate full app area */
+  --color-ink: light-dark(#263135, #edf1f1);           /* charcoal text + headings */
+  --color-muted: light-dark(#5f6b6d, #a7b1b2);         /* slate secondary text */
+  --color-line: light-dark(#dde3e1, #3b464a);          /* neutral borders, dividers */
   --color-brand: light-dark(#19372b, #234431);         /* dark green cards + primary buttons */
   --color-brand-hover: light-dark(#24523f, #2d5940);
-  --color-highlight: light-dark(#2f6a4e, #a0bba7);
+  --color-highlight: light-dark(#a05b24, #df9b56);
   --color-on-brand-muted: light-dark(#c4d2c8, #b5c6b8); /* secondary text on brand */
-  --color-mint: light-dark(#e8f0e8, #25382c);          /* icon tiles, chips */
+  --color-mint: light-dark(#edf1ef, #2a3135);          /* neutral icon tiles, chips */
+  --color-amber: light-dark(#c17a32, #df9b56);
+  --color-amber-soft: light-dark(#f5e8d2, #3a3020);
+  --color-blue: light-dark(#4d7380, #82aab3);
+  --color-blue-soft: light-dark(#e8eff1, #26383b);
+  --color-clay: light-dark(#b85c42, #d9937e);
+  --color-clay-soft: light-dark(#f6e9e4, #3c2a25);
   --color-map: light-dark(#e7ece3, #1a2620);
   --color-map-land: light-dark(#cddccb, #282828);
   --color-map-ink: light-dark(#4f6156, #b9b9b9);
@@ -48,11 +54,12 @@
 
   body {
     @apply bg-surface font-sans text-ink antialiased;
+    overflow-x: hidden;
   }
 
   ::selection {
-    background: light-dark(#cfe0d3, #3a4f42);
-    color: light-dark(#1d3127, #ffffff);
+    background: light-dark(#dbe6e7, #3d5960);
+    color: light-dark(#263135, #ffffff);
   }
 
   html {
@@ -121,17 +128,23 @@
    here with the light values of @theme above (keep both in step). */
 @utility light-island {
   color-scheme: light;
-  --color-canvas: #f2f5ef;
+  --color-canvas: #f7f5ef;
   --color-surface: #ffffff;
-  --color-app: #f3f6f1;
-  --color-ink: #19372b;
-  --color-muted: #64766c;
-  --color-line: #dfe7df;
+  --color-app: #f1f4f3;
+  --color-ink: #263135;
+  --color-muted: #5f6b6d;
+  --color-line: #dde3e1;
   --color-brand: #19372b;
   --color-brand-hover: #24523f;
-  --color-highlight: #2f6a4e;
+  --color-highlight: #a05b24;
   --color-on-brand-muted: #c4d2c8;
-  --color-mint: #e8f0e8;
+  --color-mint: #edf1ef;
+  --color-amber: #c17a32;
+  --color-amber-soft: #f5e8d2;
+  --color-blue: #4d7380;
+  --color-blue-soft: #e8eff1;
+  --color-clay: #b85c42;
+  --color-clay-soft: #f6e9e4;
   --color-danger: #9b1c1c;
   --color-danger-soft: #fdecec;
   --color-notice: #5c4a12;
@@ -139,6 +152,128 @@
 }
 
 @layer components {
+  .kw-wordmark {
+    display: inline-flex;
+    align-items: baseline;
+    position: relative;
+    isolation: isolate;
+    letter-spacing: -0.075em;
+  }
+  .kw-wordmark::after {
+    content: "";
+    position: absolute;
+    left: 0.02em;
+    right: 0.12em;
+    bottom: -0.18em;
+    height: 2px;
+    border-radius: 999px;
+    background: light-dark(#19372b, #8cc39b);
+    transform: scaleX(0.96) rotate(-1deg);
+    transform-origin: left;
+  }
+  .kw-wordmark-base {
+    font-weight: 800;
+  }
+  .kw-wordmark-s {
+    display: inline-block;
+    margin-left: 0.015em;
+    font-size: 1.16em;
+    font-weight: 800;
+    transform: translateY(-0.04em) rotate(-7deg);
+    transform-origin: center;
+  }
+  .platform-shell {
+    width: 100%;
+    transition:
+      width 800ms cubic-bezier(0.22, 1, 0.36, 1),
+      margin-left 800ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  /* The header's backdrop-filter makes it the containing block of this fixed button: it moves with the shell
+     when the drawer opens and needs no offset of its own (that put it on top of the logo). */
+  .platform-menu-trigger {
+    position: fixed;
+    top: 12px;
+    left: 8px;
+    z-index: 60;
+  }
+  @media (max-width: 767px) {
+    .platform-menu-trigger + a {
+      margin-left: 36px;
+    }
+  }
+  @media (min-width: 768px) {
+    .platform-navigation-open {
+      width: calc(100% - 15rem);
+      margin-left: 15rem;
+    }
+  }
+  .platform-navigation-drawer {
+    width: 15rem;
+    transform: translate3d(-100%, 0, 0) scaleX(0.08);
+    transform-origin: left center;
+    clip-path: inset(0 100% 0 0);
+    will-change: transform, clip-path;
+    overflow: hidden;
+    /* Visibility waits for the closing motion; transform and clip-path expand or collapse the drawer. */
+    transition:
+      transform 900ms cubic-bezier(0.16, 1, 0.3, 1),
+      clip-path 900ms cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 900ms;
+  }
+  .platform-navigation-drawer.visible {
+    transform: translate3d(0, 0, 0) scaleX(1);
+    clip-path: inset(0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .platform-shell,
+    .platform-navigation-drawer {
+      transition-duration: 1ms;
+    }
+  }
+  /* Last row of a result list: the hover preview opens beside the card (src/lib/preview-placement.ts). Each range has
+     its own value, so the ranges must not overlap. */
+  @media (min-width: 768px) and (max-width: 1023.98px) {
+    [data-preview-md="right"] :is([data-offer-preview], [data-request-preview]) {
+      left: calc(100% - 0.25rem) !important;
+      right: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+    [data-preview-md="left"] :is([data-offer-preview], [data-request-preview]) {
+      right: calc(100% - 0.25rem) !important;
+      left: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+  }
+  @media (min-width: 1024px) and (max-width: 1279.98px) {
+    [data-preview-lg="right"] :is([data-offer-preview], [data-request-preview]) {
+      left: calc(100% - 0.25rem) !important;
+      right: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+    [data-preview-lg="left"] :is([data-offer-preview], [data-request-preview]) {
+      right: calc(100% - 0.25rem) !important;
+      left: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+  }
+  @media (min-width: 1280px) {
+    [data-preview-xl="right"] :is([data-offer-preview], [data-request-preview]) {
+      left: calc(100% - 0.25rem) !important;
+      right: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+    [data-preview-xl="left"] :is([data-offer-preview], [data-request-preview]) {
+      right: calc(100% - 0.25rem) !important;
+      left: auto !important;
+      top: 0.25rem !important;
+      width: 22rem;
+    }
+  }
   /* Every scroll area gets a thin, quiet bar instead of the browser default (UI rule of all projects). */
   .scroll-thin {
     scrollbar-width: thin;
@@ -154,6 +289,70 @@
   .scroll-thin::-webkit-scrollbar-thumb {
     background: var(--color-line);
     border-radius: 3px;
+  }
+}
+
+/* Map in fullscreen (live-map.tsx, data-map-stage): the whole block fills the window (MapLibre's pseudo fullscreen,
+   position fixed) – bars on top, the map grows, legend below; the page behind does not scroll. */
+.maplibregl-pseudo-fullscreen[data-map-stage] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--color-app);
+}
+.maplibregl-pseudo-fullscreen[data-map-stage] > .relative {
+  display: flex;
+  flex-direction: column;
+}
+.maplibregl-pseudo-fullscreen[data-map-stage] > .relative,
+.maplibregl-pseudo-fullscreen[data-map-stage] [data-audit-ignore] {
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* a map without bars is its own stage: edge to edge */
+.maplibregl-pseudo-fullscreen[data-map-stage][data-audit-ignore] {
+  padding: 0;
+  border-radius: 0;
+}
+html:has(.maplibregl-pseudo-fullscreen) {
+  overflow: hidden;
+}
+
+/* Short windows: keep the toolbar and level path on one line each. Leave room
+   for the map even with large text, and let the stage scroll if necessary. */
+@media (max-height: 32rem) {
+  .maplibregl-pseudo-fullscreen[data-map-stage]:not([data-audit-ignore]) {
+    gap: 0.375rem;
+    padding: 0.5rem;
+    overflow: auto;
+  }
+  .maplibregl-pseudo-fullscreen[data-map-stage] > .relative {
+    gap: 0.375rem;
+    min-height: 13rem;
+  }
+  .maplibregl-pseudo-fullscreen [role="toolbar"],
+  .maplibregl-pseudo-fullscreen [data-map-cover] {
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  .maplibregl-pseudo-fullscreen [role="toolbar"] > button,
+  .maplibregl-pseudo-fullscreen [data-map-cover] > * {
+    flex: none;
+  }
+  .maplibregl-pseudo-fullscreen [data-map-cover] {
+    position: static;
+    max-width: 100%;
+  }
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-top-right,
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-top-right .maplibregl-ctrl-group {
+    display: flex;
+  }
+  .maplibregl-pseudo-fullscreen .maplibregl-ctrl-group button + button {
+    border-top: 0;
+    border-left: 1px solid var(--color-line);
   }
 }
 
@@ -180,6 +379,23 @@
 .maplibregl-map .maplibregl-popup-content:has(.kw-bento) {
   padding: 10px;
   border-radius: 16px;
+}
+/* A popup never grows beyond its map (live-map.tsx keepInFrame): the rest scrolls, the close button stays. */
+.maplibregl-map .kw-bento {
+  max-height: var(--kw-popup-max, none);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  border-radius: 10px;
+}
+/* On a low map an open popup takes the place of the level bar, the zoom buttons and the scale, which would cover its
+   title and close button; the map credits stay. */
+.maplibregl-map[data-low]:has(.maplibregl-popup) :is(.maplibregl-ctrl-top-right, .maplibregl-ctrl-bottom-left) {
+  visibility: hidden;
+}
+@media (min-width: 768px) {
+  [data-map-stage]:has([data-low] .maplibregl-popup) [data-map-cover] {
+    visibility: hidden;
+  }
 }
 .maplibregl-map .maplibregl-popup-content:has(.kw-popup-photo) .maplibregl-popup-close-button {
   top: 16px;
@@ -212,11 +428,38 @@
   color: var(--color-ink);
   background: var(--color-surface);
 }
+.maplibregl-map .maplibregl-ctrl-group button {
+  width: 40px;
+  height: 40px;
+}
 .maplibregl-map .maplibregl-ctrl-group button + button {
   border-top-color: var(--color-line);
 }
+/* Keep the actual scale width set by MapLibre. When the bottom controls no
+   longer fit side by side, the credits wrap onto their own line below it. */
+.maplibregl-map .maplibregl-control-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: end;
+  align-items: end;
+  pointer-events: none;
+}
+.maplibregl-map .maplibregl-ctrl-bottom-left,
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  position: static;
+  max-width: 100%;
+}
+.maplibregl-map .maplibregl-ctrl-bottom-right {
+  order: 1;
+  margin-left: auto;
+}
 .maplibregl-map .maplibregl-ctrl-scale {
   border-color: var(--color-ink);
+  font-size: 12px;
+  font-weight: 600;
+  padding-inline: 2px;
 }
 .maplibregl-map .maplibregl-ctrl-attrib a {
   color: var(--color-ink);
@@ -303,6 +546,9 @@
   animation: kw-wave 420ms cubic-bezier(0.4, 0, 0.2, 1) calc(var(--kw-i, 0) * 55ms) 1;
 }
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   .kw-wave .kw-mark-part,
   .kw-enter,
   .kw-ping::after,

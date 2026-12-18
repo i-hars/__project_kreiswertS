@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { HDPE, PLASTICS, REGRIND, SHEET, testCatalogue } from "@/server/testing/catalogue";
+import { HDPE, OTHER_FORM, OTHER_POLYMER, PLASTICS, REGRIND, SHEET, testCatalogue } from "@/server/testing/catalogue";
 import { offerInput } from "@/server/validation/offers";
 import { checkForm, fromInput, newOfferInput, parseDecimal, toBody, type FormState } from "./offer-form-state";
 
@@ -107,5 +107,26 @@ describe("offer form state", () => {
   it("a draft needs a title and nothing else", () => {
     expect(fields(blank(), "draft")).toEqual(["title:REQUIRED"]);
     expect(fields({ ...blank(), title: "PP offcuts" }, "draft")).toEqual([]);
+  });
+});
+
+describe("name of an \"other\" entry (Sonst:B)", () => {
+  it("is sent trimmed while \"other\" is chosen, and is required to publish", () => {
+    const state = filled({ typeId: String(OTHER_POLYMER), typeOther: "  PEEK ", formId: String(OTHER_FORM), formOther: "", loadingEquipment: "other", loadingEquipmentOther: "Hubwagen" });
+    expect(toBody(state, testCatalogue).body).toMatchObject({ typeOther: "PEEK", formOther: "", loadingEquipmentOther: "Hubwagen" });
+    expect(fields(state)).toEqual(["formOther:REQUIRED"]);
+    expect(fields(state, "draft")).toEqual([]);
+  });
+
+  it("is not sent once another entry is chosen – the typed text stays in the field only", () => {
+    const state = filled({ typeOther: "PEEK", formOther: "Anguss", loadingEquipment: "forklift", loadingEquipmentOther: "Hubwagen" });
+    expect(toBody(state, testCatalogue).body).toMatchObject({ typeOther: null, formOther: null, loadingEquipmentOther: null });
+    expect(fields(state)).toEqual([]);
+  });
+
+  it("NT: longer than 80 characters or without a letter or digit is refused", () => {
+    expect(fields(filled({ typeId: String(OTHER_POLYMER), typeOther: "x".repeat(81) }))).toEqual(["typeOther:TOO_LONG"]);
+    expect(fields(filled({ typeId: String(OTHER_POLYMER), typeOther: "x".repeat(80) }))).toEqual([]);
+    expect(fields(filled({ typeId: String(OTHER_POLYMER), typeOther: "–" }))).toEqual(["typeOther:INVALID"]);
   });
 });

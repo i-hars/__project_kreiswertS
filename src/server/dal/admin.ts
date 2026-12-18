@@ -6,7 +6,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { AccessError, requireAdmin, type Viewer } from "../access";
 import { db } from "../db/client";
 import { auth_users } from "../db/auth-schema";
-import { companies, industrialParks, siteVerificationEvents, sites } from "../db/schema";
+import { companies, history, industrialParks, sites } from "../db/schema";
 import { VERIFICATION_STATUSES, canTransition, verificationFlow, type VerificationStatus } from "../domain/status";
 import type { SiteReviewQuery, VerificationDecision } from "../validation/sites";
 
@@ -78,10 +78,10 @@ export async function listSitesForReview(viewer: Viewer, query: SiteReviewQuery)
   const page = rows.slice(0, PAGE_SIZE);
   const events = page.length
     ? await db
-        .select()
-        .from(siteVerificationEvents)
-        .where(inArray(siteVerificationEvents.siteId, page.map((row) => row.site.id)))
-        .orderBy(desc(siteVerificationEvents.createdAt))
+        .select({ siteId: history.entityId, fromStatus: history.fromStatus, toStatus: history.status, note: history.note, createdAt: history.createdAt })
+        .from(history)
+        .where(and(eq(history.entity, "site"), inArray(history.entityId, page.map((row) => row.site.id))))
+        .orderBy(desc(history.createdAt), desc(history.id))
     : [];
   const counts = Object.fromEntries(VERIFICATION_STATUSES.map((status) => [status, countRows.find((row) => row.status === status)?.n ?? 0])) as Record<VerificationStatus, number>;
   return {
@@ -113,7 +113,7 @@ export async function listSitesForReview(viewer: Viewer, query: SiteReviewQuery)
       createdAt: s.createdAt.toISOString(),
       history: events
         .filter((event) => event.siteId === s.id)
-        .map((event) => ({ from: event.fromStatus, to: event.toStatus, note: event.note, at: event.createdAt.toISOString() })),
+        .map((event) => ({ from: event.fromStatus ?? "", to: event.toStatus, note: event.note, at: event.createdAt.toISOString() })),
     })),
   };
 }
@@ -135,6 +135,9 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
     const from = site.status as VerificationStatus;
     const statusChanges = from !== decision.status;
     if (statusChanges && !canTransition(verificationFlow, from, decision.status)) throw new AccessError("CONFLICT", { reason: "TRANSITION" });
+    // A closed account (src/server/dal/account.ts) has no login any more: its site must not return to directory and map.
+    const [login] = await tx.select({ id: auth_users.id }).from(auth_users).where(eq(auth_users.site_id, siteId));
+    if (!login && decision.status !== "declined") throw new AccessError("CONFLICT", { reason: "ACCOUNT_CLOSED" });
     await tx
       .update(sites)
       .set({
@@ -159,8 +162,8 @@ export async function decideVerification(viewer: Viewer, siteId: number, decisio
     }
     if (statusChanges) {
       await tx
-        .insert(siteVerificationEvents)
-        .values({ siteId, actorUserId: admin.userId, fromStatus: from, toStatus: decision.status, note: decision.note });
+        .insert(history)
+        .values({ entity: "site", entityId: siteId, siteId, actorUserId: admin.userId, action: "verification", fromStatus: from, status: decision.status, note: decision.note });
     }
     return { id: siteId, status: decision.status };
   });

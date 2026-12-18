@@ -113,6 +113,11 @@ async function main() {
   const typeId = (key, category = plastics) => catalogue.types.find((type) => type.categoryId === category.id && type.key === key).id;
   const formId = (key, category = plastics) => catalogue.forms.find((form) => form.categoryId === category.id && form.key === key).id;
 
+  section("Stored lists (JSON columns, 2026-12-02)");
+  // regression: the seed once stored catalogue ids as text ("3") – search and matching then missed every demo request
+  const textIds = (await db.query("select count(*)::int as n from requests, jsonb_array_elements(type_ids || form_ids) as listed(value) where jsonb_typeof(listed.value) <> 'number'")).rows[0].n;
+  check("type and form ids of requests are stored as numbers", textIds === 0, `${textIds} non-numeric ids`);
+
   section("Guests (no access to Level 2)");
   for (const path of ["/api/my/impact", "/api/requests", "/api/requests/1", "/api/my/requests", "/api/my/responses", "/api/matches", "/api/matches/1/1", "/api/my/negotiations", "/api/my/negotiations/1", "/api/my/exchanges", "/api/my/exchanges/1"]) {
     check(`guest GET ${path} → 401`, (await guest.get(path)).status === 401);
@@ -180,6 +185,10 @@ async function main() {
   await b.get(`${hdpeSearch}&frequency=recurring`);
   check("searching requests leaves the offer search unchanged (NT-L2-002)", (await b.get("/api/offers?scope=radius&radiusKm=100")).json.total === offersBefore);
   check("a pending site cannot browse requests", (await e.get("/api/requests")).status === 403);
+  // the request list has a map with all sites found since 2026-12-16: nothing of it may reach an account without approval
+  const others = ["Musterplast", "Demo Formteile", "Beispiel Recycling"];
+  const [pendingPage, memberPage] = [(await e.get("/requests?scope=radius&radiusKm=100")).text, (await b.get("/requests?scope=radius&radiusKm=100")).text];
+  check("the request page names other sites to a member, none to a pending site", others.some((name) => memberPage.includes(name)) && !others.some((name) => pendingPage.includes(name)), others.filter((name) => pendingPage.includes(name)).join());
   check("an invalid filter is refused", (await b.get("/api/requests?scope=moon")).status === 400);
 
   section("AT-L2-003 / NT-L2-003 – respond to a request");
@@ -206,7 +215,7 @@ async function main() {
   const current = (await c.get(`/api/my/requests/${requestId}`)).json;
   const edited = await c.put(`/api/my/requests/${requestId}`, { ...current.input, quantity: 600, expectedRevision: current.revision });
   check("an edited quantity is saved as a new revision (AT-L2-004)", edited.status === 200 && edited.json.revision === current.revision + 1);
-  const history = (await db.query("select revision, action, snapshot->>'quantity' as quantity from request_revisions where request_id = $1 order by revision", [requestId])).rows;
+  const history = (await db.query("select revision, action, snapshot->>'quantity' as quantity from history where entity = 'request' and entity_id = $1 order by revision", [requestId])).rows;
   check("… and stays identifiable in the history", history.some((row) => row.quantity === "400") && history.at(-1).quantity === "600" && history.at(-1).action === "updated");
   const kept = (await db.query("select request_revision from request_responses where id = $1", [ra.json.id])).rows[0].request_revision;
   check("an earlier response keeps the revision it answered (NT-L2-004)", kept === current.revision);
@@ -249,6 +258,39 @@ async function main() {
   check("the closed request is no longer compared", (await d.get(`/api/matches/${requestId}/${sheetOffer.id}`)).status === 404);
 
   check("review: the overview lists at most 20 candidates per listing and counts the rest", [...overview.forRequests, ...overview.forOffers].every((entry) => entry.candidates.length <= 20 && typeof entry.more === "number"));
+  const orderedByDistance = (items) => items.every((item, index) => index === 0 || (items[index - 1].distanceKm ?? Infinity) <= (item.distanceKm ?? Infinity));
+  const matchedOffers = new Set(overview.forRequests.flatMap((entry) => entry.candidates.map((candidate) => candidate.id)));
+  const matchedRequests = new Set(overview.forOffers.flatMap((entry) => entry.candidates.map((candidate) => candidate.id)));
+  check("recommendations exclude displayed matches and are nearest first", overview.recommendedOffers.every((offer) => !matchedOffers.has(offer.id)) && overview.recommendedRequests.every((request) => !matchedRequests.has(request.id)) && orderedByDistance(overview.recommendedOffers) && orderedByDistance(overview.recommendedRequests));
+  const offerView = await c.get("/matches");
+  const requestView = await c.get("/matches?view=requests");
+  check("matching switch shows one direction and its recommendations at a time", offerView.status === 200 && offerView.text.includes('id="for-requests"') && offerView.text.includes('id="recommended-offers"') && !offerView.text.includes('id="for-offers"') && requestView.status === 200 && requestView.text.includes('id="for-offers"') && requestView.text.includes('id="recommended-requests"') && !requestView.text.includes('id="for-requests"'));
+  const university = await login("hsrw");
+  const saved = await university.post("/api/my/saved-searches", { name: "HDPE", query: `scope=park&parkId=all&typeId=${typeId("hdpe")}` });
+  const savedOverview = (await university.get("/api/matches")).json;
+  check("a saved search recommends offers even without an active request", saved.status === 200 && savedOverview.forRequests.length === 0 && savedOverview.recommendedOffers.some((offer) => offer.id === sheetOffer.id));
+  check("a pending site cannot read recommendations", (await e.get("/api/matches")).status === 403);
+
+  section("Interest in offers and requests");
+  const interest = await c.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, requestId: hdpeRequest.id, quantity: 10, unitKey: "kg", priceAmount: null });
+  check("a verified requester can express interest in a matched offer", interest.status === 200);
+  check("a pending site cannot express interest", (await e.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 403);
+  check("a site cannot express interest in its own offer", (await d.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 404);
+  check("an invalid unit is rejected", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "invalid" })).status === 422);
+  check("an interest must use the unit of the listing", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 1, unitKey: "t" })).status === 422);
+  check("the recipient sees the interest and other sites do not", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.received && item.quantity === 10) && !(await b.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id));
+  check("a third site cannot decide an interest", (await b.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 404);
+  check("the recipient can accept and the sender sees the decision", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.status === "accepted" && !item.read));
+  check("a decision cannot be changed afterwards", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "declined" })).status === 409);
+  const tooMuch = await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 999999, unitKey: "kg", priceAmount: null });
+  check("accepting more than is left of an offer is refused", tooMuch.status === 200 && (await d.post(`/api/my/interests/${tooMuch.json.id}/decision`, { decision: "accepted" })).status === 409);
+  const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
+  check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
+  check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));
+  const metalRequest = await c.post("/api/my/requests", { ...body, title: "Aluminium test request", categoryId: metals.id, typeIds: [typeId("aluminium", metals)], formIds: [formId("sheet", metals)] });
+  const metalPublished = await c.post(`/api/my/requests/${metalRequest.json.id}/publish`, { expectedRevision: metalRequest.json.revision });
+  check("test fixture: a different-category request is active", metalRequest.status === 200 && metalPublished.status === 200);
+  check("matched-pair interest refuses listings of different material categories", (await c.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, requestId: metalRequest.json.id, quantity: 10, unitKey: "kg", priceAmount: null })).status === 404);
 
   section("Security review 2026-11-27 – limits and races");
   {
@@ -346,6 +388,7 @@ async function main() {
   check("an unaccepted proposal cannot create a planned exchange (NT-L2-011)", (await c.post(`/api/my/negotiations/${seededOpen.id}/exchange`, { plannedDate: inDays(3) })).json?.reason === "NOT_AGREED");
   check("a non-party cannot plan it", (await a.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(3) })).status === 404);
   check("a planned date in the past is refused", (await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: "2020-01-01" })).status === 422);
+  check("a planned date more than two years ahead is refused", (await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(800) })).json?.fields?.some((f) => f.code === "DATE_TOO_FAR"));
   const planned = await b.post(`/api/my/negotiations/${negotiationId}/exchange`, { plannedDate: inDays(3), planNote: "Abholung" });
   const exchangeId = planned.json?.id;
   check("the accepted proposal moves to planned (AT-L2-011)", planned.status === 200 && Boolean(exchangeId), planned.text.slice(0, 200));
@@ -359,6 +402,7 @@ async function main() {
   check("a stale change is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, expectedRevision: 1 })).json?.reason === "STALE");
   check("a receipt date in the future is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedOn: inDays(3), expectedRevision: 2 })).status === 422);
   check("an accepted receipt of nothing is refused (security review 2026-11-27)", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedQuantity: 0, expectedRevision: 2 })).json?.fields?.some((f) => f.field === "receivedQuantity"));
+  check("a received quantity above the limit of a listing is refused", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedQuantity: 1e8, expectedRevision: 2 })).json?.fields?.some((f) => f.code === "QUANTITY_TOO_LARGE"));
   check("a receipt date before the agreement is refused (security review 2026-11-27)", (await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, receivedOn: inDays(-5), expectedRevision: 2 })).json?.fields?.some((f) => f.code === "BEFORE_AGREEMENT"));
   const completed = await b.post(`/api/my/exchanges/${exchangeId}/complete`, { ...receipt, expectedRevision: 2 });
   check("the receiver records quantity and quality and completes it", completed.status === 200 && completed.json.status === "completed", completed.text.slice(0, 200));
@@ -366,10 +410,13 @@ async function main() {
   check("a simulated completion never counts as verified (AT-L2-011, D13)", summary.verifiedCompleted === 0 && summary.simulatedCompleted >= 1, JSON.stringify(summary));
   check("a completed exchange is final", (await d.post(`/api/my/exchanges/${exchangeId}/cancel`, { expectedRevision: 3, reason: "zu spät" })).json?.reason === "EXCHANGE_CLOSED");
   const seededExchange = (await a.get("/api/my/exchanges")).json.exchanges.find((x) => x.status === "planned");
-  const cancelled = await a.post(`/api/my/exchanges/${seededExchange.id}/cancel`, { expectedRevision: 1, reason: "Sammeltour fällt aus" });
+  // review 2026-12-15: at the ceiling of plan changes the exchange could neither be completed nor cancelled any more
+  await db.query("update exchanges set revision = 50 where id = $1", [seededExchange.id]);
+  check("the 50th plan change is the last one (CWE-770)", (await a.put(`/api/my/exchanges/${seededExchange.id}`, { expectedRevision: 50, plannedDate: inDays(5), planNote: null })).status === 429);
+  const cancelled = await a.post(`/api/my/exchanges/${seededExchange.id}/cancel`, { expectedRevision: 50, reason: "Sammeltour fällt aus" });
   const cancelledRow = (await db.query("select status, received_quantity, completed_at from exchanges where id = $1", [seededExchange.id])).rows[0];
   check("cancellation does not record a delivery (AT-L2-011)", cancelled.status === 200 && cancelledRow.status === "cancelled" && cancelledRow.received_quantity === null && cancelledRow.completed_at === null, JSON.stringify(cancelledRow));
-  check("the history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from exchange_events where exchange_id = $1", [exchangeId])).rows[0].steps === "planned,updated,completed");
+  check("the history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from history where entity = 'exchange' and entity_id = $1", [exchangeId])).rows[0].steps === "planned,updated,completed");
   check("no real (non-simulated) exchange exists after the run", (await db.query("select count(*)::int as n from exchanges where not simulated")).rows[0].n === 0);
 
   section("Security review 2026-11-27 – closed listings stop agreement");
@@ -492,7 +539,7 @@ async function main() {
     const signedRow = (await db.query("select status, signed_at, offerer_signed_by_user_id, requester_signed_by_user_id from contracts where id = $1", [contractId])).rows[0];
     check("D signs – the contract is signed, who and when recorded", signedD.json?.status === "signed" && signedRow.signed_at && signedRow.offerer_signed_by_user_id && signedRow.requester_signed_by_user_id, JSON.stringify(signedRow));
     check("a signed contract can no longer be voided", (await b.post(`/api/my/contracts/${contractId}/void`, { expectedRevision: 3, reason: "zu spät" })).json?.reason === "CONTRACT_CLOSED");
-    check("the contract history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from contract_events where contract_id = $1", [contractId])).rows[0].steps === "created,signed,signed");
+    check("the contract history keeps every step", (await db.query("select string_agg(action, ',' order by revision) as steps from history where entity = 'contract' and entity_id = $1", [contractId])).rows[0].steps === "created,signed,signed");
   
     section("Level 2, part 4 – simulated payment");
     // 150 kg at €120/t = €18 to D; D owes B half of the €80 freight B organised = €40 → D pays B €22 net
@@ -599,6 +646,9 @@ async function main() {
     check("combined chain benefit €55 = offerer €8 + requester €47", both?.combined?.total === 55 && both.combined.status === "estimated", JSON.stringify(both?.combined));
     const bImpact = (await b.get("/api/my/impact")).json;
     check("the overview lists it (simulated demo pair)", bImpact?.chain?.length === 1 && bImpact.chain[0].combined.total === 55 && bImpact.chain[0].simulated === true, JSON.stringify(bImpact?.chain));
+    await db.query("update negotiations set status = 'declined', accepted_revision = null where id = $1", [negotiationId]);
+    check("a declined negotiation is not a chain benefit (review 2026-12-15)", (await b.get("/api/my/impact")).json.chain.length === 0);
+    await db.query("update negotiations set status = 'agreed', accepted_revision = 2 where id = $1", [negotiationId]);
     check("the other site never receives B's inputs", !JSON.stringify(both).includes("Prüfung") && !JSON.stringify((await d.get(consentPath)).json).includes('"baseline"'));
     check("withdrawing ends the combined figure", (await d.post(consentPath, { consent: false })).json?.consent === false && (await b.get(consentPath)).json?.combined === null && (await b.get("/api/my/impact")).json.chain.length === 0);
   
@@ -617,6 +667,27 @@ async function main() {
   check("negotiation and exchange pages render for a party", (await pageStatus(b, tradePages)).every((line) => line.endsWith(" 200")), (await pageStatus(b, tradePages)).join(", "));
   check("someone else's negotiation and exchange pages are a 404", (await c.get(`/negotiations/${negotiationId}`)).status === 404 && (await c.get(`/exchanges/${exchangeId}`)).status === 404);
   check("someone else's request edit page is a 404", (await b.get(`/my-requests/${hdpeRequest.id}/edit`)).status === 404);
+
+  // review 2026-12-15: the totals were counted from the list, which is cut off at 200 exchanges
+  const columns = (await db.query("select string_agg(quote_ident(column_name), ', ') as names from information_schema.columns where table_name = 'proposal_revisions' and column_name not in ('negotiation_id', 'revision')")).rows[0].names;
+  const before = (await b.get("/api/my/exchanges")).json.summary;
+  const copies = (
+    await db.query(
+      `insert into negotiations (offer_id, offerer_site_id, requester_site_id, status, accepted_revision, simulated, decided_at, decided_by_site_id)
+       select offer_id, offerer_site_id, requester_site_id, 'agreed', 1, true, now(), requester_site_id from negotiations, generate_series(1, 210) where id = $1 returning id`,
+      [negotiationId],
+    )
+  ).rows.map((row) => row.id);
+  await db.query(`insert into proposal_revisions (negotiation_id, revision, ${columns}) select copy, 1, ${columns} from proposal_revisions, unnest($2::bigint[]) copy where negotiation_id = $1 and revision = 1`, [negotiationId, copies]);
+  await db.query(
+    `insert into exchanges (negotiation_id, accepted_revision, offerer_site_id, requester_site_id, planned_date, simulated)
+     select id, 1, offerer_site_id, requester_site_id, current_date, true from negotiations where id = any($1::bigint[])`,
+    [copies],
+  );
+  const many = (await b.get("/api/my/exchanges")).json;
+  check("the list is cut off at 200 exchanges, the totals are not", many.exchanges.length === 200 && many.summary.planned === before.planned + 210, JSON.stringify(many.summary));
+  await db.query("delete from exchanges where negotiation_id = any($1::bigint[])", [copies]);
+  await db.query("delete from negotiations where id = any($1::bigint[])", [copies]);
 
   const counts = (await db.query("select (select count(*)::int from enquiries) as enquiries, (select count(*)::int from demo_cases) as cases")).rows[0];
   check("requests, responses and matching created no enquiry and no exchange record", counts.enquiries === 0 && counts.cases === 5, JSON.stringify(counts));

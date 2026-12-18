@@ -44,7 +44,7 @@ describe("requestProblems", () => {
   it("a draft needs only valid parts; publishing needs the rest", () => {
     const draft: RequestFields = { ...complete, description: null, typeIds: [], formIds: [], quantity: null, unitKey: null, minLot: null, frequency: null, criteria: {} };
     expect(codes(draft, "draft")).toEqual([]);
-    expect(codes(draft)).toEqual(expect.arrayContaining(["description:REQUIRED", "quantity:REQUIRED", "unitKey:REQUIRED", "frequency:REQUIRED"]));
+    expect(codes(draft)).toEqual(expect.arrayContaining(["quantity:REQUIRED", "unitKey:REQUIRED", "frequency:REQUIRED"]));
   });
 
   it("a disabled category, an unpermitted unit and a lot above the need are refused", () => {
@@ -83,5 +83,12 @@ describe("criteriaDefinitions", () => {
     const keys = criteriaDefinitions(testCatalogue.attributes, PLASTICS, ["regrind"]).map((definition) => definition.key);
     expect(keys).toEqual(["grade", "contamination", "melt_flow_rate", "particle_size"]);
     expect(criteriaDefinitions(testCatalogue.attributes, null, ["regrind"])).toEqual([]);
+  });
+
+  it("upper limits (user 2026-12-10): 500 t, 100 000 € per unit, dates at most two years ahead", () => {
+    expect(codes({ ...complete, quantity: 999_999 })).toEqual(["quantity:QUANTITY_TOO_LARGE"]);
+    expect(codes({ ...complete, quantity: 600, unitKey: "t", minLot: 600 })).toEqual(["quantity:QUANTITY_TOO_LARGE", "minLot:QUANTITY_TOO_LARGE"]);
+    expect(codes({ ...complete, maxPriceAmount: 100_001 })).toEqual(["maxPriceAmount:PRICE_TOO_HIGH"]);
+    expect(codes({ ...complete, neededFrom: "2029-11-27", neededUntil: "2029-12-01" })).toEqual(["neededFrom:DATE_TOO_FAR", "neededUntil:DATE_TOO_FAR"]);
   });
 });

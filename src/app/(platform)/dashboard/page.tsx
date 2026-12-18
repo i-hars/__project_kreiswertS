@@ -1,9 +1,11 @@
 // Company dashboard (PG-06): own active offers and drafts, the figures at a glance, recent enquiries, and the ways on –
 // create an offer or a request, explore materials, see the matches, negotiations, exchanges and the circularity overview. The administrator gets the overview of the verification work instead.
+import { myOffersPath } from "@/components/offers/my-offers-tabs";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { listSitesForReview } from "@/server/dal/admin";
 import { getCatalogue } from "@/server/dal/catalogue";
+import { listAllocations } from "@/server/dal/interests";
 import { listEnquiries } from "@/server/dal/enquiries";
 import { listMyOffers } from "@/server/dal/offers";
 import { listExchanges } from "@/server/dal/exchanges";
@@ -13,6 +15,7 @@ import { getMySite } from "@/server/dal/sites";
 import { Badge, EmptyState, Notice, PageHeader, Section, Stat, buttonPrimary, buttonSecondary, buttonSmall, grid12, linkClass, stack } from "@/components/ui/elements";
 import { ArrowUpRightIcon, DashboardIcon, FileTextIcon, HandshakeIcon, LayersIcon, MailIcon, PackageIcon, PencilIcon, PlusIcon, RecycleIcon, SearchIcon, SendIcon, ShieldCheckIcon, TruckIcon } from "@/components/ui/icons";
 import { ROUTES, editOfferPath } from "@/components/layout/links";
+import { AllocationPanel } from "@/components/interests/allocation-panel";
 import { EnquiryList } from "@/components/enquiries/enquiry-list";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
@@ -46,7 +49,7 @@ export default async function DashboardPage() {
   }
 
   const viewer = page.viewer;
-  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges] = await Promise.all([
+  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations] = await Promise.all([
     getMySite(viewer),
     listMyOffers(viewer),
     listEnquiries(viewer),
@@ -55,6 +58,7 @@ export default async function DashboardPage() {
     listResponses(viewer),
     listNegotiations(viewer),
     listExchanges(viewer),
+    listAllocations(viewer),
   ]);
   const trade = p.dashboardTrade;
   const l2 = p.dashboardL2;
@@ -68,8 +72,8 @@ export default async function DashboardPage() {
   const verified = site.verificationStatus === "verified";
   const glance: { value: number; label: string; href?: string }[] = [
     { value: active.length, label: d.activeOffers, href: ROUTES.myOffers },
-    { value: drafts.length, label: d.draftOffers, href: ROUTES.myOffers },
-    { value: ended.length, label: d.closedOffers, href: ROUTES.myOffers },
+    { value: drafts.length, label: d.draftOffers, href: myOffersPath("draft") },
+    { value: ended.length, label: d.closedOffers, href: myOffersPath("closed") },
     { value: unanswered.length, label: d.openEnquiries },
     { value: activeRequests.length, label: l2.activeRequests, href: ROUTES.myRequests },
     { value: openResponses.length, label: l2.newResponses, href: `${ROUTES.myRequests}#received` },
@@ -124,6 +128,12 @@ export default async function DashboardPage() {
                   ))}
                 </ul>
               )}
+            </Section>
+          </div>
+
+          <div className="min-w-0 max-lg:order-3">
+            <Section title={p.interests.allocTitle} icon={<PackageIcon size={18} />} id="allocations">
+              <AllocationPanel data={allocations} t={p.interests} format={format} />
             </Section>
           </div>
 

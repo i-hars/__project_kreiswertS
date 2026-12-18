@@ -6,3 +6,4 @@
 - [Dev-team page always current](dev-team-page-always-current.md) — update docs/architecture* AND the online copy web_kreiswerts after every feature/API/data change; Mac publishing recipe
 - [Logo: recycling mark](logo-loop-monogram.md) — three-arrow leaf symbol, rust-accented Syne wordmark, theme-aware SVG assets, reduced-motion-aware hover motion
 - [Images CC0 / public domain only](images-public-domain-only.md) — app images are own Blender renders/SVG, no third-party photos; external only CC0/PD (user, 2026-11-28)
+- [Handover branch](handover-branch.md) — handover work is in `main` and online since PR #9 (2026-12-16); old demo = tag `prototype-v1`

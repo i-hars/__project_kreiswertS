@@ -19,6 +19,7 @@ import { RequestActions, type RequestActionKind } from "@/components/requests/re
 import { RequestDetailView } from "@/components/requests/request-detail-view";
 import { RespondForm } from "@/components/requests/respond-form";
 import { ResponseList } from "@/components/requests/response-list";
+import { InterestButton } from "@/components/interests/interest-button";
 import { platformPage } from "../../gate";
 
 type Props = { params: Promise<{ id: string }> };
@@ -61,6 +62,7 @@ export default async function RequestPage({ params }: Props) {
   const viewer = page.viewer;
   const r = p.responses;
   let aside;
+  let footer;
 
   if (request.isOwner && viewer.role === "member") {
     const verified = viewer.site.status === "verified";
@@ -83,6 +85,16 @@ export default async function RequestPage({ params }: Props) {
       frequency: f.frequency, recurrencePeriod: f.period, neededUntil: f.neededUntil, maxPriceAmount: f.maxPrice, maxPriceUnitKey: f.maxPriceUnit, criteria: f.specs,
     };
     const fieldLabel = (field: string) => labels[field.split(".")[0]] ?? field;
+    // a draft that can be published: the Publish button once more below the request, so a long one needs no scrolling
+    // back up (user 2026-12-10, "Publish button on bottom … create request wenn sinnvoll auch da")
+    if (request.status === "draft" && verified && problems.length === 0) {
+      footer = (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-surface p-5">
+          <p className="min-w-[14rem] flex-1 text-[15px] font-medium">{p.myRequests.publishText}</p>
+          <RequestActions requestId={request.id} revision={request.revision ?? 1} actions={["publish"]} t={p} primary="publish" />
+        </div>
+      );
+    }
     const negotiations = verified ? await openNegotiationsFor(viewer, responses.flatMap((response) => (response.offer ? [response.offer.id] : []))) : undefined;
     aside = (
       <>
@@ -137,7 +149,8 @@ export default async function RequestPage({ params }: Props) {
     const requestId = request.id;
     aside = (
       <>
-        <OwnMatchList items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
+        <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} unitKey={request.unitKey} status={request.status} />
+        <OwnMatchList locale={page.locale} items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
         <Section title={mine.length > 0 ? r.yours : r.respondTitle} icon={<SendIcon size={18} />} id="respond">
           {mine.length > 0 ? (
             <ResponseList responses={mine} t={p} format={format} canReply={false} negotiations={negotiations} />
@@ -158,6 +171,7 @@ export default async function RequestPage({ params }: Props) {
       format={format}
       back={<BackLink href={request.isOwner ? ROUTES.myRequests : ROUTES.requests}>{request.isOwner ? d.backToMyRequests : d.backToResults}</BackLink>}
       aside={aside}
+      footer={footer}
     />
   );
 }

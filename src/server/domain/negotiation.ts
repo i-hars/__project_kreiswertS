@@ -1,7 +1,9 @@
 // Negotiations and exchanges (L2-006, L2-011, D07, D13, D16): value lists, term rules, who may do what, and which
 // records count as a verified outcome. Pure → tested on its own (negotiation.test.ts) and used by the forms.
 import { INCOTERMS_VERSION, isFormalTerm } from "./delivery";
-import type { DeliveryTerm, VatBasis } from "./listing";
+import { addDays } from "./dates";
+import { MAX_DAYS_AHEAD, MAX_PRICE_AMOUNT, type DeliveryTerm, type VatBasis } from "./listing";
+import { withinQuantityLimit, type Unit } from "./units";
 
 /** Version stored with a revision: "2020" for a formal term, null for a custom arrangement (never an Incoterm). */
 export function incotermsVersionOf(term: DeliveryTerm): string | null {
@@ -82,16 +84,22 @@ export function changedTerms(before: Terms, after: Terms): TermKey[] {
 
 export type TermProblem = { field: string; code: string };
 
-/** Business rules of one set of terms that the schema alone cannot express. */
-export function termProblems(terms: Terms, permittedUnits: readonly string[], today: string): TermProblem[] {
+/**
+ * Business rules of one set of terms that the schema alone cannot express. Quantity, price and dates have the same
+ * limits as a listing; `units` is the unit list of the catalogue.
+ */
+export function termProblems(terms: Terms, permittedUnits: readonly string[], units: readonly Unit[], today: string): TermProblem[] {
   const problems: TermProblem[] = [];
   const add = (field: string, code: string) => problems.push({ field, code });
   if (!permittedUnits.includes(terms.unitKey)) add("unitKey", "UNIT_NOT_PERMITTED");
+  const unit = units.find((candidate) => candidate.key === terms.unitKey);
+  if (unit && !withinQuantityLimit(terms.quantity, unit)) add("quantity", "QUANTITY_TOO_LARGE");
   if (terms.paymentDirection === "no_payment") {
     if (terms.priceAmount != null) add("priceAmount", "NOT_APPLICABLE");
   } else {
     if (terms.priceAmount == null) add("priceAmount", "REQUIRED");
     else if (terms.priceAmount <= 0) add("priceAmount", "POSITIVE");
+    else if (terms.priceAmount > MAX_PRICE_AMOUNT) add("priceAmount", "PRICE_TOO_HIGH");
     if (terms.priceUnitKey == null) add("priceUnitKey", "REQUIRED");
   }
   if (terms.priceUnitKey != null && !permittedUnits.includes(terms.priceUnitKey)) add("priceUnitKey", "UNIT_NOT_PERMITTED");
@@ -105,6 +113,11 @@ export function termProblems(terms: Terms, permittedUnits: readonly string[], to
   if (terms.deliveryFrom && terms.deliveryFrom < today) add("deliveryFrom", "DATE_PAST");
   if (terms.deliveryUntil && terms.deliveryUntil < today) add("deliveryUntil", "DATE_PAST");
   if (terms.deliveryFrom && terms.deliveryUntil && terms.deliveryUntil < terms.deliveryFrom) add("deliveryUntil", "DATE_ORDER");
+  const latest = addDays(today, MAX_DAYS_AHEAD);
+  for (const field of ["deliveryFrom", "deliveryUntil"] as const) {
+    const value = terms[field];
+    if (value && value > latest) add(field, "DATE_TOO_FAR");
+  }
   return problems;
 }
 
@@ -135,6 +148,12 @@ export function negotiationActions(status: NegotiationDisplayStatus, viewerIsAut
 /** Stored status of an exchange (column exchanges.status). */
 export const EXCHANGE_STATUSES = ["planned", "completed", "cancelled"] as const;
 export type ExchangeStatus = (typeof EXCHANGE_STATUSES)[number];
+
+/**
+ * Ceiling of plan changes per exchange (security review 2026-11-27: unbounded history). Only changing the plan counts:
+ * an exchange can always be completed or cancelled, otherwise it would stay planned for ever.
+ */
+export const MAX_PLAN_CHANGES = 50;
 
 export type ExchangeAction = "update" | "complete" | "cancel";
 

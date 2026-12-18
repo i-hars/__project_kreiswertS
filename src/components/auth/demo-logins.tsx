@@ -1,21 +1,38 @@
 "use client";
 // Demo logins on the login page of the static demo (user choice 2026-11-28, variant Login:A): one row per login,
 // a click logs in. The passwords are public on purpose (demo/config.mjs); the page renders this only when
-// DEMO_STATIC is set.
+// DEMO_STATIC is set – or in `next dev` with .env.demo (user decision 2026-12-06): then the server logs in
+// (POST /api/dev/demo-login) and the passwords never reach the browser.
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
-import { authErrorText } from "@/lib/auth-errors";
+import { authErrorText, type AuthError } from "@/lib/auth-errors";
 import type { Locale } from "@/i18n/messages";
 import { demoMessages } from "@/i18n/demo";
-import { DEMO, DEMO_LOGINS, demoMark, type DemoLogin } from "@/lib/demo";
+import { DEMO, DEMO_LOGINS, DEMO_STATIC, demoMark, type DemoLogin } from "@/lib/demo";
 import { Badge } from "@/components/ui/elements";
 import { ShieldCheckIcon } from "@/components/ui/icons";
 
 const TONE = { verified: "neutral", pending: "attention", admin: "outline" } as const;
 
+/** Login through the development server (src/server/dev-demo.ts); the answer carries Better Auth's error, if any. */
+async function devLogIn(login: DemoLogin["login"]): Promise<{ error: AuthError }> {
+  try {
+    const response = await fetch("/api/dev/demo-login", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ login }),
+    });
+    if (response.ok) return { error: null };
+    const body: { code?: unknown } = await response.json().catch(() => ({}));
+    return { error: { status: response.status, code: typeof body.code === "string" ? body.code : undefined } };
+  } catch {
+    return { error: { status: 0 } }; // network error: the general text
+  }
+}
+
 /** `next`: path inside the app to open after login (already checked by the page). */
-export function DemoLogins({ locale, next }: { locale: Locale; next: string }) {
+export function DemoLogins({ locale, next, onManualLogin }: { locale: Locale; next: string; onManualLogin: () => void }) {
   const t = demoMessages[locale].logins;
   const router = useRouter();
   const [busy, setBusy] = useState<DemoLogin["login"] | null>(null);
@@ -24,13 +41,15 @@ export function DemoLogins({ locale, next }: { locale: Locale; next: string }) {
   async function logIn(entry: DemoLogin) {
     setBusy(entry.login);
     setError("");
-    const { error } = await authClient.signIn.username({
-      username: entry.login,
-      password: entry.state === "admin" ? DEMO.adminPassword : DEMO.sitePassword,
-      rememberMe: true,
-    });
+    const { error } = DEMO_STATIC
+      ? await authClient.signIn.username({
+          username: entry.login,
+          password: entry.state === "admin" ? DEMO.adminPassword : DEMO.sitePassword,
+          rememberMe: true,
+        })
+      : await devLogIn(entry.login);
     if (error) {
-      setError(authErrorText(error, locale)); // e.g. more than 3 logins in 10 s
+      setError(authErrorText(error, locale)); // e.g. more than 3 logins in 10 s (static demo), wrong .env.demo (dev)
       setBusy(null);
       return;
     }
@@ -84,9 +103,9 @@ export function DemoLogins({ locale, next }: { locale: Locale; next: string }) {
           {error}
         </p>
       )}
-      <p className="mt-3 flex items-center gap-3.5 text-sm font-medium before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
+      <button type="button" onClick={onManualLogin} className="mt-3 flex items-center gap-3.5 text-sm font-medium underline underline-offset-4 before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">
         {t.or}
-      </p>
+      </button>
     </section>
   );
 }

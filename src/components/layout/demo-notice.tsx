@@ -1,7 +1,8 @@
 "use client";
 // Notice of the static demo (demo/README.md): a round (i) button in the header opens a dialog that compares the real
-// app with this demo. It is the first thing on every page load: it opens by itself, always light and in English
-// (user 2026-11-28); the DE / EN switch inside still works until the next full load.
+// app with this demo. It is the first thing a visitor sees: it opens by itself once per browser tab, always light and
+// in English (user 2026-11-28; once per tab instead of every full load: user 2026-12-07, because the GET forms of the
+// filters reload the page and the dialog then hid the results); the DE / EN switch inside keeps working.
 // It also lists two demo logins with their public passwords (demo/config.mjs): HSRW with its two sites and the
 // administrator (user 2026-11-28); the other sites appear only on the login page. "Reset demo" brings back the seeded data. The headers render it only when DEMO_STATIC is set.
 // The platform header has no room for another button (its row is full from 1344 px on): there the dialog is mounted
@@ -22,6 +23,23 @@ const HSRW_LOGINS = DEMO_LOGINS.filter((login) => login.login === "hsrw" || logi
 // (login, menu links), there the dialog must not come back.
 let openedSinceLoad = false;
 let englishRequested = false;
+// Per tab: a full load (filter form, reload, deep link) in the same tab does not open it again; "Reset demo" clears it.
+const SHOWN_KEY = "kreiswerts-demo-notice-shown";
+function shownInTab(): boolean {
+  try {
+    return sessionStorage.getItem(SHOWN_KEY) === "1";
+  } catch {
+    return false; // storage blocked: behave like a first visit
+  }
+}
+function rememberShown(shown: boolean) {
+  try {
+    if (shown) sessionStorage.setItem(SHOWN_KEY, "1");
+    else sessionStorage.removeItem(SHOWN_KEY);
+  } catch {
+    // storage blocked: the notice simply opens again on the next load
+  }
+}
 
 /** Entry for a header menu: opens the dialog of the DemoNotice mounted on the same page. */
 export function DemoNoticeMenuEntry({ locale, className }: { locale: Locale; className: string }) {
@@ -46,9 +64,9 @@ export function DemoNotice({ locale, trigger = true }: { locale: Locale; trigger
     return () => window.removeEventListener(OPEN_EVENT, open);
   }, []);
 
-  // First thing on every page load, in English: a stored German switches back once, the dialog opens after that.
+  // First thing in a new tab, in English: a stored German switches back once, the dialog opens after that.
   useEffect(() => {
-    if (openedSinceLoad) return;
+    if (openedSinceLoad || shownInTab()) return;
     if (locale !== "en" && !englishRequested) {
       englishRequested = true;
       storeLocale("en");
@@ -56,6 +74,7 @@ export function DemoNotice({ locale, trigger = true }: { locale: Locale; trigger
       return;
     }
     openedSinceLoad = true;
+    rememberShown(true);
     open();
   }, [locale, router]);
 
@@ -79,6 +98,7 @@ export function DemoNotice({ locale, trigger = true }: { locale: Locale; trigger
       setStep("failed");
       return;
     }
+    rememberShown(false); // a fresh demo starts like a first visit, with the notice
     window.location.assign(`${DEMO.basePath}/`);
   }
 

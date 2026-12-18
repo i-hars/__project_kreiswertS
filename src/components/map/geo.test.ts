@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { distanceKm } from "@/server/domain/geo";
-import { arc, boundsOf, circleRing, pointAlong, sliceAlong, spreadOffsets, stackShifts, type ScreenBox } from "./geo";
+import { arc, boundsOf, circleRing, onMapSurface, pointAlong, sliceAlong, spreadOffsets, stackShifts, type ScreenBox } from "./geo";
 
 const KAMP_LINTFORT = { latitude: 51.5, longitude: 6.533 };
 const MOERS = { latitude: 51.451, longitude: 6.626 };
@@ -162,5 +162,16 @@ describe("stackShifts", () => {
     // hard obstacles all the way down → no free spot within 3 steps → keeps its place
     const wall = [0, 1, 2, 3].map((step): ScreenBox => ({ x: 100, y: 20 + step * 38, w: 120, h: 32 }));
     expect(stackShifts([label], wall, [], { frame })[0]).toBe(0);
+  });
+});
+
+describe("onMapSurface", () => {
+  // found 2026-12-06: with a selected site (zoom ≥ 13) a click on a site number inside a park opened the park popup
+  // under the site popup – MapLibre reports clicks on markers as map clicks too.
+  const canvas = { id: "canvas" };
+  it("is true only for a click on the map canvas itself", () => {
+    expect(onMapSurface(canvas, canvas)).toBe(true);
+    expect(onMapSurface({ id: "marker button" }, canvas)).toBe(false);
+    expect(onMapSurface(null, canvas)).toBe(false);
   });
 });

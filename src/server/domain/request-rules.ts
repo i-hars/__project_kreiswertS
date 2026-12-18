@@ -3,7 +3,9 @@
 // request form so the browser shows the same problems the server would report.
 import { MAX_ATTRIBUTE_TEXT, type FieldProblem } from "./attributes";
 import type { AttributeDefinition, Catalogue } from "./catalogue";
-import type { CriterionKind, DeliveryTerm, EvidenceStatus, Frequency, Origin } from "./listing";
+import { addDays } from "./dates";
+import { MAX_DAYS_AHEAD, MAX_PRICE_AMOUNT, type CriterionKind, type DeliveryTerm, type EvidenceStatus, type Frequency, type Origin } from "./listing";
+import { withinQuantityLimit } from "./units";
 
 /** One technical criterion: numbers as an accepted range (either bound may be open), enum and text as a value. */
 export type CriterionValue = {
@@ -103,7 +105,7 @@ export function requestProblems(request: RequestFields, catalogue: Catalogue, mo
     if (complete && (value == null || value === "")) add(field, "REQUIRED");
   };
 
-  required("description");
+  // The description is optional (user 2026-12-10), as for an offer.
 
   // Material: category enabled, every accepted type and form belongs to it (L2-001, D04).
   const category = catalogue.categories.find((candidate) => candidate.id === request.categoryId) ?? null;
@@ -123,15 +125,26 @@ export function requestProblems(request: RequestFields, catalogue: Catalogue, mo
   const unitKnown = request.unitKey == null || catalogue.units.some((unit) => unit.key === request.unitKey);
   if (!unitKnown) add("unitKey", "INVALID");
   else if (request.unitKey != null && category && !category.unitKeys.includes(request.unitKey)) add("unitKey", "UNIT_NOT_PERMITTED");
+  const unit = catalogue.units.find((candidate) => candidate.key === request.unitKey);
+  for (const field of ["quantity", "minLot"] as const) {
+    const value = request[field];
+    if (unit && value != null && !withinQuantityLimit(value, unit)) add(field, "QUANTITY_TOO_LARGE");
+  }
   if (request.minLot != null && request.quantity != null && request.minLot > request.quantity) add("minLot", "MIN_LOT_EXCEEDS_NEED");
   required("frequency");
   if (request.frequency === "recurring" && request.recurrencePeriod == null && complete) add("recurrencePeriod", "REQUIRED");
   if (request.neededFrom && request.neededUntil && request.neededUntil < request.neededFrom) add("neededUntil", "DATE_ORDER");
   else if (complete && request.neededUntil && request.neededUntil < today) add("neededUntil", "DATE_PAST");
+  const latest = addDays(today, MAX_DAYS_AHEAD);
+  for (const field of ["neededFrom", "neededUntil"] as const) {
+    const value = request[field];
+    if (value && value > latest) add(field, "DATE_TOO_FAR");
+  }
 
   // Price ceiling (a preference): an amount needs a permitted unit.
   if (request.maxPriceAmount != null) {
     if (request.maxPriceAmount <= 0) add("maxPriceAmount", "POSITIVE");
+    if (request.maxPriceAmount > MAX_PRICE_AMOUNT) add("maxPriceAmount", "PRICE_TOO_HIGH");
     if (request.maxPriceUnitKey == null) add("maxPriceUnitKey", "REQUIRED");
     else if (category && !category.unitKeys.includes(request.maxPriceUnitKey)) add("maxPriceUnitKey", "UNIT_NOT_PERMITTED");
   }

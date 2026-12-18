@@ -11,7 +11,14 @@ import { ADMIN_PASSWORD, ARCHITECTURE_URL, AUTH_SECRET, BASE, SITE_PASSWORD } fr
 
 const DUMP = "demo/demo-db.tar.gz";
 if (!existsSync(DUMP)) throw new Error(`${DUMP} is missing – run "npm run demo:db" first`);
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+/** Commit and date for the notice of the demo; without a Git history (handover package) the fallback. */
+const git = (fallback, ...args) => {
+  try {
+    return execFileSync("git", args, { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return fallback;
+  }
+};
 const out = path.join("demo/out", BASE);
 
 // The build runs in a copy of the sources: vinext writes next-env.d.ts and .next/types/routes.d.ts into the folder it
@@ -32,7 +39,7 @@ execFileSync("npx", ["--no-install", "vite", "build", "--config", "demo/vite.con
   env: {
     PATH: process.env.PATH, HOME: process.env.HOME, NODE_ENV: "production",
     DEMO_BASE_PATH: BASE, DATABASE_URL: "pglite://browser", BETTER_AUTH_SECRET: AUTH_SECRET, BETTER_AUTH_URL: "http://127.0.0.1",
-    NEXT_PUBLIC_DEMO_STATIC: "1", NEXT_PUBLIC_DEMO_BASE_PATH: BASE, NEXT_PUBLIC_DEMO_COMMIT: git("rev-parse", "--short", "HEAD"), NEXT_PUBLIC_DEMO_DATE: git("log", "-1", "--format=%cs"),
+    NEXT_PUBLIC_DEMO_STATIC: "1", NEXT_PUBLIC_DEMO_BASE_PATH: BASE, NEXT_PUBLIC_DEMO_COMMIT: git("local", "rev-parse", "--short", "HEAD"), NEXT_PUBLIC_DEMO_DATE: git(new Date().toISOString().slice(0, 10), "log", "-1", "--format=%cs"),
     NEXT_PUBLIC_DEMO_PASSWORD: SITE_PASSWORD, NEXT_PUBLIC_DEMO_ADMIN_PASSWORD: ADMIN_PASSWORD, NEXT_PUBLIC_DEMO_ARCHITECTURE_URL: ARCHITECTURE_URL,
   },
 });

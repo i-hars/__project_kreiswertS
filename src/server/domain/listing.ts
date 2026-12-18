@@ -38,7 +38,8 @@ export type DeliveryPricing = (typeof DELIVERY_PRICING)[number];
 export const PACKAGING = ["big_bags", "bales", "boxes", "pallets", "rolls", "loose", "other"] as const;
 export type Packaging = (typeof PACKAGING)[number];
 
-export const LOADING_EQUIPMENT = ["forklift", "ramp", "crane", "none"] as const;
+/** "other" asks for a name (loadingEquipmentOther, like the "other" entries of the material catalogue). */
+export const LOADING_EQUIPMENT = ["forklift", "ramp", "crane", "other", "none"] as const;
 export type LoadingEquipment = (typeof LOADING_EQUIPMENT)[number];
 
 export const EVIDENCE_STATUSES = ["self_declared", "documented", "tested", "unknown"] as const;
@@ -89,6 +90,11 @@ export const DEFAULT_RADIUS_KM = 25;
 /** Listing validity in days (D05): default and limits. */
 export const DEFAULT_VALIDITY_DAYS = 30;
 export const MAX_VALIDITY_DAYS = 90;
+
+/** Upper limits of free input (user 2026-12-10, "unlimited input values … restrict this"): a price or price ceiling
+ *  of at most 100 000 € per unit, and dates at most two years ahead. Quantities: MAX_BASE_QUANTITY in units.ts. */
+export const MAX_PRICE_AMOUNT = 100_000;
+export const MAX_DAYS_AHEAD = 730;
 
 /** Listing reference shown to users and carried by enquiries, e.g. KW-000042. */
 export function listingRef(offerId: number): string {

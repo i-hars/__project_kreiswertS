@@ -1,20 +1,24 @@
 "use client";
-// Create / edit a material request (PG-18): numbered sections in the order of the page tree – material, quantity
-// and timing, technical requirements, origin and evidence, commercial and delivery requirements. Technical fields
-// follow category and accepted forms. The browser checks with the same schema and rules as the server.
+// Create / edit a material request (PG-18): numbered sections that open and close – material and quantity (the
+// required fields) first, then the optional ones under their own heading, closed on a new request (user 2026-12-10,
+// "so schnell wie möglich ausfüllen"): description and technical requirements, minimum lot and timing, origin and
+// evidence, commercial and delivery requirements. Technical fields follow category and accepted forms. The browser checks with the same schema and rules as the server.
 // Layout like the offer form ("Form:A", user 2026-11-28): list of sections, fields, side column on the 12-column grid.
+import { attributeTerm } from "@/i18n/term-help";
+import { TermHelp } from "@/components/ui/term-help";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type AttributeDefinition, type Catalogue } from "@/server/domain/catalogue";
-import { FREQUENCIES, MAX_VALIDITY_DAYS, ORIGINS, RECURRENCE_PERIODS } from "@/server/domain/listing";
+import { addDays } from "@/server/domain/dates";
+import { FREQUENCIES, MAX_DAYS_AHEAD, MAX_VALIDITY_DAYS, ORIGINS, RECURRENCE_PERIODS } from "@/server/domain/listing";
 import { termsOfGroup } from "@/server/domain/delivery";
 import type { OfferDisplayStatus } from "@/server/domain/status";
 import type { RequestInput } from "@/server/validation/requests";
 import { apiErrorText, apiRequest, fieldErrorText, problemsByField } from "@/lib/api-client";
-import { Badge, Notice, buttonPrimary, buttonSecondary, cardClass, grid12 } from "@/components/ui/elements";
-import { FormSectionList, sectionId } from "@/components/ui/form-sections";
+import { Badge, Notice, buttonPrimary, buttonSecondary, grid12 } from "@/components/ui/elements";
+import { compactListingForm, FormSection, FormSectionList, OptionalPartHeading, sectionId } from "@/components/ui/form-sections";
 import { Choice, Field, FieldGroup, Select, TextArea, TextInput } from "@/components/ui/form";
 import { editRequestPath, requestPath } from "@/components/layout/links";
 import { checkRequestForm, criteriaOf, emptyCriterion, fromInput, type CriterionState, type RequestFormState } from "./request-form-state";
@@ -25,6 +29,7 @@ type Props = {
   revision?: number;
   status?: OfferDisplayStatus;
   initial: RequestInput;
+  template?: boolean;
   catalogue: Catalogue;
   t: PlatformMessages;
   locale: Locale;
@@ -34,17 +39,30 @@ type Props = {
   aside?: ReactNode;
 };
 
-const SECTIONS = ["material", "quantity", "specs", "origin", "commercial"] as const;
-type SectionKey = (typeof SECTIONS)[number];
+/** Sections with required fields, then the optional ones. */
+const REQUIRED_SECTIONS = ["material", "quantity"] as const;
+const OPTIONAL_SECTIONS = ["specs", "timing", "origin", "commercial"] as const;
+type SectionKey = (typeof REQUIRED_SECTIONS)[number] | (typeof OPTIONAL_SECTIONS)[number];
+
+/** Which section a field belongs to – a problem opens its section so the field can take the focus. */
+function sectionOf(field: string): SectionKey {
+  const name = field.split(".")[0];
+  if (["title", "categoryId", "typeIds", "formIds"].includes(name)) return "material";
+  if (["quantity", "unitKey", "frequency", "recurrencePeriod"].includes(name)) return "quantity";
+  if (["description", "criteria"].includes(name)) return "specs";
+  if (["minLot", "neededFrom", "neededUntil", "validityDays"].includes(name)) return "timing";
+  if (["origins", "evidenceStatus", "sampleRequired"].includes(name)) return "origin";
+  return "commercial";
+}
 
 /** Toggle one value in a ticked list. */
 const toggle = (list: string[], value: string, on: boolean) => (on ? [...new Set([...list, value])] : list.filter((entry) => entry !== value));
 
-export function RequestForm({ mode, requestId, revision: initialRevision, status = "draft", initial, catalogue, t, locale, today, aside }: Props) {
+export function RequestForm({ mode, requestId, revision: initialRevision, status = "draft", initial, template = false, catalogue, t, locale, today, aside }: Props) {
   const router = useRouter();
   const f = t.requestForm;
   const formRef = useRef<HTMLFormElement>(null);
-  const [state, setState] = useState<RequestFormState>(() => fromInput(initial, mode === "create"));
+  const [state, setState] = useState<RequestFormState>(() => fromInput(initial, mode === "create" && !template));
   const [revision, setRevision] = useState(initialRevision ?? 1);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
@@ -53,6 +71,10 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
   const [focusErrors, setFocusErrors] = useState(0);
   /** The section the user is in: the one chosen in the list of sections or holding the focus. */
   const [current, setCurrent] = useState<SectionKey>("material");
+  // required sections open; the optional ones closed on a new request, open when editing (they may hold values)
+  const [open, setOpen] = useState<Record<SectionKey, boolean>>({ material: true, quantity: true, specs: mode === "edit", timing: mode === "edit", origin: mode === "edit", commercial: mode === "edit" });
+  /** A section chosen in the list of sections (a new object per click, so the same one can be chosen again). */
+  const [jump, setJump] = useState<{ key: SectionKey } | null>(null);
   const published = status === "active" || status === "expired";
 
   const set = <K extends keyof RequestFormState>(key: K, value: RequestFormState[K]) => {
@@ -86,6 +108,17 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
   const forms = catalogue.forms.filter((form) => String(form.categoryId) === state.categoryId);
   const units = catalogue.units.filter((unit) => category?.unitKeys.includes(unit.key));
   const definitions = criteriaOf(state, catalogue);
+  /** Last day a date field accepts (MAX_DAYS_AHEAD, the same rule the server applies). */
+  const latestDay = addDays(today, MAX_DAYS_AHEAD);
+
+  // After a click in the list of sections: scroll once the section is open and put the focus on its heading row.
+  useEffect(() => {
+    if (!jump) return;
+    const target = document.getElementById(sectionId(jump.key));
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    target?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+    target?.querySelector("summary")?.focus({ preventScroll: true });
+  }, [jump]);
 
   function changeCategory(value: string) {
     const next = catalogue.categories.find((candidate) => String(candidate.id) === value);
@@ -103,6 +136,11 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
 
   function showProblems(problems: { field: string; code: string }[]) {
     setErrors(problemsByField(problems));
+    setOpen((current) => {
+      const next = { ...current };
+      for (const problem of problems) next[sectionOf(problem.field)] = true;
+      return next;
+    });
     setMessage({ tone: "error", text: t.errors.summary });
     setFocusErrors((count) => count + 1);
   }
@@ -141,34 +179,45 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
     </>
   );
 
-  /** List of sections: the sections are always open, so scroll to the chosen one and put the focus on its heading. */
+  /** List of sections: open the chosen one; the effect above then brings it into view. */
   function goTo(key: SectionKey) {
-    const target = document.getElementById(sectionId(key));
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    target?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
-    target?.querySelector("h2")?.focus({ preventScroll: true });
+    setOpen((sections) => (sections[key] ? sections : { ...sections, [key]: true }));
     setCurrent(key);
+    setJump({ key });
   }
-  const sectionTitles: Record<SectionKey, string> = { material: f.material, quantity: f.quantitySection, specs: f.specs, origin: f.originSection, commercial: f.commercial };
+  const sectionTitles: Record<SectionKey, string> = { material: f.material, quantity: f.quantitySection, specs: f.specsSection, timing: f.timingSection, origin: f.originSection, commercial: f.commercial };
+  const sectionItems = (keys: readonly SectionKey[]) => keys.map((key) => ({ key, label: sectionTitles[key] }));
 
   const section = (key: SectionKey, number: number, title: string, children: ReactNode) => (
-    <section id={sectionId(key)} className={`${cardClass} scroll-mt-6`} aria-labelledby={`request-section-${number}`} onFocusCapture={() => setCurrent(key)}>
-      <h2 id={`request-section-${number}`} tabIndex={-1} className="mb-5 rounded text-[1.375rem] leading-tight font-semibold tracking-[-0.01em] text-balance">
-        {number}. {title}
-      </h2>
-      <div className="grid gap-5">{children}</div>
-    </section>
+    <FormSection
+      id={key}
+      number={number}
+      title={title}
+      open={open[key]}
+      onOpenChange={(isOpen) => setOpen((current) => ({ ...current, [key]: isOpen }))}
+      onFocus={() => setCurrent(key)}
+    >
+      {children}
+    </FormSection>
   );
 
   return (
     // from 1280 px list of sections (3 columns), fields (6), side column (3); from 1024 px the list as a row above
     // fields (8) + side column (4); below that one column
     <div className={grid12}>
-      <FormSectionList title={t.offerForm.sections} items={SECTIONS.map((key) => ({ key, label: sectionTitles[key] }))} current={current} onGo={goTo} />
+      <FormSectionList
+        title={t.offerForm.sections}
+        groups={[
+          { title: t.common.requiredPart, items: sectionItems(REQUIRED_SECTIONS) },
+          { title: t.common.optionalPart, items: sectionItems(OPTIONAL_SECTIONS) },
+        ]}
+        current={current}
+        onGo={goTo}
+      />
       <form
         ref={formRef}
         noValidate
-        className="grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6"
+        className={`grid min-w-0 gap-4 lg:col-span-8 xl:col-span-6 ${mode === "create" ? compactListingForm : ""}`}
         onSubmit={(event) => {
           event.preventDefault();
           void save("view");
@@ -184,7 +233,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
             <Field id="title" label={f.title} required hint={f.titleHint} error={error("title")}>
               <TextInput id="title" name="title" value={state.title} onChange={(event) => set("title", event.target.value)} maxLength={200} autoComplete="off" hasHint error={errors.title} />
             </Field>
-            <Field id="categoryId" label={f.category} required error={error("categoryId")}>
+            <Field id="categoryId" label={f.category} help={<TermHelp term="category" label={f.category} locale={locale} />} required error={error("categoryId")}>
               <Select id="categoryId" name="categoryId" value={state.categoryId} onChange={(event) => changeCategory(event.target.value)} error={errors.categoryId}>
                 <option value="">{t.offerForm.choose}</option>
                 {catalogue.categories.map((candidate) => (
@@ -196,34 +245,35 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
               </Select>
             </Field>
             <div className="grid gap-5 sm:grid-cols-2">
-              <FieldGroup legend={`${f.types} *`} hint={f.typesHint} error={error("typeIds")}>
-                <div className="grid grid-cols-2 gap-x-4">
-                  {types.map((type) => (
+              <div className="rounded-xl border border-blue/30 bg-blue-soft p-4">
+                <FieldGroup legend={`${f.types} *`} hint={f.typesHint} error={error("typeIds")}>
+                  <div className="grid grid-cols-2 gap-x-4">
+                    {types.map((type) => (
+                      <Choice
+                        key={type.id}
+                        id={`type-${type.id}`}
+                        checked={state.typeIds.includes(String(type.id))}
+                        onChange={(event) => set("typeIds", toggle(state.typeIds, String(type.id), event.target.checked))}
+                        label={nameOf(type, locale)}
+                      />
+                    ))}
+                  </div>
+                </FieldGroup>
+              </div>
+              <div className="rounded-xl border border-amber/30 bg-amber-soft p-4">
+                <FieldGroup legend={`${f.forms} *`} hint={f.formsHint} error={error("formIds")}>
+                  {forms.map((form) => (
                     <Choice
-                      key={type.id}
-                      id={`type-${type.id}`}
-                      checked={state.typeIds.includes(String(type.id))}
-                      onChange={(event) => set("typeIds", toggle(state.typeIds, String(type.id), event.target.checked))}
-                      label={nameOf(type, locale)}
+                      key={form.id}
+                      id={`form-${form.id}`}
+                      checked={state.formIds.includes(String(form.id))}
+                      onChange={(event) => set("formIds", toggle(state.formIds, String(form.id), event.target.checked))}
+                      label={nameOf(form, locale)}
                     />
                   ))}
-                </div>
-              </FieldGroup>
-              <FieldGroup legend={`${f.forms} *`} hint={f.formsHint} error={error("formIds")}>
-                {forms.map((form) => (
-                  <Choice
-                    key={form.id}
-                    id={`form-${form.id}`}
-                    checked={state.formIds.includes(String(form.id))}
-                    onChange={(event) => set("formIds", toggle(state.formIds, String(form.id), event.target.checked))}
-                    label={nameOf(form, locale)}
-                  />
-                ))}
-              </FieldGroup>
+                </FieldGroup>
+              </div>
             </div>
-            <Field id="description" label={f.description} required hint={f.descriptionHint} error={error("description")}>
-              <TextArea id="description" name="description" value={state.description} onChange={(event) => set("description", event.target.value)} maxLength={2000} rows={4} hasHint error={errors.description} autoComplete="off" />
-            </Field>
           </>,
         )}
 
@@ -231,80 +281,93 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
           "quantity",
           2,
           f.quantitySection,
-          <>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <Field id="quantity" label={f.quantity} required error={error("quantity")}>
-                <TextInput id="quantity" name="quantity" inputMode="decimal" value={state.quantity} onChange={(event) => set("quantity", event.target.value)} autoComplete="off" error={errors.quantity} />
-              </Field>
-              <Field id="unitKey" label={f.unit} required error={error("unitKey")}>
-                <Select id="unitKey" name="unitKey" value={state.unitKey} onChange={(event) => set("unitKey", event.target.value)} disabled={!category} error={errors.unitKey}>
-                  <option value="">{t.offerForm.choose}</option>
-                  {units.map((unit) => (
-                    <option key={unit.key} value={unit.key}>
-                      {nameOf(unit, locale)}
-                    </option>
-                  ))}
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field id="quantity" label={f.quantity} required error={error("quantity")}>
+              <TextInput id="quantity" name="quantity" inputMode="decimal" value={state.quantity} onChange={(event) => set("quantity", event.target.value)} autoComplete="off" error={errors.quantity} />
+            </Field>
+            <Field id="unitKey" label={f.unit} required error={error("unitKey")}>
+              <Select id="unitKey" name="unitKey" value={state.unitKey} onChange={(event) => set("unitKey", event.target.value)} disabled={!category} error={errors.unitKey}>
+                <option value="">{t.offerForm.choose}</option>
+                {units.map((unit) => (
+                  <option key={unit.key} value={unit.key}>
+                    {nameOf(unit, locale)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="frequency" label={f.frequency} required error={error("frequency")}>
+              <Select id="frequency" name="frequency" value={state.frequency} onChange={(event) => set("frequency", event.target.value)} error={errors.frequency}>
+                {options(FREQUENCIES, t.labels.frequency)}
+              </Select>
+            </Field>
+            {state.frequency === "recurring" && (
+              <Field id="recurrencePeriod" label={f.period} required error={error("recurrencePeriod")}>
+                <Select id="recurrencePeriod" name="recurrencePeriod" value={state.recurrencePeriod} onChange={(event) => set("recurrencePeriod", event.target.value)} error={errors.recurrencePeriod}>
+                  {options(RECURRENCE_PERIODS, t.labels.period)}
                 </Select>
               </Field>
-              <Field id="minLot" label={`${f.minLot} (${t.common.optional})`} hint={f.minLotHint} error={error("minLot")}>
-                <TextInput id="minLot" name="minLot" inputMode="decimal" value={state.minLot} onChange={(event) => set("minLot", event.target.value)} autoComplete="off" hasHint error={errors.minLot} />
-              </Field>
-              <Field id="frequency" label={f.frequency} required error={error("frequency")}>
-                <Select id="frequency" name="frequency" value={state.frequency} onChange={(event) => set("frequency", event.target.value)} error={errors.frequency}>
-                  {options(FREQUENCIES, t.labels.frequency)}
-                </Select>
-              </Field>
-              {state.frequency === "recurring" && (
-                <Field id="recurrencePeriod" label={f.period} required error={error("recurrencePeriod")}>
-                  <Select id="recurrencePeriod" name="recurrencePeriod" value={state.recurrencePeriod} onChange={(event) => set("recurrencePeriod", event.target.value)} error={errors.recurrencePeriod}>
-                    {options(RECURRENCE_PERIODS, t.labels.period)}
-                  </Select>
-                </Field>
-              )}
-            </div>
-            <div className="grid gap-5 sm:grid-cols-3">
-              <Field id="neededFrom" label={`${f.neededFrom} (${t.common.optional})`} error={error("neededFrom")}>
-                <TextInput id="neededFrom" name="neededFrom" type="date" value={state.neededFrom} onChange={(event) => set("neededFrom", event.target.value)} error={errors.neededFrom} />
-              </Field>
-              <Field id="neededUntil" label={`${f.neededUntil} (${t.common.optional})`} error={error("neededUntil")}>
-                <TextInput id="neededUntil" name="neededUntil" type="date" min={state.neededFrom || undefined} value={state.neededUntil} onChange={(event) => set("neededUntil", event.target.value)} error={errors.neededUntil} />
-              </Field>
-              <Field id="validityDays" label={`${f.validity} (${f.validityDays})`} hint={f.validityHint} error={error("validityDays")}>
-                <TextInput id="validityDays" name="validityDays" type="number" inputMode="numeric" min={1} max={MAX_VALIDITY_DAYS} value={state.validityDays} onChange={(event) => set("validityDays", event.target.value)} hasHint error={errors.validityDays} />
-              </Field>
-            </div>
-          </>,
+            )}
+          </div>,
         )}
+
+        <OptionalPartHeading title={t.common.optionalPart} text={f.optionalPartText} />
 
         {section(
           "specs",
           3,
-          f.specs,
-          definitions.length === 0 ? (
-            <p className="text-[15px] text-pretty">{f.specsChoose}</p>
-          ) : (
-            <>
-              <p className="text-[13px] leading-normal text-pretty text-muted">{f.specsHint}</p>
-              <ul className="grid gap-3">
-                {definitions.map((definition) => (
-                  <CriterionRow
-                    key={definition.key}
-                    definition={definition}
-                    value={state.criteria[definition.key] ?? emptyCriterion}
-                    onChange={(change) => setCriterion(definition.key, change)}
-                    error={error(`criteria.${definition.key}`)}
-                    t={t}
-                    locale={locale}
-                  />
-                ))}
-              </ul>
-            </>
-          ),
+          f.specsSection,
+          <>
+            <Field id="description" label={`${f.description} (${t.common.optional})`} hint={f.descriptionHint} error={error("description")}>
+              <TextArea id="description" name="description" value={state.description} onChange={(event) => set("description", event.target.value)} maxLength={2000} rows={4} hasHint error={errors.description} autoComplete="off" />
+            </Field>
+            <h3 className="pt-2 text-[17px] leading-tight font-semibold text-balance">{f.specs}</h3>
+            {definitions.length === 0 ? (
+              <p className="text-[15px] text-pretty">{f.specsChoose}</p>
+            ) : (
+              <>
+                <p className="text-[13px] leading-normal text-pretty text-muted">{f.specsHint}</p>
+                <ul className="grid gap-3">
+                  {definitions.map((definition) => (
+                    <CriterionRow
+                      key={definition.key}
+                      categoryKey={category?.key}
+                      definition={definition}
+                      value={state.criteria[definition.key] ?? emptyCriterion}
+                      onChange={(change) => setCriterion(definition.key, change)}
+                      error={error(`criteria.${definition.key}`)}
+                      t={t}
+                      locale={locale}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+          </>,
+        )}
+
+        {section(
+          "timing",
+          4,
+          f.timingSection,
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field id="minLot" label={`${f.minLot} (${t.common.optional})`} hint={f.minLotHint} error={error("minLot")}>
+              <TextInput id="minLot" name="minLot" inputMode="decimal" value={state.minLot} onChange={(event) => set("minLot", event.target.value)} autoComplete="off" hasHint error={errors.minLot} />
+            </Field>
+            <Field id="validityDays" label={`${f.validity} (${f.validityDays})`} hint={f.validityHint} error={error("validityDays")}>
+              <TextInput id="validityDays" name="validityDays" type="number" inputMode="numeric" min={1} max={MAX_VALIDITY_DAYS} value={state.validityDays} onChange={(event) => set("validityDays", event.target.value)} hasHint error={errors.validityDays} />
+            </Field>
+            <Field id="neededFrom" label={`${f.neededFrom} (${t.common.optional})`} error={error("neededFrom")}>
+              <TextInput id="neededFrom" name="neededFrom" type="date" max={latestDay} value={state.neededFrom} onChange={(event) => set("neededFrom", event.target.value)} error={errors.neededFrom} />
+            </Field>
+            <Field id="neededUntil" label={`${f.neededUntil} (${t.common.optional})`} error={error("neededUntil")}>
+              <TextInput id="neededUntil" name="neededUntil" type="date" min={state.neededFrom || undefined} max={latestDay} value={state.neededUntil} onChange={(event) => set("neededUntil", event.target.value)} error={errors.neededUntil} />
+            </Field>
+          </div>,
         )}
 
         {section(
           "origin",
-          4,
+          5,
           f.originSection,
           <div className="grid gap-5 sm:grid-cols-2">
             <FieldGroup legend={f.origins} hint={f.originsHint}>
@@ -330,7 +393,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
 
         {section(
           "commercial",
-          5,
+          6,
           f.commercial,
           <>
             <div className="grid gap-5 sm:grid-cols-2">
@@ -393,6 +456,7 @@ export function RequestForm({ mode, requestId, revision: initialRevision, status
 
 /** One technical criterion: use (requirement / preference / not used) and the accepted range or value. */
 function CriterionRow({
+  categoryKey,
   definition,
   value,
   onChange,
@@ -400,6 +464,7 @@ function CriterionRow({
   t,
   locale,
 }: {
+  categoryKey?: string;
   definition: AttributeDefinition;
   value: CriterionState;
   onChange: (change: Partial<CriterionState>) => void;
@@ -411,12 +476,14 @@ function CriterionRow({
   const id = `crit-${definition.key}`;
   const name = nameOf(definition, locale);
   const label = `${name}${definition.unit ? ` (${definition.unit.replaceAll(" ", "\u00a0")})` : "" /* "g/10 min" never breaks */}`;
+  const term = attributeTerm(categoryKey, definition.key, "request");
+  const help = term && <TermHelp term={term} label={label} locale={locale} />;
   const invalid = error ? "x" : undefined;
   const numeric = definition.dataType === "number" || definition.dataType === "range" || definition.dataType === "integer";
 
   return (
     <li className="grid gap-3 rounded-xl border border-line p-4 sm:grid-cols-[minmax(0,13rem)_minmax(0,1fr)]">
-      <Field id={`${id}-kind`} label={label}>
+      <Field id={`${id}-kind`} label={label} help={help}>
         <Select id={`${id}-kind`} value={value.kind} onChange={(event) => onChange({ kind: event.target.value as CriterionState["kind"] })} aria-label={`${name}: ${f.criterionKind}`}>
           <option value="">{f.notUsed}</option>
           <option value="required">{t.l2labels.criterionKind.required}</option>

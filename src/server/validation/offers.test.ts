@@ -20,6 +20,19 @@ describe("offerSearchQuery (L1-013, L1-014)", () => {
     });
   });
 
+  it("accepts an explicit all-parks selection", () => {
+    expect(offerSearchQuery.parse({ scope: "park", parkId: "all" }).parkId).toBe("all");
+  });
+
+  it("search term: white space collapsed, blank = not given, too long or control characters rejected", () => {
+    expect(offerSearchQuery.parse({ q: "  PE \t Folie  " }).q).toBe("PE Folie");
+    expect(offerSearchQuery.parse({ q: "   " }).q).toBeUndefined();
+    expect(offerSearchQuery.parse({ q: "" }).q).toBeUndefined();
+    expect(offerSearchQuery.safeParse({ q: "x".repeat(101) }).success).toBe(false);
+    expect(offerSearchQuery.safeParse({ q: "Folie\u0000" }).success).toBe(false);
+    expect(offerSearchQuery.safeParse({ q: "Folie\u200b" }).success).toBe(false);
+  });
+
   it("rejects values outside the lists", () => {
     for (const bad of [{ scope: "world" }, { radiusKm: "7" }, { typeId: "-1" }, { origin: "moon" }, { limit: "1000" }, { minQuantityKg: "0" }]) {
       expect(offerSearchQuery.safeParse(bad).success).toBe(false);

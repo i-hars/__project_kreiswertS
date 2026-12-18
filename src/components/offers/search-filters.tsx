@@ -6,7 +6,7 @@ import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { nameOf, type Catalogue } from "@/server/domain/catalogue";
 import { FREQUENCIES, ORIGINS, RADIUS_STEPS_KM } from "@/server/domain/listing";
-import type { OfferSearchQuery } from "@/server/validation/offers";
+import { MAX_SEARCH_TERM, type OfferSearchQuery } from "@/server/validation/offers";
 import { DEMO } from "@/lib/demo";
 import { buttonPrimary, linkClass } from "@/components/ui/elements";
 import { Choice, Field, Select, TextInput } from "@/components/ui/form";
@@ -32,7 +32,7 @@ type Props = {
   /** The viewer's own park, if known: then "own park" needs no park choice. */
   hasOwnPark: boolean;
   /** "panel": a narrow column next to the content (map). "bar": full width above the results (offer list) – the
-   *  search area in the first row, the seven filters in the second. */
+   *  search term in the first row, the search area in the second, the seven filters in the third. */
   layout?: "panel" | "bar";
 };
 
@@ -46,28 +46,58 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
   const forms = catalogue.forms.filter((form) => ids.has(form.categoryId));
   // A named group of fields. In the bar its name stands in a fixed column on the left from 1024 px.
   const group = (id: string, legend: string, children: ReactNode, divider = false) => (
-    <div role="group" aria-labelledby={id} className={`grid gap-x-6 gap-y-3 ${bar ? "lg:grid-cols-[9rem_minmax(0,1fr)]" : ""} ${divider ? "border-t border-line pt-5" : ""}`}>
-      <p id={id} className={`text-lg leading-tight font-semibold ${bar ? "lg:pt-1.5" : ""}`}>
+    <div role="group" aria-labelledby={id} className={`grid gap-x-6 ${bar ? "gap-y-3 lg:grid-cols-[9rem_minmax(0,1fr)]" : "gap-y-2"} ${divider ? `border-t border-line ${bar ? "pt-5" : "pt-3"}` : ""}`}>
+      <p id={id} className={`leading-tight font-semibold ${bar ? "text-lg lg:pt-1.5" : "text-[13px]"}`}>
         {legend}
       </p>
-      <div className="grid min-w-0 gap-3">{children}</div>
+      <div className={`grid min-w-0 ${bar ? "gap-3" : "gap-1.5"}`}>{children}</div>
     </div>
   );
   return (
-    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className="grid gap-5 rounded-2xl border border-line bg-surface p-5 shadow-[0_1px_2px_rgb(16_32_24/0.025)] sm:p-6" aria-label={s.filters}>
+    <form key={searchParamsOf(query)} method="get" action={`${DEMO.basePath}${action}`} className={`grid rounded-2xl border border-line bg-surface shadow-[0_1px_2px_rgb(16_32_24/0.025)] ${bar ? "gap-5 p-5 sm:p-6" : "scroll-thin max-h-[360px] gap-1.5 overflow-y-auto p-2.5 [&_label]:text-[11px] [&_select]:h-8 [&_select]:text-[12px] [&_input:not([type=radio])]:h-8 [&_input:not([type=radio])]:text-[12px] [&_input[type=radio]]:size-4 [&_button]:h-9 [&_button]:text-[12px]"}`} aria-label={s.filters}>
       {query.categoryId != null && <input type="hidden" name="categoryId" value={query.categoryId} />}
+      {group(
+        "filter-query",
+        s.query,
+        <>
+          <div className="relative">
+            <TextInput
+              id="q"
+              name="q"
+              type="search"
+              defaultValue={query.q ?? ""}
+              placeholder={s.queryPlaceholder}
+              maxLength={MAX_SEARCH_TERM}
+              autoComplete="off"
+              enterKeyHint="search"
+              aria-labelledby="filter-query"
+              hasHint={bar}
+              className="[&_input]:pl-10"
+            />
+            {/* after the field, so it is drawn on top of the field's background */}
+            <SearchIcon size={18} className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-muted" />
+          </div>
+          {bar && (
+            <p id="q-hint" className="text-[11px] leading-normal text-pretty text-muted">
+              {s.queryHint}
+            </p>
+          )}
+        </>,
+      )}
+
       {group(
         "filter-scope",
         s.scope,
         <>
-          <div className={`grid gap-x-6 gap-y-2 sm:grid-cols-2 ${bar ? "" : "lg:grid-cols-1"}`}>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
             <Choice id="scope-park" type="radio" name="scope" value="park" defaultChecked={query.scope === "park"} label={s.scopePark} />
             <Choice id="scope-radius" type="radio" name="scope" value="radius" defaultChecked={query.scope === "radius"} label={s.scopeRadius} />
           </div>
-          <div className={`grid gap-x-6 gap-y-4 sm:grid-cols-2 ${bar ? "" : "lg:grid-cols-1"}`}>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3">
             <Field id="parkId" label={s.park}>
               <Select id="parkId" name="parkId" defaultValue={query.parkId ?? ""}>
                 <option value="">{hasOwnPark ? s.scopePark : s.parkChoose}</option>
+                <option value="all">{t.common.all}</option>
                 {parks.map((park) => (
                   <option key={park.id} value={park.id}>
                     {park.name}, {park.city}
@@ -86,6 +116,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
             </Field>
           </div>
         </>,
+        true,
       )}
 
       {group(
@@ -93,7 +124,7 @@ export function SearchFilters({ action, query, catalogue, parks, t, locale, hasO
         s.filters,
         // Bar: all seven in one row from 1280 px (eight tracks, the sorting takes two so its value is not cut off);
         // `items-end` keeps the fields on one line when a label needs two lines.
-        <div className={`grid gap-4 sm:grid-cols-2 ${bar ? "items-end md:grid-cols-4 md:gap-x-3 xl:grid-cols-8" : "lg:grid-cols-1"}`}>
+        <div className={`grid gap-3 ${bar ? "items-end sm:grid-cols-2 md:grid-cols-4 md:gap-x-3 xl:grid-cols-8" : "grid-cols-2"}`}>
           <Field id="typeId" label={s.type}>
             <Select id="typeId" name="typeId" defaultValue={query.typeId ?? ""}>
               <option value="">{t.common.all}</option>

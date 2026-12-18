@@ -8,11 +8,12 @@ import { listActiveOffersOfSite } from "@/server/dal/offers";
 import { getSiteProfile } from "@/server/dal/sites";
 import type { Capability, Industry } from "@/server/domain/listing";
 import { idParam } from "@/server/validation/common";
-import { BackLink, Badge, EmptyState, Facts, Notice, PageHeader, Section, buttonSecondary, linkClass } from "@/components/ui/elements";
+import { Badge, EmptyState, Facts, Notice, PageHeader, Section, buttonSecondary, linkClass } from "@/components/ui/elements";
 import { BuildingIcon, MailIcon, PackageIcon, PencilIcon, ShieldCheckIcon } from "@/components/ui/icons";
 import { ROUTES, sitePath } from "@/components/layout/links";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
+import { DetailBackLink } from "@/components/layout/navigation-context";
 import { platformPage } from "../../gate";
 
 type Props = { params: Promise<{ id: string }> };
@@ -42,7 +43,7 @@ export default async function SitePage({ params }: Props) {
       <PageHeader
         title={`${site.companyName} – ${site.name}`}
         intro={site.description ?? undefined}
-        back={browsable ? <BackLink href={ROUTES.companies}>{s.backToDirectory}</BackLink> : undefined}
+        back={browsable ? <DetailBackLink fallback={ROUTES.companies} label={s.backToDirectory} back={p.common.back} /> : undefined}
         actions={
           <>
             <Badge tone={site.verified ? "solid" : "attention"} icon={site.verified ? <ShieldCheckIcon size={14} /> : undefined}>

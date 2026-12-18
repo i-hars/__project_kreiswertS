@@ -9,6 +9,7 @@ const invalid = "border-danger";
 export function Field({
   id,
   label,
+  help,
   required = false,
   hint,
   error,
@@ -17,18 +18,22 @@ export function Field({
 }: {
   id: string;
   label: string;
+  help?: ReactNode;
   required?: boolean;
   hint?: ReactNode;
   error?: string;
   children: ReactNode;
   className?: string;
 }) {
+  const fieldLabel = (
+    <label htmlFor={id} className="text-[15px] font-medium">
+      {label}
+      {required && <span aria-hidden="true"> *</span>}
+    </label>
+  );
   return (
     <div className={`grid min-w-0 content-start gap-1.5 ${className}`}>
-      <label htmlFor={id} className="text-[15px] font-medium">
-        {label}
-        {required && <span aria-hidden="true"> *</span>}
-      </label>
+      {help ? <div className="flex items-center">{fieldLabel}{help}</div> : fieldLabel}
       {children}
       {hint && !error && (
         <p id={`${id}-hint`} className="text-[13px] leading-normal text-pretty text-muted">
@@ -61,10 +66,10 @@ export function TextInput({ id, error, hasHint, className = "", ...input }: Cont
 
 export function Select({ id, error, hasHint, children, className = "", ...select }: ControlExtras & Omit<SelectHTMLAttributes<HTMLSelectElement>, "id">) {
   return (
-    <div className={`${frame} relative flex items-center ${error ? invalid : ""} ${className}`}>
+    <div className={`${frame} relative flex items-center transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-px hover:border-highlight/60 hover:shadow-[0_6px_16px_rgb(16_32_24/0.08)] motion-reduce:transition-none ${error ? invalid : ""} ${className}`}>
       <select
         id={id}
-        className="h-11 w-full min-w-0 cursor-pointer appearance-none rounded-lg bg-canvas pr-10 pl-3.5 text-ink outline-none disabled:cursor-default"
+        className="h-11 w-full min-w-0 cursor-pointer appearance-none rounded-lg bg-canvas pr-10 pl-3.5 text-ink outline-none transition-[background-color] duration-200 disabled:cursor-default"
         {...described(id, error, hasHint)}
         {...select}
       >

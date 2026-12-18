@@ -2,15 +2,16 @@
 // "Save search" under the filter bar of /offers (function no. 19): stores the current filters for the own site.
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
+import type { Locale } from "@/i18n/messages";
 import type { PlatformMessages } from "@/i18n/platform";
 import { apiErrorText, apiRequest } from "@/lib/api-client";
 import { Notice, buttonSecondary, linkClass } from "@/components/ui/elements";
 import { Field, TextInput } from "@/components/ui/form";
 import { ROUTES } from "@/components/layout/links";
 
-type Props = { query: string; defaultName: string; t: PlatformMessages };
+type Props = { query: string; defaultName: string; t: PlatformMessages; /** Free-text search term of the query, saved with it. */ term?: string; locale: Locale };
 
-export function SaveSearchForm({ query, defaultName, t }: Props) {
+export function SaveSearchForm({ query, defaultName, t, term, locale }: Props) {
   const a = t.alerts;
   const [name, setName] = useState(defaultName.slice(0, 80));
   const [busy, setBusy] = useState(false);
@@ -37,6 +38,7 @@ export function SaveSearchForm({ query, defaultName, t }: Props) {
           {a.saveTitle}
         </h2>
         <p className="text-[15px] leading-relaxed text-pretty">{a.saveText}</p>
+        {term && <p className="text-[13px] leading-normal text-pretty text-muted">{a.termNote.replace("{term}", locale === "de" ? `„${term}“` : `“${term}”`)}</p>}
       </div>
       {saved ? (
         <div className="lg:col-span-2">

@@ -5,6 +5,7 @@ export const alertsEn = {
   alerts: {
     saveTitle: "Save this search",
     saveText: "Get a notice as soon as a matching offer is published. Visible to everyone at your site.",
+    termNote: "Notices only for new offers that contain {term}.",
     nameLabel: "Name of the search",
     save: "Save search",
     saving: "Saving …",
@@ -32,6 +33,8 @@ export const alertsEn = {
     savedOn: "Saved on",
     bell: "Notifications",
     bellUnread: "unread notifications",
+    loading: "Loading …",
+    viewAll: "View all notifications",
     everywhere: "All parks",
   },
 };
@@ -40,6 +43,7 @@ export const alertsDe: typeof alertsEn = {
   alerts: {
     saveTitle: "Diese Suche speichern",
     saveText: "Erhalten Sie einen Hinweis, sobald ein passendes Angebot veröffentlicht wird. Sichtbar für alle an Ihrem Standort.",
+    termNote: "Hinweise nur bei neuen Angeboten, die {term} enthalten.",
     nameLabel: "Name der Suche",
     save: "Suche speichern",
     saving: "Wird gespeichert …",
@@ -67,6 +71,8 @@ export const alertsDe: typeof alertsEn = {
     savedOn: "Gespeichert am",
     bell: "Hinweise",
     bellUnread: "ungelesene Hinweise",
+    loading: "Wird geladen …",
+    viewAll: "Alle Hinweise ansehen",
     everywhere: "Alle Gewerbegebiete",
   },
 };

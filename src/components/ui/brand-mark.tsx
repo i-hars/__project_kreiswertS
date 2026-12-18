@@ -74,9 +74,14 @@ export function BrandLogo({ text, textClassName = "" }: { text: string; textClas
   return (
     <BrandWave className="flex items-center gap-2.5">
       <BrandMark size={36} className="flex-none" />
-      <span className={`font-display text-[1.375rem] leading-none font-extrabold tracking-[-0.02em] ${textClassName}`} translate="no">
-        <span className="lowercase">{text.slice(0, -1)}</span>
-        <span style={{ color: `light-dark(${ACCENT_LIGHT}, ${ACCENT_DARK})` }}>{text.slice(-1)}</span>
+      <span className={`kw-wordmark font-display text-[1.375rem] leading-none ${textClassName}`} translate="no">
+        <span className="kw-wordmark-base lowercase">{text.slice(0, -1)}</span>
+        <span
+          className="kw-wordmark-s"
+          style={{ color: `light-dark(${ACCENT_LIGHT}, ${ACCENT_DARK})` }}
+        >
+          {text.slice(-1)}
+        </span>
       </span>
     </BrandWave>
   );

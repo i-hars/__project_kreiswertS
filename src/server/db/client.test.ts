@@ -27,15 +27,15 @@ describe("database client", () => {
     const db = await loadClient("");
     const error = await db.execute(sql`select 1`).catch((reason: unknown) => reason);
     expect(isDatabaseError(error)).toBe(true);
-    expect(describeDatabaseError(error)).toContain("DATABASE_URL fehlt");
-    await expect(db.$client.connect()).rejects.toThrow("DATABASE_URL fehlt");
+    expect(describeDatabaseError(error)).toContain("DATABASE_URL is missing");
+    await expect(db.$client.connect()).rejects.toThrow("DATABASE_URL is missing");
   });
 
   it("never connects with the defaults of pg when DATABASE_URL is added after the pool was created (next dev)", async () => {
     const db = await loadClient("");
     expect(globalForDb.pgPool).toBeUndefined(); // not kept across module reloads
     vi.stubEnv("DATABASE_URL", UNREACHABLE);
-    await expect(db.$client.connect()).rejects.toThrow("DATABASE_URL fehlt");
+    await expect(db.$client.connect()).rejects.toThrow("DATABASE_URL is missing");
   });
 
   it("sets the timeouts: connect 5 s, statement 10 s, query 15 s", async () => {
@@ -54,6 +54,6 @@ describe("database client", () => {
     const db = await loadClient(UNREACHABLE);
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(() => db.$client.emit("error", new Error("terminating connection"))).not.toThrow();
-    expect(log).toHaveBeenCalledWith("PostgreSQL: ruhende Verbindung verloren –", "terminating connection");
+    expect(log).toHaveBeenCalledWith("PostgreSQL: idle connection lost –", "terminating connection");
   });
 });

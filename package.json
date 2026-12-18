@@ -13,13 +13,16 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "npm run typecheck && npm test",
+    "e2e": "node scripts/e2e.mjs",
+    "handover": "git archive --format=zip --prefix=kreiswerts/ --output=kreiswerts-handover.zip HEAD",
+    "admin:create": "node scripts/create-admin.mjs",
     "db:push": "drizzle-kit push",
     "db:seed": "node scripts/seed.mjs",
     "data:export": "node scripts/data-csv.mjs export",
     "data:import": "node scripts/data-csv.mjs import",
     "db:pull": "drizzle-kit pull",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
+    "db:migrate": "node scripts/migrate.mjs",
     "db:studio": "drizzle-kit studio",
     "auth:schema": "npx @better-auth/cli@1.4.21 generate --config src/server/auth.ts --output src/server/db/auth-schema.ts -y",
     "demo:db": "node demo/make-db.mjs",
@@ -29,13 +32,16 @@
   },
   "dependencies": {
     "better-auth": "^1.7.26",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "maplibre-gl": "^5.24.1",
     "next": "^16.4.6",
+    "nodemailer": "^10.6.7",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
+    "sharp": "^0.35.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -44,13 +50,13 @@
     "@noble/hashes": "^2.4.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^20.19.0",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.3.0",
     "@vitejs/plugin-rsc": "^0.5.39",
     "buffer": "^6.0.3",
-    "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "esbuild": "^0.28.2",
     "pathe": "^2.0.3",
@@ -62,5 +68,10 @@
     "vinext": "1.4.7",
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    }
   }
 }

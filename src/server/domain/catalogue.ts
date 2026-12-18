@@ -46,6 +46,18 @@ export type Catalogue = {
 
 export type Named = { nameEn: string; nameDe: string };
 
+/**
+ * Key of the "other" entry of a list – material type, material form, loading equipment. Choosing it asks for a name
+ * (required to publish, at most MAX_OTHER_NAME characters), shown as "Other: <name>" (user 2026-12-06, "Sonst:B").
+ */
+export const OTHER_KEY = "other";
+export const MAX_OTHER_NAME = 80;
+
+/** "Other: <name>" when the "other" entry carries a name, otherwise the entry's own label. */
+export function withOtherName(label: string, key: string | null | undefined, otherName: string | null | undefined, otherPrefix: string): string {
+  return key === OTHER_KEY && otherName ? `${otherPrefix}: ${otherName}` : label;
+}
+
 /** Name of a catalogue entry in the UI language. */
 export function nameOf(item: Named, locale: "de" | "en"): string {
   return locale === "de" ? item.nameDe : item.nameEn;

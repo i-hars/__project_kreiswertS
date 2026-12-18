@@ -37,6 +37,7 @@ const en = {
   },
   footer: {
     copyright: "© 2026 KreiswertS. Materials in motion.",
+    imprint: "Legal notice",
     privacy: "Privacy",
     terms: "Terms of use",
     contact: "Contact",
@@ -49,6 +50,12 @@ const en = {
     titleLine1: "Good materials.",
     titleLine2: "A new beginning.",
     subline: "Connect what your business no longer needs with what another business is looking for.",
+    preview: {
+      label: "Stylised view of the platform with its current figures",
+      overview: "Overview",
+      title: "Material network",
+      newOffer: "New offer",
+    },
     map: {
       label: "Interactive map of the region with the industrial parks on the platform",
       badge: "A connected material network",
@@ -69,6 +76,9 @@ const en = {
       materials: "materials available",
       parks: "industrial parks",
       verified: "Verified companies. Direct connections.",
+      verifiedInfoTitle: "Verified companies and direct connections",
+      verifiedInfoText: "Every company site is checked before it can publish active offers or requests. Verified members can contact matching businesses directly, exchange enquiries, agree terms and continue each handover through the platform.",
+      verifiedClose: "Close",
       unavailable: "not available",
     },
     features: {
@@ -116,6 +126,7 @@ const en = {
     register: "Register here",
     justLooking: "Just looking around?",
     guest: "Continue as a guest",
+    demoLogins: "Open demo logins",
   },
   register: {
     kicker: "Join the circular network",
@@ -196,6 +207,7 @@ const de: Messages = {
   },
   footer: {
     copyright: "© 2026 KreiswertS. Materialien in Bewegung.",
+    imprint: "Impressum",
     privacy: "Datenschutz",
     terms: "Nutzungsbedingungen",
     contact: "Kontakt",
@@ -208,6 +220,12 @@ const de: Messages = {
     titleLine1: "Gute Materialien.",
     titleLine2: "Ein neuer Anfang.",
     subline: "Verbinden Sie, was Ihr Betrieb nicht mehr braucht, mit dem, was ein anderer Betrieb sucht.",
+    preview: {
+      label: "Stilisierte Ansicht der Plattform mit ihren aktuellen Zahlen",
+      overview: "Übersicht",
+      title: "Materialnetz",
+      newOffer: "Neues Angebot",
+    },
     map: {
       label: "Interaktive Karte der Region mit den Gewerbegebieten der Plattform",
       badge: "Ein vernetztes Materialnetz",
@@ -228,6 +246,9 @@ const de: Messages = {
       materials: "Materialien verfügbar",
       parks: "Gewerbegebiete",
       verified: "Geprüfte Unternehmen. Direkte Kontakte.",
+      verifiedInfoTitle: "Geprüfte Unternehmen und direkte Kontakte",
+      verifiedInfoText: "Jeder Unternehmensstandort wird geprüft, bevor aktive Angebote oder Gesuche veröffentlicht werden können. Geprüfte Mitglieder können passende Betriebe direkt kontaktieren, Anfragen austauschen, Konditionen vereinbaren und die Übergabe über die Plattform weiterführen.",
+      verifiedClose: "Schließen",
       unavailable: "nicht verfügbar",
     },
     features: {
@@ -275,6 +296,7 @@ const de: Messages = {
     register: "Hier registrieren",
     justLooking: "Nur mal umsehen?",
     guest: "Als Gast weiter",
+    demoLogins: "Demo-Zugänge öffnen",
   },
   register: {
     kicker: "Werden Sie Teil des Kreislaufs",

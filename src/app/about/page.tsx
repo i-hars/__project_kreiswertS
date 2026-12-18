@@ -7,6 +7,7 @@ import { getLocale } from "@/i18n/locale";
 import { messages } from "@/i18n/messages";
 import { getCatalogue } from "@/server/dal/catalogue";
 import { listDemoCases } from "@/server/dal/map";
+import { getMySite } from "@/server/dal/sites";
 import { getViewerOrGuest } from "@/server/viewer";
 import { Badge, PageHeader, Section, buttonInverse, buttonOnBrand } from "@/components/ui/elements";
 import { BuildingIcon, FactoryIcon, ImageIcon, InfoIcon, MailIcon, PackageIcon, RecycleIcon, RefreshIcon, SearchIcon } from "@/components/ui/icons";
@@ -33,6 +34,7 @@ export default async function AboutPage() {
   const p = t.platform;
   const a = p.about;
   const [viewer, data] = await Promise.all([getViewerOrGuest(await headers()), load()]);
+  const company = viewer.role === "member" && viewer.site ? await getMySite(viewer).then((site) => site.companyName, () => null) : null;
   const audiences: { icon: ReactNode; title: string; text: string }[] = [
     { icon: <PackageIcon size={18} />, title: a.offerersTitle, text: a.offerersText },
     { icon: <SearchIcon size={18} />, title: a.requestersTitle, text: a.requestersText },
@@ -41,7 +43,7 @@ export default async function AboutPage() {
 
   return (
     <>
-      <SiteHeader t={t} locale={locale} variant="public" current="about" isMember={viewer.role !== "guest"} />
+      <SiteHeader t={t} locale={locale} variant="public" current="about" isMember={viewer.role !== "guest"} company={company} />
       <main id="content" className="app-area mx-auto grid max-w-[1328px] grid-cols-[minmax(0,1fr)] content-start gap-8 px-5 py-8 sm:px-8 lg:py-10">
         <PageHeader title={a.title} intro={a.lead} />
 

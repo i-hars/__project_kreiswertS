@@ -6,11 +6,15 @@ export const ROUTES = {
   regionalMap: "/regional-map",
   help: "/help",
   guide: "/guide",
+  imprint: "/imprint",
+  privacy: "/privacy",
+  terms: "/terms",
   login: "/login",
   register: "/register",
   registerSite: "/register/site",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
+  verifyEmail: "/verify-email",
   dashboard: "/dashboard",
   offers: "/offers",
   map: "/map",
@@ -30,6 +34,9 @@ export const ROUTES = {
   adminReferenceData: "/admin/reference-data",
 } as const;
 
+/** Where the link of the confirmation e-mail leads after the address was confirmed. */
+export const EMAIL_CONFIRMED = `${ROUTES.verifyEmail}?done=1`;
+
 export const offerPath = (id: number) => `/offers/${id}`;
 export const editOfferPath = (id: number) => `/my-offers/${id}/edit`;
 export const previewOfferPath = (id: number) => `/my-offers/${id}/preview`;
@@ -46,7 +53,7 @@ export const newNegotiationPath = (offerId: number, requestId?: number | null) =
  * Target after login: only a path inside this app (starts with one "/", no scheme, no "//", no backslash) –
  * a `next` parameter can never send someone to another website.
  */
-export function safeNextPath(next: string | string[] | undefined | null, fallback: string = ROUTES.dashboard): string {
+export function safeNextPath(next: string | string[] | undefined | null, fallback: string = ROUTES.offers): string {
   if (typeof next !== "string") return fallback;
   return /^\/(?![/\\])[^\s\\]*$/.test(next) ? next : fallback;
 }

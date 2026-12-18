@@ -31,8 +31,8 @@ describe("log output for database errors", () => {
   });
 
   it("works without a code and without a cause", () => {
-    expect(describeDatabaseError(new DrizzleQueryError(QUERY, [TOKEN], new Error("DATABASE_URL fehlt")))).toBe(
-      "Datenbankfehler: DATABASE_URL fehlt",
+    expect(describeDatabaseError(new DrizzleQueryError(QUERY, [TOKEN], new Error("DATABASE_URL is missing")))).toBe(
+      "Datenbankfehler: DATABASE_URL is missing",
     );
     expect(describeDatabaseError(new DrizzleQueryError(QUERY, [TOKEN]))).toBe("Datenbankfehler (Ursache unbekannt)");
   });

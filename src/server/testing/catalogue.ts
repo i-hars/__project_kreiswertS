@@ -24,6 +24,9 @@ export const PLASTICS = 1;
 export const METALS = 2;
 export const HDPE = 10;
 export const PP = 11;
+/** The "other" entries: choosing one asks for a name. */
+export const OTHER_POLYMER = 12;
+export const OTHER_FORM = 103;
 export const ALUMINIUM = 20;
 export const SHEET = 100;
 export const REGRIND = 101;
@@ -38,12 +41,14 @@ export const testCatalogue: Catalogue = {
   types: [
     { id: HDPE, categoryId: PLASTICS, key: "hdpe", nameEn: "HDPE", nameDe: "HDPE" },
     { id: PP, categoryId: PLASTICS, key: "pp", nameEn: "PP", nameDe: "PP" },
+    { id: OTHER_POLYMER, categoryId: PLASTICS, key: "other", nameEn: "Other polymers", nameDe: "Andere Polymere" },
     { id: ALUMINIUM, categoryId: METALS, key: "aluminium", nameEn: "Aluminium", nameDe: "Aluminium" },
   ],
   forms: [
     { id: SHEET, categoryId: PLASTICS, key: "sheet", nameEn: "Sheets / offcuts", nameDe: "Platten / Abschnitte" },
     { id: REGRIND, categoryId: PLASTICS, key: "regrind", nameEn: "Regrind", nameDe: "Mahlgut" },
     { id: FILM, categoryId: PLASTICS, key: "film", nameEn: "Film", nameDe: "Folie" },
+    { id: OTHER_FORM, categoryId: PLASTICS, key: "other", nameEn: "Other form", nameDe: "Andere Form" },
     { id: METAL_SHEET, categoryId: METALS, key: "sheet", nameEn: "Sheets", nameDe: "Bleche" },
   ],
   units: [

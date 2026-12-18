@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { comparable, compareQuantityDesc, convertPrice, convertQuantity, toBaseQuantity, type Unit } from "./units";
+import { comparable, compareQuantityDesc, convertPrice, convertQuantity, maxQuantity, toBaseQuantity, withinQuantityLimit, type Unit } from "./units";
 
 const kg: Unit = { key: "kg", dimension: "mass", toBase: 1 };
 const t: Unit = { key: "t", dimension: "mass", toBase: 1000 };
@@ -64,5 +64,28 @@ describe("compareQuantityDesc", () => {
       { quantity: 9000, unitKey: "item" },
       { quantity: null, unitKey: null },
     ]);
+  });
+});
+
+describe("quantity limit per listing (user 2026-12-10)", () => {
+  const kg: Unit = { key: "kg", dimension: "mass", toBase: 1 };
+  const t: Unit = { key: "t", dimension: "mass", toBase: 1000 };
+  const item: Unit = { key: "item", dimension: "count", toBase: 1 };
+
+  it("500 t is the most for a mass, in kg and in t alike", () => {
+    expect(maxQuantity(t)).toBe(500);
+    expect(maxQuantity(kg)).toBe(500_000);
+    expect(withinQuantityLimit(500, t)).toBe(true);
+    expect(withinQuantityLimit(500_000, kg)).toBe(true);
+  });
+
+  it("refuses 999 999 kg (the example of the testers) and 501 t", () => {
+    expect(withinQuantityLimit(999_999, kg)).toBe(false);
+    expect(withinQuantityLimit(501, t)).toBe(false);
+  });
+
+  it("items have their own limit of 100 000", () => {
+    expect(withinQuantityLimit(100_000, item)).toBe(true);
+    expect(withinQuantityLimit(100_001, item)).toBe(false);
   });
 });

@@ -12,4 +12,4 @@ export function isTheme(value: unknown): value is Theme {
 }
 
 /** Page background per scheme = --color-surface in globals.css (browser bar colour, <meta name="theme-color">). */
-export const SURFACE: Record<Theme, string> = { light: "#ffffff", dark: "#141414" };
+export const SURFACE: Record<Theme, string> = { light: "#ffffff", dark: "#242a2d" };

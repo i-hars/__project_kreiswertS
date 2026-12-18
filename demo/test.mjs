@@ -31,11 +31,11 @@ try {
   };
   const check = (condition, message) => { if (!condition) throw new Error(message); };
   const settle = () => page.waitForLoadState("networkidle");
-  /** Full page load; the notice opens on every one of them and is closed again (Escape). */
+  /** Full page load; the notice opens only on the first one of a tab (and after a reset), then it is closed (Escape). */
   const open = async (route) => {
     const response = await page.goto(`${ORIGIN}${BASE}${route}`);
     await settle();
-    if (await page.locator("dialog[open]").waitFor({ timeout: 5_000 }).then(() => true, () => false)) await page.keyboard.press("Escape");
+    if (await page.locator("dialog[open]").waitFor({ timeout: 1_500 }).then(() => true, () => false)) await page.keyboard.press("Escape");
     return response;
   };
   /** Calls the app's API like its client components do (site root, JSON, session cookie added by the worker). */
@@ -46,7 +46,7 @@ try {
       return { status: response.status, json: await response.json().catch(() => null) };
     }, [method, route, body]);
   };
-  // Better Auth allows 3 logins per 10 s on one shared counter (AGENTS.md §5) → wait before every fourth.
+  // Better Auth allows 3 logins per 10 s on one shared counter → wait before every fourth.
   let logins = 0;
   const logIn = async (name, password) => {
     if (logins && logins % 3 === 0) await page.waitForTimeout(11_000);
@@ -54,7 +54,7 @@ try {
     await open("/login");
     await page.fill("#identifier", name);
     await page.fill("#password", password);
-    await Promise.all([page.waitForURL(/\/dashboard/, { timeout: 60_000 }), page.click('button[type="submit"]')]);
+    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.click('button[type="submit"]')]);
     await settle();
   };
   /** One click on a row of the demo logins. */
@@ -62,7 +62,8 @@ try {
     if (logins && logins % 3 === 0) await page.waitForTimeout(11_000);
     logins++;
     await open("/login");
-    await Promise.all([page.waitForURL(/\/dashboard/, { timeout: 60_000 }), page.locator("button", { hasText: login }).click()]);
+    await page.getByRole("button", { name: /^(Open demo logins|Demo-Zugänge öffnen)$/ }).click(); // a dialog since PR #6
+    await Promise.all([page.waitForURL(/\/offers/, { timeout: 60_000 }), page.locator("dialog[open] button", { hasText: login }).click()]);
     await settle();
   };
   /** The notice: a round button in the public header, an entry of the account menu on the platform. */
@@ -91,7 +92,7 @@ try {
     await page.screenshot({ path: `${SHOTS}/1-home.png` });
     return `title "${await page.title()}"`;
   });
-  await step("notice: first thing on every page load, light and in English, DE / EN switch, logins, (i) button", async () => {
+  await step("notice: first thing in a new tab, light and in English, DE / EN switch, logins, (i) button", async () => {
     const notice = page.locator("dialog[open]");
     await notice.waitFor({ timeout: 10_000 });
     check((await notice.innerText()).includes("static demo"), "the notice is not in English on the first visit");
@@ -104,25 +105,65 @@ try {
     await page.waitForFunction(() => document.querySelector("dialog[open]")?.textContent?.includes("statische Demo"), null, { timeout: 15_000 });
     check(await page.evaluate(() => /(?:^|;\s*)locale=de/.test(document.cookie)), "the switch in the notice did not store German");
     await notice.getByRole("button", { name: "Demo-App starten" }).click();
+    await page.reload(); // same tab: the notice stays closed
+    await settle();
+    check(!(await page.locator("dialog[open]").waitFor({ timeout: 3_000 }).then(() => true, () => false)), "the notice opened again in the same tab");
+    await page.evaluate(() => sessionStorage.clear()); // like a new tab
     await page.reload();
     await page.waitForFunction(() => document.querySelector("dialog[open]")?.textContent?.includes("This site is a static demo"), null, { timeout: 15_000 });
-    check(await page.evaluate(() => /(?:^|;\s*)locale=en/.test(document.cookie)), "the reload did not switch back to English");
+    check(await page.evaluate(() => /(?:^|;\s*)locale=en/.test(document.cookie)), "a new tab did not switch back to English");
     await page.keyboard.press("Escape");
     await openNotice();
     check(await page.evaluate(() => document.activeElement?.tagName === "H2"), "the focus is not on the title of the notice");
     await page.keyboard.press("Escape");
   });
-  await step("overview metrics and business badge stay readable in both themes", async () => {
+  // PR #6 replaced the hero photo and its "Built for business" badge with a stylised view of the platform
+  await step("overview metrics and the hero preview stay readable in both themes", async () => {
     await open("/");
-    const badge = page.getByText("Built for business", { exact: true }).first();
+    const preview = page.getByRole("group", { name: "Stylised view of the platform with its current figures" }); // links inside since PR #9
     for (const theme of ["light", "dark"]) {
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
-      const color = await badge.evaluate((element) => getComputedStyle(element).color);
-      check(color === "rgb(25, 55, 43)", `${theme} badge text has unexpected color ${color}`);
+      check(await preview.isVisible(), `${theme}: the hero preview is missing`);
+      const smallest = await preview.evaluate((root) => Math.min(...[...root.querySelectorAll("p, span")].filter((node) => node.textContent.trim()).map((node) => parseFloat(getComputedStyle(node).fontSize))));
+      check(smallest >= 11, `${theme}: hero preview text of ${smallest} px is too small`);
     }
     const metrics = page.locator("aside").filter({ hasText: "Verified companies. Direct connections." });
     check(await metrics.locator("dl > div").count() === 3, "the overview does not show all three metric cards");
     check(await page.getByRole("link", { name: /Continue as a guest/ }).count() > 0, "the guest call to action is missing");
+  });
+  await step("map controls stay reachable beside the statistics and above the credits", async () => {
+    const original = page.viewportSize();
+    const map = page.locator(".maplibregl-map");
+    const checkControls = async (fullscreen = false) => {
+      await page.waitForFunction(() => {
+        const scale = document.querySelector(".maplibregl-ctrl-scale");
+        const credits = document.querySelector(".maplibregl-ctrl-attrib");
+        if (!scale?.textContent?.trim() || !credits) return false;
+        const a = scale.getBoundingClientRect();
+        const b = credits.getBoundingClientRect();
+        return a.right <= b.left || a.bottom <= b.top;
+      }, null, { timeout: 10_000 });
+      for (const name of ["zoom-in", "zoom-out", fullscreen ? "shrink" : "fullscreen"]) {
+        await map.locator(`.maplibregl-ctrl-${name}`).click({ trial: true, timeout: 10_000 });
+      }
+    };
+    try {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await open("/");
+      await map.scrollIntoViewIfNeeded();
+      await checkControls();
+      await page.setViewportSize({ width: 360, height: 740 });
+      await open("/regional-map");
+      await map.locator(".maplibregl-marker").first().waitFor({ timeout: 20_000 });
+      await map.locator(".maplibregl-ctrl-fullscreen").click();
+      await checkControls(true);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await checkControls(true);
+      await map.locator(".maplibregl-ctrl-shrink").click();
+    } finally {
+      await page.keyboard.press("Escape");
+      await page.setViewportSize(original);
+    }
   });
   await step("registration is switched off (page, login page and API)", async () => {
     await open("/register");
@@ -131,10 +172,98 @@ try {
     const signUp = await api("POST", "/api/auth/sign-up/email", { email: "new@kreiswerts.example", password: "Neu-Kreiswert-2026", name: "Neu" }, [403]);
     check(signUp.status === 403, `sign-up answered ${signUp.status}`);
   });
+  // Regression (2026-12-06): the logo clicked while the map was still drawing its entrance crashed the page.
+  await step("the logo leaves the regional map during its entrance without a crash", async () => {
+    // reached by a click like a visitor does: a full page load waits for the notice, by then the entrance is over
+    await open("/");
+    await page.locator("header a", { hasText: "Regional map" }).first().click();
+    await page.waitForURL(/\/regional-map$/);
+    await page.locator(".maplibregl-marker").first().waitFor({ timeout: 20_000 }); // drawn together with the entrance (≥ 700 ms)
+    const errors = problems.length;
+    await page.locator("header a[aria-label]").first().click();
+    await page.waitForURL(`${ORIGIN}${BASE}`, { timeout: 30_000 }).catch(() => page.waitForURL(`${ORIGIN}${BASE}/`, { timeout: 5_000 }));
+    await page.getByRole("link", { name: /Continue as a guest/ }).first().waitFor({ timeout: 15_000 });
+    check(problems.length === errors, `leaving the map logged: ${problems.slice(errors).join(" · ")}`);
+  });
+  await step("demo dialog opens the manual login form", async () => {
+    await open("/login");
+    await page.getByRole("button", { name: /^(Open demo logins|Demo-Zugänge öffnen)$/ }).click();
+    await page.locator("dialog[open]").getByRole("button", { name: /^(or with login data|oder mit Zugangsdaten)$/i }).click();
+    check(!(await page.locator("dialog[open]").count()), "demo dialog is still open");
+    check(await page.locator("#identifier").evaluate((input) => document.activeElement === input), "manual login field is not focused");
+  });
   await step("login as site_a", async () => {
     await logIn("site_a", SITE_PASSWORD);
     await page.screenshot({ path: `${SHOTS}/2-dashboard.png` });
     return `h1 "${await page.locator("h1").first().innerText()}"`;
+  });
+  await step("create forms use compact text and distinguish the request material groups", async () => {
+    for (const route of ["/my-offers/new", "/my-requests/new"]) {
+      await open(route);
+      check(await page.locator("form summary h2").first().evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) === 18, `${route}: section headings are not compact`);
+      check(await page.locator("label[for=title]").evaluate((element) => parseFloat(getComputedStyle(element).fontSize)) === 14, `${route}: field labels are not compact`);
+    }
+    const catalogue = (await api("GET", "/api/catalogue")).json;
+    await page.locator("#categoryId").selectOption(String(catalogue.categories.find((category) => category.key === "plastics").id));
+    const groups = page.locator("#section-material fieldset");
+    check(await groups.count() === 2, "the material type and form groups are missing");
+    try {
+      for (const theme of ["light", "dark"]) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; }, theme);
+        const backgrounds = await groups.evaluateAll((elements) => elements.map((element) => getComputedStyle(element.parentElement).backgroundColor));
+        check(backgrounds[0] !== backgrounds[1], `${theme}: the material groups have the same background`);
+      }
+      await page.setViewportSize({ width: 390, height: 900 });
+      check(await groups.evaluateAll((elements) => elements.every((element) => element.getBoundingClientRect().right <= document.documentElement.clientWidth)), "material groups overflow on mobile");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.evaluate(() => { delete document.documentElement.dataset.theme; });
+    }
+  });
+  await step("request form allows independent multiple selections and saves them", async () => {
+    const catalogue = (await api("GET", "/api/catalogue")).json;
+    const plastics = catalogue.categories.find((category) => category.key === "plastics");
+    const pick = (list, key) => list.find((entry) => entry.categoryId === plastics.id && entry.key === key).id;
+    const typeIds = ["hdpe", "pp"].map((key) => pick(catalogue.types, key));
+    const formIds = ["sheet", "regrind"].map((key) => pick(catalogue.forms, key));
+    await open("/my-requests/new");
+    await page.locator("#title").fill("Demo multi-selection check");
+    await page.locator("#categoryId").selectOption(String(plastics.id));
+    for (const id of typeIds) await page.locator(`#type-${id}`).check();
+    for (const id of formIds) await page.locator(`#form-${id}`).check();
+    await page.locator("#section-commercial summary").click();
+    for (const term of ["exw", "fca", "fob"]) await page.locator(`#delivery-${term}`).check();
+    await page.locator("#delivery-exw").uncheck();
+    for (const id of typeIds) check(await page.locator(`#type-${id}`).isChecked(), "selecting another type cleared the first");
+    for (const id of formIds) check(await page.locator(`#form-${id}`).isChecked(), "selecting another form cleared the first");
+    await Promise.all([page.waitForURL(/\/my-requests\/\d+\/edit\?saved=1/), page.getByRole("button", { name: "Save as draft" }).click()]);
+    await page.reload();
+    for (const id of typeIds) check(await page.locator(`#type-${id}`).isChecked(), "a selected type was not saved");
+    for (const id of formIds) check(await page.locator(`#form-${id}`).isChecked(), "a selected form was not saved");
+    for (const term of ["fca", "fob"]) check(await page.locator(`#delivery-${term}`).isChecked(), "a selected delivery term was not saved");
+    check(!(await page.locator("#delivery-exw").isChecked()), "a deselected delivery term was saved");
+  });
+  await step("the platform menu opens a side drawer with profile and navigation", async () => {
+    await page.getByRole("button", { name: /^(Menu|Menü)$/ }).click();
+    const drawer = page.getByRole("complementary", { name: /^(Menu|Menü)$/ });
+    await drawer.waitFor({ state: "visible" });
+    check(await drawer.evaluate((element) => element.getBoundingClientRect().width) <= 240, "drawer is not compact");
+    check(await page.locator("[data-platform-shell]").evaluate((element) => getComputedStyle(element).marginLeft) !== "0px", "opening the drawer does not shift the page");
+    await page.waitForTimeout(1000); // the shell slides for 800 ms
+    check(await page.locator(".platform-menu-trigger").evaluate((element) => element.getBoundingClientRect().right <= element.nextElementSibling.getBoundingClientRect().left), "the menu button covers the logo while the drawer is open");
+    check(await drawer.getByRole("link", { name: /^(Dashboard|Material offers|Material requests|Map|Companies|My listings)$/ }).count() >= 6, "drawer navigation is incomplete");
+    check(await drawer.getByRole("link", { name: /^(My account|Mein Konto)$/ }).count() === 1, "account link is missing from drawer");
+    await page.mouse.click(1200, 450);
+    await drawer.waitFor({ state: "hidden" });
+  });
+  // Tester report 2026-12-07: "Show offers" (a GET form → full load) brought the notice back over the results.
+  await step("“Show offers” reloads with the filters and the notice stays closed", async () => {
+    await open("/offers");
+    await Promise.all([page.waitForURL(/\/offers\?.*scope=/, { timeout: 30_000 }), page.getByRole("button", { name: "Show offers" }).click()]);
+    await settle();
+    check(!(await page.locator("dialog[open]").waitFor({ timeout: 3_000 }).then(() => true, () => false)), "the notice opened again over the results");
+    const heading = await page.getByRole("heading", { name: /^Offers in / }).first().innerText();
+    return `"${heading}"`;
   });
   for (const route of ["offers", "requests", "map", "companies", "my-offers", "my-requests", "matches", "negotiations", "exchanges", "impact", "notifications", "account"]) {
     await step(`page /${route}`, async () => {
@@ -170,13 +299,34 @@ try {
     check(page.url().includes(`categoryId=${metals.id}`), "applying another filter dropped the selected category");
     return `${visibleTitles.length} metal offers`;
   });
+  await step("offer grid fits four cards across and remains responsive", async () => {
+    await open("/offers?scope=radius&radiusKm=100");
+    const cards = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') });
+    check(await cards.count() >= 4, "the demo needs at least four offers to check the layout");
+    try {
+      for (const [width, expectedColumns] of [[1440, 4], [1024, 3], [768, 2], [390, 1]]) {
+        await page.setViewportSize({ width, height: 900 });
+        const columns = await cards.first().evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
+        check(columns === expectedColumns, `at ${width}px the offer grid has ${columns} columns instead of ${expectedColumns}`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const positions = await cards.locator("xpath=..").evaluateAll((items) => items.slice(0, 4).map((item) => {
+        const { left, top, right } = item.getBoundingClientRect();
+        return { left, top, right };
+      }));
+      check(positions.every((position) => Math.abs(position.top - positions[0].top) < 1), "the first four offers are not in the same row");
+      check(positions.every((position, index) => index === 0 || position.left >= positions[index - 1].right), "the offer cards overlap");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
   await step("offer cards reveal expanded material details on hover and keyboard focus", async () => {
     await open("/offers");
     const card = page.locator("article").filter({ has: page.locator('a[href*="/offers/"]') }).first();
     const preview = card.locator("[data-offer-preview]");
     const listingItem = card.locator("xpath=..");
     const columns = await card.evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
-    check(columns === 3, `the offer grid has ${columns} columns instead of 3`);
+    check(columns === 4, `the offer grid has ${columns} columns instead of 4`);
     check(await preview.count() === 1, "the offer card has no material preview");
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "hidden"), "the desktop preview should start hidden");
     const initialHeight = await listingItem.evaluate((element) => element.getBoundingClientRect().height);
@@ -190,11 +340,9 @@ try {
     check(await card.evaluate((element) => getComputedStyle(element).position === "relative"), "the offer card left the grid flow");
     check(await preview.evaluate((element) => getComputedStyle(element).position === "absolute"), "the details are not rendered as an overlay");
     check(await listingItem.evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, initialHeight), "opening the preview changed the grid item's height");
-    check((await preview.locator("dl > div").count()) >= 6, "the expanded card is missing material details");
-    check(await preview.locator("div.grid.justify-items-start > p").evaluate((element) => {
-      const link = element.parentElement?.querySelector("a");
-      return Boolean(link && (element.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING));
-    }), "the company name is not above the company details link");
+    check((await preview.locator("dl > div").count()) === 2, "the compact popup should show material category and origin");
+    check((await preview.innerText()).includes("Gewerbegebiet") || (await preview.innerText()).includes("Nord") || (await preview.innerText()).includes("Kamp"), "the compact popup is missing the location");
+    check(await preview.locator("a[href*=\"/sites/\"]").count() === 1, "the compact popup is missing the company link");
     await page.mouse.move(0, 0);
     await page.waitForTimeout(100);
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "the preview disappeared before its closing transition");
@@ -204,9 +352,47 @@ try {
     await preview.waitFor({ state: "visible" });
     check(await preview.evaluate((element) => getComputedStyle(element).visibility === "visible"), "keyboard focus did not reveal the preview");
   });
+  await step("request cards match the responsive offer layout and preview", async () => {
+    await open("/requests?scope=radius&radiusKm=100");
+    const cards = page.locator("article").filter({ has: page.locator('a[href*="/requests/"]') });
+    const requests = await api("GET", "/api/requests?scope=radius&radiusKm=100");
+    check(requests.status === 200 && requests.json.requests.length >= 4, "the demo needs at least four requests to check the layout");
+    check(JSON.stringify(await cards.locator("h3").allTextContents()) === JSON.stringify(requests.json.requests.map((request) => request.title)), "the request cards do not match the results");
+    try {
+      for (const [width, expectedColumns] of [[1440, 4], [1024, 3], [768, 2], [390, 1]]) {
+        await page.setViewportSize({ width, height: 900 });
+        const columns = await cards.first().evaluate((element) => getComputedStyle(element.parentElement.parentElement).gridTemplateColumns.split(" ").length);
+        check(columns === expectedColumns, `at ${width}px the request grid has ${columns} columns instead of ${expectedColumns}`);
+      }
+      const card = cards.first();
+      const preview = card.locator("[data-request-preview]");
+      // the preview fades in with a 300 ms transition when the width drops below md – wait instead of asking at once
+      check(await preview.waitFor({ state: "visible", timeout: 3_000 }).then(() => true, () => false), "request details are not visible on mobile");
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const positions = await cards.locator("xpath=..").evaluateAll((items) => items.slice(0, 4).map((item) => {
+        const { left, top, right, height } = item.getBoundingClientRect();
+        return { left, top, right, height };
+      }));
+      check(positions.every((position) => Math.abs(position.top - positions[0].top) < 1 && Math.abs(position.height - positions[0].height) < 1), "the first four request cards are not the same height in one row");
+      check(positions.every((position, index) => index === 0 || position.left >= positions[index - 1].right), "the request cards overlap");
+      await preview.waitFor({ state: "hidden" });
+      await card.hover();
+      await preview.waitFor({ state: "visible" });
+      check(await preview.getByRole("link", { name: /company/i }).count() === 1, "the preview has no company link");
+      check(await preview.evaluate((element) => getComputedStyle(element).position === "absolute"), "the preview is not an overlay");
+      check(await card.locator("xpath=..").evaluate((element, height) => Math.abs(element.getBoundingClientRect().height - height) < 1, positions[0].height), "opening the preview shifted the grid");
+      await page.mouse.move(0, 0);
+      await preview.waitFor({ state: "hidden" });
+      await card.locator("h3 a").focus();
+      await preview.waitFor({ state: "visible" });
+      check((await card.locator("h3 a").getAttribute("href")).includes("/requests/"), "the request title does not link to its detail page");
+    } finally {
+      await page.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
   await step("client-side navigation via menu link and filter form submit", async () => {
     await open("/dashboard");
-    await page.locator(`a[href="${BASE}/offers"]`).first().click();
+    await page.locator(`a[href="${BASE}/offers"]:visible`).first().click(); // the closed side menu keeps its links, hidden
     await page.waitForURL(/\/offers$/);
     await page.selectOption('form[method="get"] select[name="sort"]', "quantity");
     await Promise.all([page.waitForURL(/\/offers\?.*sort=quantity/, { timeout: 30_000 }), page.locator('form[method="get"] button[type="submit"]').first().click()]);
