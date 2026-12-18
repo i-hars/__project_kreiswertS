@@ -136,7 +136,7 @@ export function RequestCard({ request, t, locale, format, catalogue, showDistanc
           </p>
         </div>
         <div className="flex flex-none flex-wrap items-center gap-1.5">
-          <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} otherId={interestOfferId} />
+          <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} unitKey={request.unitKey} status={request.status} otherId={interestOfferId} />
           {badge}
           {request.status !== "active" && <Badge tone={request.status === "draft" ? "outline" : "attention"}>{t.labels.offerStatus[request.status]}</Badge>}
           {request.closureReason && <Badge tone="outline">{t.l2labels.closureReason[request.closureReason as ClosureReason]}</Badge>}

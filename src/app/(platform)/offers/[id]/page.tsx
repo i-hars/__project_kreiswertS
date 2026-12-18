@@ -85,7 +85,7 @@ export default async function OfferPage({ params }: Props) {
   return (
     <>
       {offer.isOwner ? <BackLink href={myOffersPath(offer.status)}>{p.detail.backToMyOffers}</BackLink> : <DetailBackLink {...returnLink} />}
-      {!offer.isOwner && <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} />}
+      {!offer.isOwner && <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} unitKey={offer.unitKey} status={offer.status} />}
       {offer.isOwner && offer.status === "active" && <OfferFeedbackNotice />}
       <OfferDetailView offer={offer} catalogue={catalogue} t={p} locale={page.locale} format={format} contact={contact} compatibility={compatibility} />
     </>

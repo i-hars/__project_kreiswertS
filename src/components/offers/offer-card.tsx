@@ -198,7 +198,7 @@ export function OfferCard({
             )}
           </div>
           <div className="flex flex-none flex-wrap items-center gap-1.5">
-            <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} otherId={interestRequestId} />
+            <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} unitKey={offer.unitKey} status={offer.status} otherId={interestRequestId} />
             {offer.urgent && offer.status === "active" && (
               <Badge tone="attention" icon={<CalendarIcon size={14} />}>
                 {t.search.urgent}

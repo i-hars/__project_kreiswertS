@@ -8,7 +8,7 @@ import type { Catalogue } from "@/server/domain/catalogue";
 import { apiErrorText, apiRequest } from "@/lib/api-client";
 import { CheckIcon, HandshakeIcon, SendIcon, XIcon } from "@/components/ui/icons";
 import { buttonPrimary, buttonQuiet } from "@/components/ui/elements";
-import { Field, Select, TextInput } from "@/components/ui/form";
+import { Field, TextInput } from "@/components/ui/form";
 
 type Context = { siteId: number | null; locale: Locale; labels: PlatformMessages["interests"]; errors: PlatformMessages["errors"] };
 const InterestContext = createContext<Context | null>(null);
@@ -17,20 +17,19 @@ export function InterestProvider({ children, siteId, locale, labels, errors }: C
   return <InterestContext.Provider value={{ siteId, locale, labels, errors }}>{children}</InterestContext.Provider>;
 }
 
-export function InterestButton({ kind, id, ownerId, categoryId, status, otherId }: { kind: "offer" | "request"; id: number; ownerId: number; categoryId: number | null; status: string; otherId?: number }) {
+export function InterestButton({ kind, id, ownerId, categoryId, unitKey, status, otherId }: { kind: "offer" | "request"; id: number; ownerId: number; categoryId: number | null; unitKey: string | null; status: string; otherId?: number }) {
   const context = useContext(InterestContext);
   const dialog = useRef<HTMLDialogElement>(null);
   const fieldId = useId();
   const router = useRouter();
   const [catalogue, setCatalogue] = useState<Catalogue | null>(null);
-  const [unit, setUnit] = useState("");
   const [free, setFree] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
-  if (!context?.siteId || context.siteId === ownerId || status !== "active" || categoryId === null) return null;
+  if (!context?.siteId || context.siteId === ownerId || status !== "active" || categoryId === null || !unitKey) return null;
   const { labels, errors, locale } = context;
-  const availableUnits = catalogue?.units.filter((item) => catalogue.categories.find((category) => category.id === categoryId)?.unitKeys.includes(item.key)) ?? [];
+  const unitItem = catalogue?.units.find((item) => item.key === unitKey);
 
   async function open() {
     setMessage("");
@@ -39,7 +38,6 @@ export function InterestButton({ kind, id, ownerId, categoryId, status, otherId 
     const result = await apiRequest<Catalogue>("GET", "/api/catalogue");
     if (!result.ok) return setMessage(apiErrorText(result.error, errors));
     setCatalogue(result.data);
-    setUnit(result.data.categories.find((category) => category.id === categoryId)?.unitKeys[0] ?? "");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -52,7 +50,7 @@ export function InterestButton({ kind, id, ownerId, categoryId, status, otherId 
       offerId: kind === "offer" ? id : otherId ?? null,
       requestId: kind === "request" ? id : otherId ?? null,
       quantity: Number(values.get("quantity")),
-      unitKey: unit,
+      unitKey,
       priceAmount: kind === "request" ? free ? 0 : Number(values.get("price")) : null,
     });
     setBusy(false);
@@ -85,17 +83,14 @@ export function InterestButton({ kind, id, ownerId, categoryId, status, otherId 
           <Field id={`${fieldId}-quantity`} label={labels.quantity} required>
             <TextInput id={`${fieldId}-quantity`} name="quantity" type="number" min="0.001" max="1000000000" step="0.001" required />
           </Field>
-          <Field id={`${fieldId}-unit`} label={labels.unit} required>
-            <Select id={`${fieldId}-unit`} value={unit} onChange={(event) => setUnit(event.target.value)} required disabled={!catalogue}>
-              {!catalogue && <option value="">{labels.loading}</option>}
-              {availableUnits.map((item) => <option key={item.key} value={item.key}>{locale === "de" ? item.nameDe : item.nameEn}</option>)}
-            </Select>
+          <Field id={`${fieldId}-unit`} label={labels.unit}>
+            <TextInput id={`${fieldId}-unit`} value={unitItem ? (locale === "de" ? unitItem.nameDe : unitItem.nameEn) : labels.loading} readOnly />
           </Field>
           {kind === "request" && <>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={free} onChange={(event) => setFree(event.target.checked)} />{labels.free}</label>
             {!free && <Field id={`${fieldId}-price`} label={labels.price} required><TextInput id={`${fieldId}-price`} name="price" type="number" min="0" max="100000000" step="0.01" required /></Field>}
           </>}
-          <button type="submit" disabled={busy || !unit} className={`${buttonPrimary} w-full`}>
+          <button type="submit" disabled={busy || !unitItem} className={`${buttonPrimary} w-full`}>
             {busy ? <span className="size-4 animate-pulse rounded-full bg-white/70" /> : <SendIcon size={17} />}
             {busy ? labels.sending : labels.submit}
           </button>

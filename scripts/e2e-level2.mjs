@@ -277,10 +277,13 @@ async function main() {
   check("a pending site cannot express interest", (await e.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 403);
   check("a site cannot express interest in its own offer", (await d.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "kg" })).status === 404);
   check("an invalid unit is rejected", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 10, unitKey: "invalid" })).status === 422);
+  check("an interest must use the unit of the listing", (await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 1, unitKey: "t" })).status === 422);
   check("the recipient sees the interest and other sites do not", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.received && item.quantity === 10) && !(await b.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id));
   check("a third site cannot decide an interest", (await b.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 404);
   check("the recipient can accept and the sender sees the decision", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "accepted" })).status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === interest.json.id && item.status === "accepted" && !item.read));
   check("a decision cannot be changed afterwards", (await d.post(`/api/my/interests/${interest.json.id}/decision`, { decision: "declined" })).status === 409);
+  const tooMuch = await b.post("/api/my/interests", { targetKind: "offer", offerId: sheetOffer.id, quantity: 999999, unitKey: "kg", priceAmount: null });
+  check("accepting more than is left of an offer is refused", tooMuch.status === 200 && (await d.post(`/api/my/interests/${tooMuch.json.id}/decision`, { decision: "accepted" })).status === 409);
   const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
   check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
   check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));

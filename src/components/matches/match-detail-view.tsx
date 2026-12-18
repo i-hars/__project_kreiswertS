@@ -155,7 +155,7 @@ export function MatchDetailView({ detail, catalogue, t, locale, format, back, tr
 
   return (
     <>
-      <PageHeader title={m.detailTitle} back={back} intro={`${request.ref} ${request.title} · ${offer.ref} ${offer.title}`} actions={detail.side === "request" ? <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} status={offer.status} otherId={request.id} /> : <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} otherId={offer.id} />} />
+      <PageHeader title={m.detailTitle} back={back} intro={`${request.ref} ${request.title} · ${offer.ref} ${offer.title}`} actions={detail.side === "request" ? <InterestButton kind="offer" id={offer.id} ownerId={offer.site.id} categoryId={offer.category?.id ?? null} unitKey={offer.unitKey} status={offer.status} otherId={request.id} /> : <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} unitKey={request.unitKey} status={request.status} otherId={offer.id} />} />
 
 
       {/* Like the offer detail ("Detail:A", user 2026-11-28) on the shared 12-column grid: left (8 columns) the result

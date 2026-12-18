@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { listSitesForReview } from "@/server/dal/admin";
 import { getCatalogue } from "@/server/dal/catalogue";
+import { listAllocations } from "@/server/dal/interests";
 import { listEnquiries } from "@/server/dal/enquiries";
 import { listMyOffers } from "@/server/dal/offers";
 import { listExchanges } from "@/server/dal/exchanges";
@@ -14,6 +15,7 @@ import { getMySite } from "@/server/dal/sites";
 import { Badge, EmptyState, Notice, PageHeader, Section, Stat, buttonPrimary, buttonSecondary, buttonSmall, grid12, linkClass, stack } from "@/components/ui/elements";
 import { ArrowUpRightIcon, DashboardIcon, FileTextIcon, HandshakeIcon, LayersIcon, MailIcon, PackageIcon, PencilIcon, PlusIcon, RecycleIcon, SearchIcon, SendIcon, ShieldCheckIcon, TruckIcon } from "@/components/ui/icons";
 import { ROUTES, editOfferPath } from "@/components/layout/links";
+import { AllocationPanel } from "@/components/interests/allocation-panel";
 import { EnquiryList } from "@/components/enquiries/enquiry-list";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
@@ -47,7 +49,7 @@ export default async function DashboardPage() {
   }
 
   const viewer = page.viewer;
-  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges] = await Promise.all([
+  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations] = await Promise.all([
     getMySite(viewer),
     listMyOffers(viewer),
     listEnquiries(viewer),
@@ -56,6 +58,7 @@ export default async function DashboardPage() {
     listResponses(viewer),
     listNegotiations(viewer),
     listExchanges(viewer),
+    listAllocations(viewer),
   ]);
   const trade = p.dashboardTrade;
   const l2 = p.dashboardL2;
@@ -125,6 +128,12 @@ export default async function DashboardPage() {
                   ))}
                 </ul>
               )}
+            </Section>
+          </div>
+
+          <div className="min-w-0 max-lg:order-3">
+            <Section title={p.interests.allocTitle} icon={<PackageIcon size={18} />} id="allocations">
+              <AllocationPanel data={allocations} t={p.interests} format={format} />
             </Section>
           </div>
 

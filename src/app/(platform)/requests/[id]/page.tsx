@@ -149,7 +149,7 @@ export default async function RequestPage({ params }: Props) {
     const requestId = request.id;
     aside = (
       <>
-        <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} status={request.status} />
+        <InterestButton kind="request" id={request.id} ownerId={request.site.id} categoryId={request.category?.id ?? null} unitKey={request.unitKey} status={request.status} />
         <OwnMatchList locale={page.locale} items={own} hrefOf={(item) => matchPath(requestId, item.id)} text={p.matches.ownOffersText} empty={p.matches.noOwnOffers} t={p} />
         <Section title={mine.length > 0 ? r.yours : r.respondTitle} icon={<SendIcon size={18} />} id="respond">
           {mine.length > 0 ? (
