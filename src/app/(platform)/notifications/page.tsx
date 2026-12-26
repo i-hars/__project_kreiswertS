@@ -40,9 +40,20 @@ export default async function NotificationsPage() {
                   <Badge tone="outline">{p.interests[item.status]}</Badge>
                 </div>
                 <p className="text-sm">{item.received ? p.interests.received : p.interests.sentTo}: {item.otherSite?.companyName ?? p.common.unknown} · {format.quantity(item.quantity, item.unitKey)}{item.priceAmount !== null && ` · ${item.priceAmount === 0 ? p.interests.free : money.format(item.priceAmount)}`}</p>
+                {item.held && item.status === "pending" && <p className="text-sm font-semibold text-notice">{p.interests.held}</p>}
+                {item.removed && <p className="text-sm font-semibold text-danger">{p.interests.removed}</p>}
+                {item.proposedQuantity !== null && item.status === "pending" && (
+                  <p className="text-sm font-semibold text-notice">
+                    {p.interests.proposed}: {format.quantity(item.proposedQuantity, item.unitKey)}
+                    {item.priceAmount !== null && ` · ${item.priceAmount === 0 ? p.interests.free : money.format(item.priceAmount)}`}
+                  </p>
+                )}
                 {item.relatedTitle && <p className="text-sm">{p.interests.related}: {item.relatedTitle}</p>}
                 <time dateTime={item.decidedAt ?? item.createdAt} className="text-xs text-muted">{format.dateTime(item.decidedAt ?? item.createdAt)}</time>
-                {item.received && item.status === "pending" && page.viewer.site.status === "verified" && <InterestActions id={item.id} t={p} />}
+                {item.status === "pending" && page.viewer.site.status === "verified" && (
+                  (item.received || (item.proposedBySiteId !== null && item.proposedBySiteId !== page.viewer.site.id)) &&
+                  <InterestActions id={item.id} t={p} />
+                )}
               </li>
             ))}
           </ul>

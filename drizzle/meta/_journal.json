@@ -15,6 +15,20 @@
       "when": 1797511964435,
       "tag": "0001_busy_blue_shield",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798291106318,
+      "tag": "0002_bent_mercury",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798296414069,
+      "tag": "0003_heavy_midnight",
+      "breakpoints": true
     }
   ]
 }

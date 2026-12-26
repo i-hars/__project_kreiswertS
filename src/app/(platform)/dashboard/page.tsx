@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { listSitesForReview } from "@/server/dal/admin";
 import { getCatalogue } from "@/server/dal/catalogue";
-import { listAllocations } from "@/server/dal/interests";
+import { listAllocations, listInterests } from "@/server/dal/interests";
 import { listEnquiries } from "@/server/dal/enquiries";
 import { listMyOffers } from "@/server/dal/offers";
 import { listExchanges } from "@/server/dal/exchanges";
@@ -17,6 +17,7 @@ import { ArrowUpRightIcon, DashboardIcon, FileTextIcon, HandshakeIcon, LayersIco
 import { ROUTES, editOfferPath } from "@/components/layout/links";
 import { AllocationPanel } from "@/components/interests/allocation-panel";
 import { EnquiryList } from "@/components/enquiries/enquiry-list";
+import { DashboardAnalytics } from "@/components/dashboard/dashboard-analytics";
 import { makeFormatters } from "@/components/offers/format";
 import { OfferCard } from "@/components/offers/offer-card";
 import { platformPage } from "../gate";
@@ -49,7 +50,7 @@ export default async function DashboardPage() {
   }
 
   const viewer = page.viewer;
-  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations] = await Promise.all([
+  const [site, offers, enquiries, catalogue, requests, responses, negotiations, exchanges, allocations, interests] = await Promise.all([
     getMySite(viewer),
     listMyOffers(viewer),
     listEnquiries(viewer),
@@ -59,6 +60,7 @@ export default async function DashboardPage() {
     listNegotiations(viewer),
     listExchanges(viewer),
     listAllocations(viewer),
+    listInterests(viewer),
   ]);
   const trade = p.dashboardTrade;
   const l2 = p.dashboardL2;
@@ -106,6 +108,53 @@ export default async function DashboardPage() {
         </Notice>
       )}
 
+      <DashboardAnalytics
+        locale={page.locale}
+        offers={offers.map((offer) => ({
+          id: offer.id,
+          title: offer.title,
+          date: offer.publishedAt ?? offer.updatedAt,
+          status: offer.status,
+          quantity: offer.quantity,
+        }))}
+        requests={requests.map((request) => ({
+          id: request.id,
+          title: request.title,
+          date: request.publishedAt ?? request.updatedAt,
+          status: request.status,
+          closureReason: request.closureReason as "fulfilled" | "withdrawn" | null,
+          quantity: request.quantity,
+        }))}
+        exchanges={exchanges.exchanges.map((exchange) => ({
+          offerId: exchange.offer.id,
+          status: exchange.status,
+        }))}
+        interests={interests}
+        labels={{
+          title: d.analyticsTitle,
+          text: d.analyticsText,
+          monthly: d.monthly,
+          yearly: d.yearly,
+          offers: d.offers,
+          requests: d.requests,
+          fulfilmentTitle: d.fulfilmentTitle,
+          fulfilmentText: d.fulfilmentText,
+          fulfilled: d.fulfilled,
+          open: d.open,
+          ended: d.ended,
+          withdrawn: d.withdrawn,
+          fulfilmentOffers: d.fulfilmentOffers,
+          fulfilmentRequests: d.fulfilmentRequests,
+          noChartData: d.noChartData,
+          listingCount: d.listingCount,
+          chartPeriod: d.chartPeriod,
+          chartPopupTitle: d.chartPopupTitle,
+          chartPopupOffers: d.chartPopupOffers,
+          chartPopupRequests: d.chartPopupRequests,
+          chartPopupClose: d.chartPopupClose,
+        }}
+      />
+
       {/* Layout "Dash:A" (user, 2026-11-28): the own listings on the left (8 of 12 columns), on the right the figures
           as rows, the newest enquiries and the ways on. Below 1024 px one column: figures first, then the lists. */}
       <div className={grid12}>
@@ -133,7 +182,16 @@ export default async function DashboardPage() {
 
           <div className="min-w-0 max-lg:order-3">
             <Section title={p.interests.allocTitle} icon={<PackageIcon size={18} />} id="allocations">
-              <AllocationPanel data={allocations} t={p.interests} format={format} />
+              <AllocationPanel
+                data={allocations}
+                interests={interests}
+                offerTotals={active.map((offer) => ({ id: offer.id, title: offer.title, quantity: offer.quantity, unitKey: offer.unitKey }))}
+                requestTotals={activeRequests.map((request) => ({ id: request.id, title: request.title, quantity: request.quantity, unitKey: request.unitKey }))}
+                siteId={viewer.site.id}
+                t={p.interests}
+                errors={p.errors}
+                locale={page.locale}
+              />
             </Section>
           </div>
 

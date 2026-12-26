@@ -14,4 +14,6 @@ export const interestInput = z.object({
 });
 
 export const interestDecision = z.object({ decision: z.enum(["accepted", "declined"]) });
+export const interestCounter = z.object({ quantity: decimal(3).refine((value) => value > 0) });
+export const interestHold = z.object({ held: z.boolean() });
 export type InterestInput = z.infer<typeof interestInput>;

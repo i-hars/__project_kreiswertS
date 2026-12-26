@@ -270,7 +270,7 @@ export async function listActiveOffersOfSite(viewer: Viewer, siteId: number): Pr
 
 // ── My offers (L1-004, L1-005, L1-011, L1-012) ──────────────────────────────────────────────────────────
 
-export type MyOffer = OfferCard & { revision: number; updatedAt: string; expiresAt: string | null; enquiryCount: number };
+export type MyOffer = OfferCard & { revision: number; publishedAt: string | null; updatedAt: string; expiresAt: string | null; enquiryCount: number };
 
 /** All offers of the viewer's own site, every status, newest change first. */
 export async function listMyOffers(viewer: Viewer): Promise<MyOffer[]> {
@@ -286,6 +286,7 @@ export async function listMyOffers(viewer: Viewer): Promise<MyOffer[]> {
     .map((record) => ({
       ...offerCard(record, null, now),
       revision: record.revision,
+      publishedAt: record.publishedAt?.toISOString() ?? null,
       updatedAt: record.updatedAt.toISOString(),
       expiresAt: record.expiresAt?.toISOString() ?? null,
       enquiryCount: counts.find((count) => count.offerId === record.id)?.n ?? 0,

@@ -1,0 +1,1 @@
+ALTER TABLE "listing_interests" ADD COLUMN "removed_at" timestamp with time zone;

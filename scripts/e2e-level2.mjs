@@ -287,6 +287,22 @@ async function main() {
   const supply = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
   check("a supplier can offer a quantity free of charge", supply.status === 200 && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.priceAmount === 0));
   check("the requester can decline and the supplier sees the decision", (await c.post(`/api/my/interests/${supply.json.id}/decision`, { decision: "declined" })).status === 200 && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === supply.json.id && item.status === "declined" && !item.read));
+
+  const adjustable = await d.post("/api/my/interests", { targetKind: "request", requestId: hdpeRequest.id, offerId: sheetOffer.id, quantity: 10, unitKey: "kg", priceAmount: 0 });
+  check("counterparty workflow fixture is available", adjustable.status === 200);
+  check("a requester can hold and adjust a provider offer", (await c.post(`/api/my/interests/${adjustable.json.id}/hold`, { held: true })).status === 200
+    && (await c.post(`/api/my/interests/${adjustable.json.id}/counter`, { quantity: 4 })).status === 200);
+  check("the provider sees the proposed quantity and can accept it", (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.proposedQuantity === 4 && item.held)
+    && (await d.post(`/api/my/interests/${adjustable.json.id}/decision`, { decision: "accepted" })).status === 200);
+  check("the accepted counter quantity is shared on both dashboards", (await c.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "accepted" && item.quantity === 4));
+  check("an accepted quantity can move to management and becomes pending", (await c.post(`/api/my/interests/${adjustable.json.id}/manage`, {})).status === 200
+    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "pending" && item.held));
+  check("an adjusted quantity in management requires the provider to accept", (await c.post(`/api/my/interests/${adjustable.json.id}/counter`, { quantity: 3 })).status === 200
+    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "pending" && item.proposedQuantity === 3));
+  check("the provider can accept the adjusted accepted quantity", (await d.post(`/api/my/interests/${adjustable.json.id}/decision`, { decision: "accepted" })).status === 200
+    && (await c.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "accepted" && item.quantity === 3));
+  check("a party can remove an accepted interest and notify the other party", (await c.post(`/api/my/interests/${adjustable.json.id}/remove`, {})).status === 200
+    && (await d.get("/api/my/interests")).json.interests.some((item) => item.id === adjustable.json.id && item.status === "declined" && item.removed));
   {
     // the unit of a listing is the unit of its interests: t instead of kg would turn 10 kg into 10 t
     const listing = await c.post("/api/my/requests", { ...body, title: "Gesuch für den Einheiten-Test" });

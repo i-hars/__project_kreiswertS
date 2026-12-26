@@ -215,7 +215,7 @@ export async function getRequest(viewer: Viewer, requestId: number): Promise<Req
 
 // ── My requests (L2-001, L2-004) ────────────────────────────────────────────────────────────────────────
 
-export type MyRequest = RequestCard & { revision: number; updatedAt: string; expiresAt: string | null; responseCount: number };
+export type MyRequest = RequestCard & { revision: number; publishedAt: string | null; updatedAt: string; expiresAt: string | null; responseCount: number };
 
 /** All requests of the viewer's own site, every status, newest change first, with the number of responses. */
 export async function listMyRequests(viewer: Viewer): Promise<MyRequest[]> {
@@ -231,6 +231,7 @@ export async function listMyRequests(viewer: Viewer): Promise<MyRequest[]> {
     .map((record) => ({
       ...requestCard(record, null, now),
       revision: record.revision,
+      publishedAt: record.publishedAt?.toISOString() ?? null,
       updatedAt: record.updatedAt.toISOString(),
       expiresAt: record.expiresAt?.toISOString() ?? null,
       responseCount: counts.find((count) => count.requestId === record.id)?.n ?? 0,

@@ -15,7 +15,7 @@ type Notice = {
   search: { name: string };
   offer: { id: number; title: string; status: keyof PlatformMessages["labels"]["offerStatus"] };
 };
-type Interest = { id: number; title: string; received: boolean; read: boolean; status: "pending" | "accepted" | "declined" };
+type Interest = { id: number; title: string; received: boolean; read: boolean; status: "pending" | "accepted" | "declined"; held: boolean; proposedQuantity: number | null; removed: boolean };
 
 const SHOWN = 5;
 
@@ -61,7 +61,7 @@ export function NotificationBell({ unread, t }: { unread: number; t: PlatformMes
         {interests.length > 0 && <ul className="grid gap-1 border-b border-line pb-2">
           {interests.map((interest) => <li key={interest.id}>
             <Link href={`${ROUTES.notifications}#interests`} className={`block rounded-lg border px-2 py-2 text-sm ${interest.status === "accepted" ? "border-map-park/30 bg-mint" : interest.status === "declined" ? "border-danger/30 bg-danger-soft" : interest.read ? "border-line hover:bg-mint" : "border-amber/40 bg-amber-soft"}`}>
-              {!interest.read && <Badge tone="solid">{a.newBadge}</Badge>} {interest.title} · {t.interests[interest.status]}
+              {!interest.read && <Badge tone="solid">{a.newBadge}</Badge>} {interest.title} · {interest.removed ? t.interests.removed : interest.status === "pending" && interest.proposedQuantity != null ? `${t.interests.proposed}: ${interest.proposedQuantity}` : interest.status === "pending" && interest.held ? t.interests.held : t.interests[interest.status]}
             </Link>
           </li>)}
         </ul>}
